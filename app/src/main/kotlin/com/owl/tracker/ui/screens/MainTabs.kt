@@ -969,12 +969,12 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                     .padding(horizontal = 12.dp, vertical = 10.dp).testTag("set_aside"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                androidx.compose.foundation.Canvas(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))) {
                     drawRoundRect(Color(0xFFF2B3A6), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
                     var x = -size.height
                     while (x < size.width) {
-                        drawLine(Color(0xFFD9412C), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), 3.dp.toPx())
-                        x += 7.dp.toPx()
+                        drawLine(Color(0xFFD9412C), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), 2.dp.toPx())
+                        x += 6.dp.toPx()
                     }
                 }
                 Text(

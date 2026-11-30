@@ -580,11 +580,11 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         repo.updateSettings { s -> s.copy(planned = com.owl.tracker.data.PlannedStore.toJson(transform(com.owl.tracker.data.PlannedStore.fromJson(s.planned)))) }
     }
 
-    fun savePlanned(p: com.owl.tracker.core.PlannedPay) {
+    fun savePlanned(p: com.owl.tracker.core.PlannedPay, quiet: Boolean = false) {
         if (p.name.isBlank()) return
         _sheet.value = null
         changePlanned { st -> st.copy(items = if (st.items.any { it.id == p.id }) st.items.map { if (it.id == p.id) p else it } else st.items + p) }
-        say(if (p.bill) tr("{0} added to your bills", p.name) else tr("{0} added to your subscriptions", p.name))
+        if (!quiet) say(if (p.bill) tr("{0} added to your bills", p.name) else tr("{0} added to your subscriptions", p.name))
     }
 
     fun deletePlanned(id: String) {

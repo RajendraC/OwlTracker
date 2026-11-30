@@ -638,7 +638,7 @@ class StoreScreenshots {
                 withVm { vm ->
                     val t = vm.today()
                     fun add(id: String, name: String, rs: Long, every: com.owl.tracker.core.Every, inDays: Long, how: com.owl.tracker.core.PaidHow, match: String = "", trial: Long? = null, cat: String = Cat.SUBSCRIPTIONS) =
-                        vm.savePlanned(com.owl.tracker.core.PlannedPay(id, name, rs * 100, every, t.plusDays(inDays), how = how, categoryId = cat, match = match, trialEnds = trial?.let { t.plusDays(it) }))
+                        vm.savePlanned(com.owl.tracker.core.PlannedPay(id, name, rs * 100, every, t.plusDays(inDays), how = how, categoryId = cat, match = match, trialEnds = trial?.let { t.plusDays(it) }), quiet = true)
                     add("cap-netflix", "Netflix", 649, com.owl.tracker.core.Every.MONTH, 3, com.owl.tracker.core.PaidHow.AUTOPAY, "netflix")
                     add("cap-prime", "Amazon Prime", 1499, com.owl.tracker.core.Every.YEAR, 5, com.owl.tracker.core.PaidHow.CARD, "primevideo")
                     add("cap-spotify", "Spotify", 139, com.owl.tracker.core.Every.MONTH, 12, com.owl.tracker.core.PaidHow.AUTOPAY, "spotify")
