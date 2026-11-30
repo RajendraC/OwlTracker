@@ -264,9 +264,10 @@ fun WeatherCalendar(
                 .testTag("category_scene"),
         ) {
             val density = LocalDensity.current
+            val maxW = maxWidth
             val pad = 8.dp
             val gap = 4.dp
-            val cellW = (maxWidth - pad * 2 - gap * 6) / 7
+            val cellW = (maxW - pad * 2 - gap * 6) / 7
             val cellH = 38.dp
             val headH = 16.dp
             val lead = month.period.start.dayOfWeek.value - 1   // Monday-first
@@ -397,7 +398,7 @@ fun WeatherCalendar(
                 line?.let { text ->
                     val bubW = 150.dp
                     val right = ox + owl + 4.dp
-                    val bx = if (right + bubW < maxWidth - 4.dp) right else max(4f, (ox - bubW - 4.dp).value).dp
+                    val bx = if (right + bubW < maxW - 4.dp) right else max(4f, (ox - bubW - 4.dp).value).dp
                     Box(Modifier.offset(x = bx, y = max(2f, (oy - 4.dp).value).dp).width(bubW)) {
                         Text(
                             text,
