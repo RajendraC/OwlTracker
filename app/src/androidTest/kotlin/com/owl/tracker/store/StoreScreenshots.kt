@@ -502,7 +502,7 @@ class StoreScreenshots {
                 Thread.sleep(600)
             }
             section("reports") {
-                nav(Screen.MORE)
+                nav(Screen.TOOLS)
                 // Let the last messages ("Rule deleted…", "Split: …") pass, so they don't cover More or Reports
                 runCatching {
                     compose.waitUntil(20_000) {
@@ -634,6 +634,42 @@ class StoreScreenshots {
                 waitForTag("bills_screen", 20_000)
                 Thread.sleep(1000)
                 shot("98_bills")
+                // 1.9.41: the Bills tab with subscriptions added by hand, a yearly one due this month
+                withVm { vm ->
+                    val t = vm.today()
+                    fun add(id: String, name: String, rs: Long, every: com.owl.tracker.core.Every, inDays: Long, how: com.owl.tracker.core.PaidHow, match: String = "", trial: Long? = null, cat: String = Cat.SUBSCRIPTIONS) =
+                        vm.savePlanned(com.owl.tracker.core.PlannedPay(id, name, rs * 100, every, t.plusDays(inDays), how = how, categoryId = cat, match = match, trialEnds = trial?.let { t.plusDays(it) }))
+                    add("cap-netflix", "Netflix", 649, com.owl.tracker.core.Every.MONTH, 3, com.owl.tracker.core.PaidHow.AUTOPAY, "netflix")
+                    add("cap-prime", "Amazon Prime", 1499, com.owl.tracker.core.Every.YEAR, 5, com.owl.tracker.core.PaidHow.CARD, "primevideo")
+                    add("cap-spotify", "Spotify", 139, com.owl.tracker.core.Every.MONTH, 12, com.owl.tracker.core.PaidHow.AUTOPAY, "spotify")
+                    add("cap-swiggy", "Swiggy One", 300, com.owl.tracker.core.Every.QUARTER, 40, com.owl.tracker.core.PaidHow.CARD, cat = Cat.FOOD_DELIVERY)
+                    add("cap-cult", "cult.fit", 999, com.owl.tracker.core.Every.MONTH, 6, com.owl.tracker.core.PaidHow.CARD, "cultfit", trial = 6, cat = Cat.SPORTS)
+                    add("cap-hotstar", "JioHotstar", 0, com.owl.tracker.core.Every.MONTH, 9, com.owl.tracker.core.PaidHow.PLAN, "hotstar")
+                }
+                Thread.sleep(2500)
+                nav(com.owl.tracker.ui.Screen.MORE)
+                waitForTag("coming_up", 20_000)
+                Thread.sleep(1000)
+                shot("98a_bills_coming_up")
+                tapTag("bills_tab_subs")
+                waitForTag("subs_summary", 20_000)
+                Thread.sleep(1000)
+                shot("98b_subscriptions")
+                runCatching { scrollTo(hasTestTag("subs_list"), below = 40f); Thread.sleep(600); shot("98c_subscriptions_list") }
+                withVm { it.openSheet(com.owl.tracker.ui.Sheet.PlannedEdit(null, false)) }
+                waitForTag("planned_name", 20_000)
+                Thread.sleep(800)
+                runCatching { tapTag("popular_netflix") }
+                Thread.sleep(600)
+                shot("98d_add_subscription")
+                withVm { it.closeSheet() }
+                Thread.sleep(600)
+                nav(Screen.TOOLS)
+                Thread.sleep(1000)
+                shot("98e_settings_tools")
+                nav(com.owl.tracker.ui.Screen.HOME)
+                Thread.sleep(1200)
+                runCatching { scrollTo(hasTestTag("set_aside"), below = 60f); Thread.sleep(600); shot("98f_home_set_aside") }
                 nav(com.owl.tracker.ui.Screen.HOME)
                 Thread.sleep(800)
                 withVm { it.openSheet(com.owl.tracker.ui.Sheet.Afford) }
@@ -1067,7 +1103,7 @@ class StoreScreenshots {
             withVm { it.closeSheet() }
             Thread.sleep(600)
 
-            nav(Screen.MORE)
+            nav(Screen.TOOLS)
             demoShot("d12_no_internet")
         }
     }
@@ -1087,6 +1123,7 @@ class StoreScreenshots {
             swipeList(up = true); Thread.sleep(1600)
 
             tapTag("tab_more"); Thread.sleep(1500)
+            tapTag("open_tools"); Thread.sleep(800)
             tapText("Reports")
             waitForTag("report_summary", 20_000)
             runCatching { tapTag("range_6") }
@@ -1097,7 +1134,7 @@ class StoreScreenshots {
             swipeList(up = true); Thread.sleep(1800)
             swipeList(up = true); Thread.sleep(2200)
 
-            nav(Screen.MORE); Thread.sleep(900)
+            nav(Screen.TOOLS); Thread.sleep(900)
             tapText("Backup & restore"); Thread.sleep(2800)
             nav(Screen.HOME); Thread.sleep(3000)
         }
@@ -1198,7 +1235,7 @@ class StoreScreenshots {
     }
 
     /** Straight to a screen, closing any sheet, the way the app's own navigation does. */
-    private fun nav(s: Screen) = withVm { it.closeSheet(); it.dismissConfirm(); if (s == Screen.BUDGETS) it.budgetsTab.value = 0; it.go(s) }
+    private fun nav(s: Screen) = withVm { it.closeSheet(); it.dismissConfirm(); if (s == Screen.BUDGETS) it.budgetsTab.value = 0; if (s == Screen.MORE) it.billsTab.value = 0; it.go(s) }
 
     /** The capture's budgets, whatever the setup saved: the same story on every run. */
     private fun useBudgets(b: Map<String, Long>) = runBlocking {

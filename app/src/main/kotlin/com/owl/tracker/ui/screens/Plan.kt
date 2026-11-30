@@ -115,63 +115,37 @@ private fun BillRow(b: RecurringBill, due: LocalDate, today: LocalDate, cat: com
 
 /** Home: the next bills (30 days), up to three, and their total. Opens Bills. */
 @Composable
-fun BillsCard(vm: AppViewModel, bills: List<RecurringBill>, modifier: Modifier = Modifier) {
+fun BillsCard(vm: AppViewModel, next: List<com.owl.tracker.ui.DueItem>, modifier: Modifier = Modifier) {
     val today = vm.today()
     val cats by vm.categories.collectAsStateWithLifecycle()
-    val next = com.owl.tracker.core.Recurring.upcoming(bills, today, 30)
-    if (next.isEmpty()) return
+    val counted = next.filter { it.counted }
+    if (counted.isEmpty()) return
     ClaySurface(RoundedCornerShape(30.dp), modifier.fillMaxWidth().testTag("bills_card"), elevation = 12.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Coming up"), style = MaterialTheme.typography.titleLarge)
-                    Text(tr("{0} {1} in the next 30 days · {2}", next.size, if (next.size == 1) tr("bill") else tr("bills"), Money.formatInr(next.sumOf { it.first.paise })),
+                    Text(tr("{0} in the next 30 days · {1}", trn(counted.size, "{0} payment", "{0} payments"), Money.formatInr(counted.sumOf { it.paise })),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { vm.go(Screen.BILLS) }, modifier = Modifier.testTag("bills_all")) { Text(tr("All")) }
+                TextButton(onClick = { vm.openBillsTab(0) }, modifier = Modifier.testTag("bills_all")) { Text(tr("All")) }
             }
-            next.take(3).forEach { (b, due) -> BillRow(b, due, today, cats.firstOrNull { it.id == b.categoryId }) { vm.go(Screen.BILLS) } }
+            counted.take(3).forEach { i ->
+                val c = cats.firstOrNull { it.id == i.categoryId }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { vm.openBillsTab(0) }.padding(vertical = 8.dp, horizontal = 4.dp).testTag("bill_${i.id}"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    com.owl.tracker.ui.components.CategoryTile(c, 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(i.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        Text(dueWords(i.date, today) + if (i.big) " · " + everyWords(i.every) else "", style = MaterialTheme.typography.bodySmall,
+                            color = if (i.big) Color(0xFFB23A23) else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text((if (i.about) tr("about ") else "") + Money.formatInr(i.paise), style = MaterialTheme.typography.titleSmall)
+                }
+            }
         }
-    }
-}
-
-/** Every repeating payment found, by next due date; a tap offers to stop tracking it. */
-@Composable
-fun BillsScreen(vm: AppViewModel) {
-    val bills by vm.bills.collectAsStateWithLifecycle()
-    val cats by vm.categories.collectAsStateWithLifecycle()
-    val dash by vm.dashboard.collectAsStateWithLifecycle()
-    val today = vm.today()
-    var asking by remember { mutableStateOf<RecurringBill?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp).testTag("bills_screen"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader(tr("Bills coming up"), tr("Found from payments that repeat"), onBack = { vm.back() })
-        val all = com.owl.tracker.core.Recurring.upcoming(bills, today, 400)
-        if (all.isEmpty()) {
-            Text(tr("No repeating payments yet. Once an EMI, rent or subscription has been paid two or three times, it shows up here with its next date."), style = MaterialTheme.typography.bodyMedium)
-            return@Column
-        }
-        val month = dash?.period
-        val restOfMonth = month?.let { p -> all.filter { it.second.isBefore(p.endExclusive) }.sumOf { it.first.paise } } ?: 0
-        if (restOfMonth > 0) Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            com.owl.tracker.ui.components.OwlMark(36.dp)
-            Text(tr("Still to come this month: {0} in bills. Keep it in mind before spending what's left.", Money.formatInr(restOfMonth)), style = MaterialTheme.typography.bodyMedium)
-        }
-        ClaySurface(RoundedCornerShape(26.dp), Modifier.fillMaxWidth(), elevation = 10.dp) {
-            Column(Modifier.padding(12.dp)) { all.forEach { (b, due) -> BillRow(b, due, today, cats.firstOrNull { it.id == b.categoryId }) { asking = b } } }
-        }
-        Text(tr("Tap a bill to stop tracking it. Amounts that change (like electricity) are shown as \"about\"."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    asking?.let { b ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { asking = null },
-            title = { Text(tr("Stop tracking {0}?", b.name)) },
-            text = { Text(tr("It won't be shown as a bill any more. Its payments stay as they are.")) },
-            confirmButton = { TextButton(onClick = { vm.stopTrackingBill(b.key, b.name); asking = null }, modifier = Modifier.testTag("bill_stop")) { Text(tr("Stop tracking")) } },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text(tr("Keep")) } },
-        )
     }
 }
 

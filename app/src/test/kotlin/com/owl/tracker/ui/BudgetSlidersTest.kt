@@ -287,7 +287,7 @@ class BudgetSlidersTest {
             setMonthlyTotal("20000")
             tapTag("save_budget")
             waitForTag("budget_hero")
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Reports")
             waitForTag("report_category_trends")
             waitForTag("trend_${Cat.FOOD}")

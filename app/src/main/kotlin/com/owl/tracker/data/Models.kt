@@ -236,6 +236,8 @@ data class AppSettings(
     val goals: String = "[]",
     /** Event budgets (Diwali, a wedding, a trip), as JSON (`Events.fromJson`). Kept in backups. */
     val events: String = "[]",
+    /** Subscriptions and bills the user added, as JSON (`PlannedStore.fromJson`). Kept in backups. */
+    val planned: String = "{}",
     /** The shared household (`Households.fromJson`): its key and other people's spending, so never in backups. */
     val household: String = "",
     /** The colours picked in Settings (`Palette.key`). */
@@ -272,6 +274,7 @@ data class AppSettings(
         "card_credit_kinds" to cardCreditKinds,
         "goals" to goals,
         "events" to events,
+        "planned" to planned,
         "household" to household,
         "palette" to palette,
         "owl_reacts" to owlReacts,
@@ -301,6 +304,7 @@ data class AppSettings(
             cardCreditKinds = m["card_credit_kinds"] ?: "{}",
             goals = m["goals"] ?: "[]",
             events = m["events"] ?: "[]",
+            planned = m["planned"] ?: "{}",
             household = m["household"] ?: "",
             palette = m["palette"] ?: "cream",
             owlReacts = m["owl_reacts"]?.takeIf { it in setOf("lively", "calm", "off") } ?: "lively",

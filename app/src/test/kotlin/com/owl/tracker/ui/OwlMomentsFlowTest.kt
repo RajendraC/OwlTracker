@@ -122,7 +122,7 @@ class OwlMomentsFlowTest {
     fun theOwlsLivelinessIsPickedInSettings() {
         setUp()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Settings")
             waitForTag("owl_reacts_choice")
             tapTag("owl_reacts_calm")

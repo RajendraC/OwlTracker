@@ -55,7 +55,7 @@ class ReportsAndBackupFlowTest {
     fun reportsNarrowToWhateverIsTapped() {
         setUpWithSms()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Reports")
             waitForTag("report_summary")
             // Income & expenses: the ₹1,20,000 salary and ₹799 refund are income, and expenses never net the refund off
@@ -183,7 +183,7 @@ class ReportsAndBackupFlowTest {
     fun theRingOpensByTouchAndBackGoesUpOneLevelAtATime() {
         setUpWithSms()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Reports")
             waitForTag("report_summary")
             waitForTag("category_donut")
@@ -240,7 +240,7 @@ class ReportsAndBackupFlowTest {
     fun backupNeedsMatchingPasswords_thenOpensTheShareSheetWithAnEncryptedFile() {
         setUpWithSms()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Backup & restore")
             waitForTag("backup_never")
             onNodeWithTag("backup_save").assertIsNotEnabled()

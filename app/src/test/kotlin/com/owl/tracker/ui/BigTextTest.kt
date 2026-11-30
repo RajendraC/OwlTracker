@@ -108,7 +108,7 @@ class BigTextTest {
         back()
         screen("The month's budget") { tapTag("edit_month_budget"); waitForTag("month_slider_end") }
         back()
-        screen("More") { tapTag("tab_more"); waitForTag("open_rules") }
+        screen("More") { tapTag("tab_more"); tapTag("open_tools"); waitForTag("open_rules") }
         screen("Settings") { tapText("Settings"); waitForTag("theme_choice") }
         back()
         screen("Categories") { tapText("Categories"); waitForTag("kids_switch") }

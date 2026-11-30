@@ -53,7 +53,7 @@ class RecapAndNudgesFlowTest {
     fun settingsHaveASwitchForEachNudge() {
         setUpWithSms()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Settings")
             waitForTag("nudge_settings")
             listOf("daily", "alerts", "weekly", "recap").forEach { waitForTag("nudge_$it") }
@@ -65,7 +65,7 @@ class RecapAndNudgesFlowTest {
     fun coloursArePickedInSettings() {
         setUpWithSms()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Settings")
             waitForTag("palette_choice")
             tapTag("palette_teal")

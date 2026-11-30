@@ -68,7 +68,7 @@ class TrialRunningTest : LicenceUiTest(installedDaysAgo = 0) {
             waitForText("Free trial: 7 days left")
             waitForText("Then ₹99.00 a year, or ₹999.00 once")
 
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Unlock Owl Tracker")
             waitForTag("unlock_trial")
             waitForText("₹99.00 a year")
@@ -132,7 +132,7 @@ class TrialEndedTest : LicenceUiTest(installedDaysAgo = 8) {
             waitForTag("unlock_lifetime_done")
             assertEquals(com.owl.tracker.licence.UnlockStore.Plan.LIFETIME, store.lastPlan)
             goBack()
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             waitForText("Lifetime unlock")
         }
     }

@@ -203,7 +203,7 @@ class CategoryGroupsFlowTest {
     fun kidsCanBeTurnedOffInCategories() {
         setUpWithSms()
         with(compose) {
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Categories")
             waitForTag("category_group_${Cat.KIDS}")
             waitForTag("category_row_${Cat.KIDS_EDUCATION}")

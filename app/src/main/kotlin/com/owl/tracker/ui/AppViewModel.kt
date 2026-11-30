@@ -80,7 +80,7 @@ data class Recap(
 enum class Screen(val tab: Tab? = null) {
     WELCOME, DISCLOSURE, IMPORT_FILTERS, IMPORT_REVIEW, IMPORTING, BUDGET_SETUP,
     HOME(Tab.HOME), ACTIVITY(Tab.ACTIVITY), BUDGETS(Tab.BUDGETS), MORE(Tab.MORE),
-    CATEGORIES, SETTINGS, INSIGHTS, PRIVACY, DB_ERROR, UNLOCK, BACKUP, RULES, ADJUST_BUDGETS, STREAKS, BILLS, GOALS, EVENTS, EVENT, HOUSEHOLD,
+    TOOLS, CATEGORIES, SETTINGS, INSIGHTS, PRIVACY, DB_ERROR, UNLOCK, BACKUP, RULES, ADJUST_BUDGETS, STREAKS, BILLS, GOALS, EVENTS, EVENT, HOUSEHOLD,
 }
 
 sealed interface Sheet {
@@ -92,6 +92,8 @@ sealed interface Sheet {
     data object Afford : Sheet
     /** A new savings goal, or changing one ([id]). */
     data class GoalEdit(val id: String?) : Sheet
+    /** A subscription or bill added by hand, or changing one ([id]); [bill] for a new bill. */
+    data class PlannedEdit(val id: String?, val bill: Boolean) : Sheet
     /** Putting money into a goal's jar ([suggest]: an amount to offer, like last month's leftover). */
     data class GoalAdd(val id: String, val suggest: Long = 0) : Sheet
     /** A new event budget (Diwali, a wedding, a trip), or changing one ([id]). */
@@ -557,6 +559,55 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         say(tr("{0} won't be shown as a bill any more", name))
     }
 
+    // ---------------- Subscriptions and bills added by hand (1.9.41) ----------------
+
+    val plannedState: StateFlow<com.owl.tracker.data.PlannedState> = settings.map { com.owl.tracker.data.PlannedStore.fromJson(it?.planned) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, com.owl.tracker.data.PlannedState())
+
+    /** The Bills tab's picture: what the user added, what was found, nothing twice. */
+    val billsPicture: StateFlow<BillsPicture> = combine(plannedState, bills, streakTxns, categories) { ps, found, txns, cats ->
+        val catMap = cats.associateBy { it.id }
+        val paid = txns.filter { it.isSpending(catMap[it.categoryId]) }.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, dateOf(it.occurredAt), it.amountPaise) }
+        BillsPicture.of(ps.items, ps.notSubs, found, paid, today())
+    }.catch { emit(BillsPicture(emptyList(), emptyMap(), emptyList(), emptyList())) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, BillsPicture(emptyList(), emptyMap(), emptyList(), emptyList()))
+
+    /** Which part of the Bills tab is showing: 0 Coming up, 1 Subscriptions, 2 Bills. */
+    val billsTab = MutableStateFlow(0)
+    fun openBillsTab(i: Int) { billsTab.value = i; go(Screen.MORE) }
+
+    private fun changePlanned(transform: (com.owl.tracker.data.PlannedState) -> com.owl.tracker.data.PlannedState) = viewModelScope.launch {
+        repo.updateSettings { s -> s.copy(planned = com.owl.tracker.data.PlannedStore.toJson(transform(com.owl.tracker.data.PlannedStore.fromJson(s.planned)))) }
+    }
+
+    fun savePlanned(p: com.owl.tracker.core.PlannedPay) {
+        if (p.name.isBlank()) return
+        _sheet.value = null
+        changePlanned { st -> st.copy(items = if (st.items.any { it.id == p.id }) st.items.map { if (it.id == p.id) p else it } else st.items + p) }
+        say(if (p.bill) tr("{0} added to your bills", p.name) else tr("{0} added to your subscriptions", p.name))
+    }
+
+    fun deletePlanned(id: String) {
+        val name = plannedState.value.items.firstOrNull { it.id == id }?.name ?: return
+        _sheet.value = null
+        changePlanned { st -> st.copy(items = st.items.filterNot { it.id == id }) }
+        say(tr("{0} removed", name))
+    }
+
+    /** "Looks like a subscription?" → Add: from the repeating payment, with its amount, gap and next date. */
+    fun addFoundAsSubscription(b: com.owl.tracker.core.RecurringBill) = savePlanned(
+        com.owl.tracker.core.PlannedPay(
+            id = java.util.UUID.randomUUID().toString().take(13), name = b.name, paise = b.paise,
+            every = when (b.everyDays) { in 85..95 -> com.owl.tracker.core.Every.QUARTER; in 170..190 -> com.owl.tracker.core.Every.HALF; in 350..380 -> com.owl.tracker.core.Every.YEAR; else -> com.owl.tracker.core.Every.MONTH },
+            next = b.next, how = com.owl.tracker.core.PaidHow.OTHER, categoryId = b.categoryId, match = b.key,
+        ),
+    )
+
+    fun notASubscription(key: String, name: String) {
+        changePlanned { st -> st.copy(notSubs = st.notSubs + key) }
+        say(tr("{0} stays a bill, not a subscription", name))
+    }
+
     // ---------------- Can I afford it? ----------------
 
     /** What spending [paise] today (in [categoryId], if given) would leave for the rest of the month. */
@@ -852,7 +903,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     fun leaveHousehold() = viewModelScope.launch {
         writeHouse(null)
-        go(Screen.MORE)
+        go(Screen.TOOLS)
         say(tr("You left the household. Its spending was removed from this phone."))
     }
 
@@ -1178,7 +1229,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             com.owl.tracker.nudge.Nudges.OPEN_ADD -> { go(Screen.HOME); openSheet(Sheet.AddExpense) }
             com.owl.tracker.nudge.Nudges.OPEN_RECAP -> { go(Screen.HOME); openRecap() }
             com.owl.tracker.nudge.Nudges.OPEN_ACTIVITY -> showActivity()
-            com.owl.tracker.nudge.Nudges.OPEN_BILLS -> go(Screen.BILLS)
+            com.owl.tracker.nudge.Nudges.OPEN_BILLS -> openBillsTab(0)
+            com.owl.tracker.nudge.Nudges.OPEN_SUBS -> openBillsTab(1)
             com.owl.tracker.nudge.Nudges.OPEN_GOALS -> openGoals()
             com.owl.tracker.nudge.Nudges.OPEN_REPORT -> { go(Screen.HOME); reportPreset = com.owl.tracker.export.ReportPeriod.LAST_MONTH; openSheet(Sheet.ShareReport) }
             com.owl.tracker.nudge.Nudges.OPEN_REPORT_SHARE -> { go(Screen.HOME); shareMonthly() }
@@ -1844,7 +1896,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         if (mode == ImportMode.ONBOARDING) {
             _screen.value = if (budgets.value[Schema.OVERALL] != null && settings.value?.onboarded == true) Screen.HOME else Screen.BUDGET_SETUP
         } else {
-            history.addLast(Screen.MORE)
+            history.addLast(Screen.MORE); history.addLast(Screen.TOOLS)
             _screen.value = Screen.SETTINGS
             say(tr("Re-import complete"))
         }
@@ -1853,7 +1905,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun saveFiltersOnly() = viewModelScope.launch {
         val f = importUi.value.draft
         repo.updateSettings { it.copy(filters = f) }
-        history.clear(); history.addLast(Screen.MORE)
+        history.clear(); history.addLast(Screen.MORE); history.addLast(Screen.TOOLS)
         _screen.value = Screen.SETTINGS
         say(tr("Saved. New messages will follow these filters."))
     }

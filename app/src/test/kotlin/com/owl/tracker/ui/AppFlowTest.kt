@@ -75,7 +75,7 @@ class AppFlowTest {
             waitForText("Transaction restored")
 
             // Reset erases everything and returns to the welcome screen
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Settings")
             tapText("Reset Owl Tracker")
             if (Build.VERSION.SDK_INT >= 30) {
@@ -150,7 +150,7 @@ class AppFlowTest {
             tapTag("get_started")
             tapTag("not_now")
             tapTag("save_budget")
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Categories")
             tapTag("add_category")
             typeInto("category_name", "Pets")

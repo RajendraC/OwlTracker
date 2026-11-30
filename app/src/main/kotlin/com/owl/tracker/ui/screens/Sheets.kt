@@ -105,6 +105,7 @@ fun SheetHost(vm: AppViewModel) {
                 is Sheet.QuickCheck -> QuickCheckSheet(vm, current.txId)
                 Sheet.Afford -> AffordSheet(vm)
                 is Sheet.GoalEdit -> GoalEditSheet(vm, current.id)
+                is Sheet.PlannedEdit -> PlannedEditSheet(vm, current.id, current.bill)
                 is Sheet.GoalAdd -> GoalAddSheet(vm, current.id, current.suggest)
                 is Sheet.EventEdit -> EventEditSheet(vm, current.id)
                 Sheet.HouseSetup -> HouseSetupSheet(vm)

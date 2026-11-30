@@ -59,6 +59,7 @@ object Nudges {
     const val OPEN_RECAP = "recap"
     const val OPEN_ADD = "add"
     const val OPEN_BILLS = "bills"
+    const val OPEN_SUBS = "subs"
     const val OPEN_REPORT = "report"
     const val OPEN_REPORT_SHARE = "report_share"
     const val OPEN_ACTIVITY = "activity"
@@ -98,7 +99,9 @@ object Nudges {
     fun due(
         s: MonthSnapshot, now: LocalDateTime, previous: MonthSnapshot?, bills: List<Pair<com.owl.tracker.core.RecurringBill, LocalDate>> = emptyList(),
         excel: Boolean = false, salary: com.owl.tracker.core.SalarySeen? = null, goalName: String? = null,
+        planned: List<Pair<com.owl.tracker.core.PlannedPay, LocalDate>> = emptyList(),
     ): List<Nudge> = buildList {
+        addAll(plannedNudges(planned, now.toLocalDate(), now.hour))
         // Salary day: the morning it lands (or the day after), a nudge to set some aside before the month takes it
         if (salary != null && !salary.date.isAfter(now.toLocalDate()) && !salary.date.isBefore(now.toLocalDate().minusDays(1)) && now.hour >= 9) {
             val part = Money.formatInr(com.owl.tracker.core.Salary.setAside(salary.paise))
@@ -169,6 +172,38 @@ object Nudges {
         }
     }
 
+    /**
+     * Subscriptions and bills the user added (1.9.41), from 9 am: a renewal 0–2 days away; a yearly (or 3- or
+     * 6-monthly) one 8–10 days away, saying how much tighter its month is; a free trial ending in 0–2 days; and
+     * "Still using it?" 3–5 days before a renewal (each one that isn't monthly, and every third month otherwise).
+     */
+    fun plannedNudges(planned: List<Pair<com.owl.tracker.core.PlannedPay, LocalDate>>, today: LocalDate, hour: Int): List<Nudge> = buildList {
+        if (hour < 9) return@buildList
+        fun whenText(d: LocalDate) = when (val n = java.time.temporal.ChronoUnit.DAYS.between(today, d).toInt()) { 0 -> tr("today"); 1 -> tr("tomorrow"); else -> tr("in {0} days", n) }
+        val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale)
+        planned.forEach { (p, due) ->
+            val n = java.time.temporal.ChronoUnit.DAYS.between(today, due).toInt()
+            val amount = Money.formatInr(p.paise)
+            val every = com.owl.tracker.ui.screens.everyWords(p.every)
+            p.trialEnds?.let { t ->
+                val tn = java.time.temporal.ChronoUnit.DAYS.between(today, t).toInt()
+                if (tn in 0..2) add(Nudge(ALERTS, "trial_${p.id}_$t", tr("{0}: free trial ends {1}", p.name, whenText(t)),
+                    if (p.paise > 0) tr("After that it's {0}, {1}. Keep it, or cancel before then.", amount, every) else tr("Keep it, or cancel before then."), OPEN_SUBS))
+            }
+            if (!p.counted || p.trialEnds?.isAfter(today) == true) return@forEach
+            if (p.remind && !p.monthly && n in 8..10) {
+                val m = due.month.getDisplayName(TextStyle.FULL, com.owl.tracker.i18n.I18n.locale)
+                add(Nudge(ALERTS, "planbig_${p.id}_$due", tr("A {0} bill is coming: {1} {2}", every, p.name, amount),
+                    tr("Due {0}. {1} has {2} less to spend: about {3} a day less.", due.format(dayFmt), m, amount, Money.formatInr(p.paise / due.lengthOfMonth())), OPEN_BILLS))
+            }
+            if (p.remind && n in 0..2) add(Nudge(ALERTS, "plan_${p.id}_$due",
+                if (p.bill) tr("{0}: {1} due {2}", p.name, amount, whenText(due)) else tr("{0} renews {1}: {2}", p.name, whenText(due), amount),
+                if (p.monthly) tr("Keep it in mind before spending what's left.") else tr("It's {0}: it comes out of this month's budget.", every), if (p.bill) OPEN_BILLS else OPEN_SUBS))
+            if (p.askUse && !p.bill && n in 3..5 && (!p.monthly || due.monthValue % 3 == 1)) add(Nudge(ALERTS, "ask_${p.id}_$due", tr("Still using {0}?", p.name),
+                tr("It renews on {0} for {1}. If you don't use it, cancel before then.", due.format(dayFmt), amount), OPEN_SUBS))
+        }
+    }
+
     private fun month(s: MonthSnapshot): String = monthName(s.period)
 
     /** A month that starts on a later day (salary day) is named after the month most of it falls in. */
@@ -185,7 +220,8 @@ object Nudges {
         val s = MonthSnapshot.load(app.container.repo, app.container.clock, now.toLocalDate())
         val previous = if (s.dayNumber <= 4) MonthSnapshot.load(app.container.repo, app.container.clock, s.period.start.minusDays(1)) else null
         val p = prefs(context)
-        val bills = runCatching { upcomingBills(app, now.toLocalDate(), settings.ignoredBills) }.getOrDefault(emptyList())
+        val plannedState = com.owl.tracker.data.PlannedStore.fromJson(settings.planned)
+        val (bills, planned) = runCatching { upcomingBills(app, now.toLocalDate(), settings.ignoredBills, plannedState) }.getOrDefault(emptyList<Pair<com.owl.tracker.core.RecurringBill, LocalDate>>() to emptyList())
         // The latest salary credit of the last two days, and the first goal not yet full
         val salary = runCatching {
             val zone = app.container.clock.zone
@@ -195,7 +231,7 @@ object Nudges {
                 ?.let { com.owl.tracker.core.SalarySeen(java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise) }
         }.getOrNull()
         val goalName = com.owl.tracker.data.Goals.fromJson(settings.goals).firstOrNull { !it.done }?.name
-        val todo = due(s, now, previous, bills, reportExcel(context), salary.takeUnless { settings.sampleData }, goalName).filter { isOn(context, it.kind) && !p.getBoolean("shown_${it.key}", false) }
+        val todo = due(s, now, previous, bills, reportExcel(context), salary.takeUnless { settings.sampleData }, goalName, planned).filter { isOn(context, it.kind) && !p.getBoolean("shown_${it.key}", false) }
         if (todo.isEmpty() || !allowed(context)) return
         channels(context)
         val nm = NotificationManagerCompat.from(context)
@@ -229,16 +265,24 @@ object Nudges {
         prune(p, now.toLocalDate())
     }
 
-    /** Repeating payments (the same rules as the Bills page) due in the next few days. */
-    private suspend fun upcomingBills(app: OwlTrackerApp, today: LocalDate, ignoredJson: String): List<Pair<com.owl.tracker.core.RecurringBill, LocalDate>> {
+    /**
+     * Repeating payments (the same rules as the Bills tab) due in the next few days, leaving out any the user added
+     * themselves; and each one the user added, with its next renewal.
+     */
+    private suspend fun upcomingBills(
+        app: OwlTrackerApp, today: LocalDate, ignoredJson: String, planned: com.owl.tracker.data.PlannedState,
+    ): Pair<List<Pair<com.owl.tracker.core.RecurringBill, LocalDate>>, List<Pair<com.owl.tracker.core.PlannedPay, LocalDate>>> {
         val zone = app.container.clock.zone
         val repo = app.container.repo
         val cats = repo.categories().associateBy { it.id }
         val ignored = runCatching { org.json.JSONArray(ignoredJson).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }.getOrDefault(emptySet())
         val txns = repo.transactions(today.minusDays(400).atStartOfDay(zone).toInstant().toEpochMilli(), today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
-        val seen = txns.filter { it.isSpending(cats[it.categoryId]) && it.parts.isEmpty() }
+        val spends = txns.filter { it.isSpending(cats[it.categoryId]) }
+        val seen = spends.filter { it.parts.isEmpty() }
             .map { com.owl.tracker.core.Seen(it.merchantKey, it.merchantName, java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise, it.categoryId) }
-        return com.owl.tracker.core.Recurring.upcoming(com.owl.tracker.core.Recurring.detect(seen, today).filter { it.key !in ignored }, today, 3)
+        val paid = spends.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise) }
+        val pic = com.owl.tracker.ui.BillsPicture.of(planned.items, planned.notSubs, com.owl.tracker.core.Recurring.detect(seen, today).filter { it.key !in ignored }, paid, today)
+        return com.owl.tracker.core.Recurring.upcoming(pic.found, today, 3) to planned.items.map { it to (pic.nexts[it.id] ?: it.next) }
     }
 
     private fun publicLine(kind: String) = when (kind) {

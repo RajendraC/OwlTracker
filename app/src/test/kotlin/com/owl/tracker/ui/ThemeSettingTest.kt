@@ -59,7 +59,7 @@ class ThemeSettingTest {
         setMonthlyTotal("20000")
         tapTag("save_budget")
         waitForTag("budget_hero")
-        tapTag("tab_more")
+        tapTag("tab_more"); tapTag("open_tools")
         tapText("Settings")
         waitForTag("theme_choice")
     }

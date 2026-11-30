@@ -72,13 +72,15 @@ class PlanFlowTest {
     }
 
     @Test
-    fun billsComingUpOpensFromMore() {
+    fun billsTabShowsComingUpAndBills() {
         setUpWithSms()
         with(compose) {
             tapTag("tab_more")
-            tapTag("open_bills")
+            waitForTag("bills_hub")
+            waitForTag("coming_up")
+            tapTag("bills_tab_bills")
             waitForTag("bills_screen")
-            waitForText("Bills coming up")
+            waitForTag("bills_add")
         }
     }
 }

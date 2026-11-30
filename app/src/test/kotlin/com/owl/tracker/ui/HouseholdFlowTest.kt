@@ -58,7 +58,7 @@ class HouseholdFlowTest {
             waitForTag("budget_hero")
             spend(700, "Big Basket", Cat.GROCERIES)
 
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             onNodeWithTag("open_household").performScrollTo()
             tapTag("open_household")
             waitForTag("house_screen")

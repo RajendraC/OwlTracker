@@ -240,6 +240,11 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "1.9.41" to listOf(
+            Item(tr("Bills & subscriptions, a tab of their own"), tr("The More tab is now Bills: what's still to go out this month, your subscriptions and your bills. Settings, Reports, Backup and the rest are behind the gear at the top.")),
+            Item(tr("Add any subscription"), tr("Add the ones your messages can't show: yearly plans, ones on someone else's card, free trials, and ones inside your phone plan (listed, not counted twice). The owl reminds you before each renews.")),
+            Item(tr("Yearly plans, in their own month"), tr("A yearly plan counts in full in the month it renews. Ten days before, the owl says how much tighter that month will be, and Home sets it aside from what's left.")),
+        ),
         "1.9.40" to listOf(
             Item(tr("Cleaner category icons"), tr("Every category now has a simple white icon on a circle in its own colour, in place of the emoji-like pictures.")),
             Item(tr("Gold coin stacks"), tr("Where it went now stacks gold coins, rose gold past the budget, with the amount over in red under each stack. The owl speaks in one line above the stacks.")),

@@ -62,7 +62,7 @@ class AppFlowDeviceTest {
             tapTag("tab_activity")
             waitForText("Tea stall", timeoutMs = 20_000)
 
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Settings")
             waitForText("Encryption key", timeoutMs = 20_000)
             tapText("Reset Owl Tracker")
@@ -85,7 +85,7 @@ class AppFlowDeviceTest {
             waitForTag("trial_banner", timeoutMs = 20_000)
             waitForText("Free trial: 7 days left", timeoutMs = 20_000)
 
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapText("Unlock Owl Tracker")
             waitForTag("unlock_trial", timeoutMs = 20_000)
 

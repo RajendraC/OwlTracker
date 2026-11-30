@@ -76,8 +76,24 @@ import com.owl.tracker.core.Money
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** One tool on Settings & tools: a badge, its name and a line, the whole tile a button. */
 @Composable
-fun MoreScreen(vm: AppViewModel) {
+private fun ToolTile(icon: androidx.compose.ui.graphics.vector.ImageVector, color: androidx.compose.ui.graphics.Color, title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    com.owl.tracker.ui.theme.ClaySurface(RoundedCornerShape(22.dp), modifier, elevation = 6.dp) {
+        Column(
+            Modifier.fillMaxWidth().clickable(onClickLabel = title, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            com.owl.tracker.ui.components.GlyphBadge(icon, color, 36.dp)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+    }
+}
+
+/** What was the More tab, behind the Bills tab's gear (1.9.41): the unlock, tools as tiles, then data and settings. */
+@Composable
+fun ToolsScreen(vm: AppViewModel) {
     val cats by vm.categories.collectAsStateWithLifecycle()
     val access by vm.access.collectAsStateWithLifecycle()
     val store by vm.store.collectAsStateWithLifecycle()
@@ -85,7 +101,7 @@ fun MoreScreen(vm: AppViewModel) {
     val lifetime by vm.lifetime.collectAsStateWithLifecycle()
     val sc = LocalStatusColors.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenHeader(tr("More"))
+        ScreenHeader(tr("Settings & tools"), onBack = { vm.back() })
         Panel(padding = 8.dp, modifier = Modifier.testTag("more_unlock")) {
             when (val a = access) {
                 is com.owl.tracker.licence.Access.Trial ->
@@ -106,26 +122,29 @@ fun MoreScreen(vm: AppViewModel) {
             tr("Owl Tracker has no internet permission, so your messages and spending never leave this phone."),
             icon = Ic.noNet, container = MaterialTheme.colorScheme.primaryContainer, content = MaterialTheme.colorScheme.onPrimaryContainer,
         )
+        // Tools, as tiles (1.9.41: bills and subscriptions have their own tab now)
+        Text(tr("Tools"), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToolTile(Ic.chart, androidx.compose.ui.graphics.Color(0xFF7552C4), tr("Reports"), tr("Trends and ways to save"), Modifier.weight(1f)) { vm.go(Screen.INSIGHTS) }
+            ToolTile(Ic.wallet, androidx.compose.ui.graphics.Color(0xFF1F8F86), tr("Can I afford it?"), tr("What a buy leaves you"), Modifier.weight(1f).testTag("open_afford")) { vm.openSheet(com.owl.tracker.ui.Sheet.Afford) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToolTile(Ic.home, androidx.compose.ui.graphics.Color(0xFFC23F73), tr("Shared household"), tr("Up to four people, no internet"), Modifier.weight(1f).testTag("open_household")) { vm.go(Screen.HOUSEHOLD) }
+            ToolTile(Ic.tag, androidx.compose.ui.graphics.Color(0xFF9E740C), tr("Categories"), tr("{0} categories · add, edit, archive", cats.count { !it.archived }), Modifier.weight(1f)) { vm.go(Screen.CATEGORIES) }
+        }
+        Text(tr("Your data and the app"), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         Panel(padding = 8.dp) {
-            NavRow(Ic.tag, tr("Categories"), tr("{0} categories · add, edit, archive", cats.count { !it.archived })) { vm.go(Screen.CATEGORIES) }
-            Divider()
             val ruleCount by vm.ruleCount.collectAsStateWithLifecycle()
             NavRow(
                 Ic.sliders, tr("Rules"), if (ruleCount == 0) tr("None yet · which category a merchant's payments go to") else tr("{0} · see and delete them", ruleCount),
                 modifier = Modifier.testTag("open_rules"),
             ) { vm.go(Screen.RULES) }
             Divider()
-            NavRow(Ic.chart, tr("Reports"), tr("Income & expenses, ways to save, trends and more")) { vm.go(Screen.INSIGHTS) }
-            Divider()
-            NavRow(Ic.home, tr("Shared household"), tr("Spend together with up to three more people, no internet"), modifier = Modifier.testTag("open_household")) { vm.go(Screen.HOUSEHOLD) }
-            Divider()
-            NavRow(Ic.calendar, tr("Bills coming up"), tr("EMIs, rent and subscriptions, found from repeating payments"), modifier = Modifier.testTag("open_bills")) { vm.go(Screen.BILLS) }
-            Divider()
-            NavRow(Ic.wallet, tr("Can I afford it?"), tr("What a purchase does to the rest of your month"), modifier = Modifier.testTag("open_afford")) { vm.openSheet(com.owl.tracker.ui.Sheet.Afford) }
-            Divider()
             NavRow(Ic.share, tr("Backup & restore"), tr("Save to a file or move to another phone")) { vm.openBackup() }
             Divider()
-            NavRow(Ic.sliders, tr("Settings"), tr("App lock, SMS import, delete or reset")) { vm.go(Screen.SETTINGS) }
+            NavRow(Ic.sliders, tr("Settings"), tr("App lock, SMS import, nudges, language and look")) { vm.go(Screen.SETTINGS) }
         }
         val context = androidx.compose.ui.platform.LocalContext.current
         val version = androidx.compose.runtime.remember {

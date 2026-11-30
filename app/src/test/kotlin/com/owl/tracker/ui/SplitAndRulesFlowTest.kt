@@ -62,7 +62,7 @@ class SplitAndRulesFlowTest {
 
             // More → Rules shows it, with the warning, and deleting it puts both payments back in Shopping
             back()
-            tapTag("tab_more")
+            tapTag("tab_more"); tapTag("open_tools")
             tapTag("open_rules")
             waitForText("Amazon → Medicines")
             waitForText("sells many kinds of things")

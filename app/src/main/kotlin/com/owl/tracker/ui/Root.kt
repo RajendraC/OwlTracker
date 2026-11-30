@@ -64,7 +64,7 @@ import com.owl.tracker.ui.screens.ImportingScreen
 import com.owl.tracker.ui.screens.ReportsScreen
 import com.owl.tracker.ui.screens.RulesScreen
 import com.owl.tracker.ui.screens.LockScreen
-import com.owl.tracker.ui.screens.MoreScreen
+import com.owl.tracker.ui.screens.ToolsScreen
 import com.owl.tracker.ui.screens.PrivacyScreen
 import com.owl.tracker.ui.screens.SettingsScreen
 import com.owl.tracker.ui.screens.SheetHost
@@ -170,13 +170,14 @@ private fun RootContent(vm: AppViewModel, platform: Platform) {
                 Screen.HOME -> HomeScreen(vm)
                 Screen.ACTIVITY -> ActivityScreen(vm)
                 Screen.BUDGETS -> BudgetsScreen(vm)
-                Screen.MORE -> MoreScreen(vm)
+                Screen.MORE -> com.owl.tracker.ui.screens.BillsHubScreen(vm)
+                Screen.TOOLS -> ToolsScreen(vm)
                 Screen.CATEGORIES -> CategoriesScreen(vm)
                 Screen.SETTINGS -> SettingsScreen(vm, platform)
                 Screen.INSIGHTS -> ReportsScreen(vm)
                 Screen.PRIVACY -> PrivacyScreen(vm)
                 Screen.STREAKS -> com.owl.tracker.ui.screens.StreaksScreen(vm)
-                Screen.BILLS -> com.owl.tracker.ui.screens.BillsScreen(vm)
+                Screen.BILLS -> androidx.compose.runtime.LaunchedEffect(Unit) { vm.openBillsTab(2) }
                 Screen.GOALS -> androidx.compose.runtime.LaunchedEffect(Unit) { vm.openGoals() }
                 Screen.EVENTS -> androidx.compose.runtime.LaunchedEffect(Unit) { vm.openEvents() }
                 Screen.EVENT -> com.owl.tracker.ui.screens.EventScreen(vm)
@@ -253,7 +254,7 @@ private val TABS = listOf(
     Triple(Tab.HOME, tr("Home"), Screen.HOME),
     Triple(Tab.ACTIVITY, tr("Activity"), Screen.ACTIVITY),
     Triple(Tab.BUDGETS, tr("Budgets"), Screen.BUDGETS),
-    Triple(Tab.MORE, tr("More"), Screen.MORE),
+    Triple(Tab.MORE, tr("Bills"), Screen.MORE),
 )
 
 /**
@@ -263,7 +264,7 @@ private val TABS = listOf(
 @Composable
 private fun MangoTabBar(vm: AppViewModel, current: Tab) {
     val brand = com.owl.tracker.ui.theme.LocalBrand.current
-    val icons = mapOf(Tab.HOME to Ic.home, Tab.ACTIVITY to Ic.list, Tab.BUDGETS to Ic.wallet, Tab.MORE to Ic.grid)
+    val icons = mapOf(Tab.HOME to Ic.home, Tab.ACTIVITY to Ic.list, Tab.BUDGETS to Ic.wallet, Tab.MORE to Ic.calendar)
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
         com.owl.tracker.ui.theme.ClaySurface(RoundedCornerShape(30.dp), Modifier.fillMaxWidth(), color = brand.bar, elevation = 16.dp) {
             androidx.compose.foundation.layout.Row(

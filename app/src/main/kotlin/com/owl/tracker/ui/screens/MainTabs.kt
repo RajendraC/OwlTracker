@@ -206,9 +206,10 @@ fun HomeScreen(vm: AppViewModel) {
     var noSpendTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val noSpendYesterday = noSpendTick.let { vm.noSpendYesterday(streak) }
     val showStreak = streak != null && calendar != null && dash.isCurrent
-    val bills by vm.bills.collectAsStateWithLifecycle()
+    val billsPic by vm.billsPicture.collectAsStateWithLifecycle()
+    val dueSoon = remember(billsPic, today) { billsPic.dueBetween(today, today.plusDays(31)) }
     val goals by vm.goals.collectAsStateWithLifecycle()
-    val showBills = calendar != null && dash.isCurrent && com.owl.tracker.core.Recurring.upcoming(bills, today, 30).isNotEmpty()
+    val showBills = calendar != null && dash.isCurrent && dueSoon.any { it.counted }
     val showGoals = calendar != null && dash.isCurrent && goals.isNotEmpty()
     androidx.compose.runtime.LaunchedEffect(goals.size, settings?.budgetStartDay) { if (goals.isNotEmpty()) vm.loadLeftover() }
     var leftoverTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -406,7 +407,7 @@ fun HomeScreen(vm: AppViewModel) {
             // Under the calendar: days in a row within the share, and the badges
             streak?.takeIf { showStreak }?.let { st -> item(key = "streak") { StreakCard(st, { vm.go(Screen.STREAKS) }, side) } }
             // Bills due in the next 30 days, and the goals
-            if (showBills) item(key = "bills") { BillsCard(vm, bills, side) }
+            if (showBills) item(key = "bills") { BillsCard(vm, dueSoon, side) }
             if (showGoals) item(key = "goals") { GoalsRow(vm, goals, side) }
 
             // One day picked: everything below is about that day
@@ -849,6 +850,12 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 Button(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Set a monthly budget")) }
                 return@Column
             }
+            // 1.9.41: yearly (and 3- or 6-monthly) plans still to come this month are set aside from what's left
+            val billsPic by vm.billsPicture.collectAsStateWithLifecycle()
+            val aside = remember(billsPic, dash.period, dash.isCurrent) {
+                if (!dash.isCurrent) emptyList() else billsPic.dueBetween(vm.today(), dash.period.endExclusive).filter { it.big && it.counted }
+            }
+            val asidePaise = aside.sumOf { it.paise }
             val used = if (dash.overall > 0) dash.spent.toDouble() / dash.overall else 0.0
             val over = dash.spent - dash.overall
             val left = -over
@@ -861,7 +868,8 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 !dash.isCurrent -> listOf(tr("{0} saved", Money.formatInr(left)) to "ok")
                 else -> listOfNotNull(
                     tr("{0} left", Money.formatInr(left)) to if (status.state == BudgetState.ON_TRACK) "ok" else "warn",
-                    status.safePerDayPaise.takeIf { it > 0 && daysLeft > 0 }?.let { tr("{0} a day for {1}", Money.formatInr(it), days(daysLeft)) to "plain" },
+                    status.safePerDayPaise.takeIf { it > 0 && daysLeft > 0 }?.let { (it - asidePaise / daysLeft).coerceAtLeast(0) }
+                        ?.let { tr("{0} a day for {1}", Money.formatInr(it), days(daysLeft)) to "plain" },
                 )
             }
             val info: @Composable (Modifier, Alignment.Horizontal) -> Unit = { m, align ->
@@ -954,6 +962,26 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
             ) {
                 Icon(if (line.second == BudgetState.ON_TRACK) Ic.check else Ic.alert, contentDescription = null, tint = sc.fg(line.second), modifier = Modifier.size(18.dp))
                 Text(line.first, color = sc.fg(line.second), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).testTag("budget_line"))
+            }
+            if (asidePaise > 0 && dash.overall > 0) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(sc.bg(BudgetState.HEADS_UP))
+                    .clickable(onClickLabel = tr("See what's coming up")) { vm.openBillsTab(0) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp).testTag("set_aside"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                    drawRoundRect(Color(0xFFF2B3A6), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                    var x = -size.height
+                    while (x < size.width) {
+                        drawLine(Color(0xFFD9412C), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), 3.dp.toPx())
+                        x += 7.dp.toPx()
+                    }
+                }
+                Text(
+                    if (aside.size == 1) tr("Set aside for {0}, due {1}: {2}. A tighter month.", aside[0].name, aside[0].date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale)), Money.formatInr(asidePaise))
+                    else tr("Set aside for {0} plans that aren't monthly: {1}. A tighter month.", aside.size, Money.formatInr(asidePaise)),
+                    color = sc.fg(BudgetState.HEADS_UP), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f),
+                )
             }
             // Two small figures (Spent is the big number now): a budget that's over, or the biggest category; and
             // what could be saved, or the days left
