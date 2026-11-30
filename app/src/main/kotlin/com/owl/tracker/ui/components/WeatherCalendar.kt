@@ -349,7 +349,7 @@ fun WeatherCalendar(
                         )
                         if (grow > 0.01f) {
                             val sz = if (hit) 24.dp else (13f + 11f * sqrt(min(paise, maxDay).toFloat() / maxDay)).dp
-                            CategoryBadge(icon, if (hit && !gold) HIT else color, sz, Modifier.align(Alignment.Center).scale(grow).graphicsLayer { rotationZ = -10f })
+                            CategoryBadge(icon, if (hit && !gold) HIT else color, sz, Modifier.align(Alignment.Center).offset(x = 4.dp, y = 5.dp).scale(grow).graphicsLayer { rotationZ = -10f })
                         }
                         if (hit) Text(
                             Money.formatShort(month.strikes[d] ?: 0L), Modifier.align(Alignment.BottomCenter).testTag("cal_strike"),
