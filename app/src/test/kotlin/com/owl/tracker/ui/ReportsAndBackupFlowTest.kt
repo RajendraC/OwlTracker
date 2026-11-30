@@ -112,9 +112,10 @@ class ReportsAndBackupFlowTest {
             waitUntil(10_000) { onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
             onAllNodes(first)[0].performScrollTo().performClick()
             waitForTag("ring_up")
-            // The opened category's picture sits above its merchants (Home only)
+            // The opened category's month (the weather calendar, 1.9.40) sits above its merchants (Home only)
             waitForTag("category_scene")
-            waitForText("tap the picture to play it again", substring = true)
+            waitForTag("cal_owl")
+            waitForTag("cal_weather")
             waitForTag("category_donut")
             onNodeWithTag("category_donut").performTouchInput { click(Offset(centerX + 6f, 23.dp.toPx())) }
             waitForTag("ring_payments")

@@ -545,8 +545,16 @@ fun HomeScreen(vm: AppViewModel) {
                                 val spent = dash.byCategory.firstOrNull { it.category.id == id }?.paise
                                     ?: dash.children.values.flatten().firstOrNull { it.category.id == id && id != openGroup }?.paise
                                 if (cat != null && spent != null && !(openCat != null && openCat == openGroup)) {
-                                    val spec = remember(cat, spent, budgetOf[id]?.limit, dash.overall, dash.spent, ringMerchants) { sceneFor(cat, spent) }
-                                    CategoryScene(spec, cat.name)
+                                    // 1.9.40: the month as a calendar under the weather, the owl walking it (was the category's picture)
+                                    val limit = budgetOf[id]?.limit
+                                    val today = if (dash.isCurrent) vm.today() else dash.period.endExclusive.minusDays(1)
+                                    val wm = remember(id, spending, spent, limit, hist, today) {
+                                        val group = tree.isGroup(id)
+                                        val daily = spending.filter { (if (group) tree.top(it.categoryId) else it.categoryId) == id }
+                                            .groupBy { vm.dateOf(it.occurredAt) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
+                                        com.owl.tracker.ui.components.WeatherMonth.of(dash.period, today, daily, spent, limit, hist?.usual(id) ?: 0L)
+                                    }
+                                    com.owl.tracker.ui.components.WeatherCalendar(id, cat.name, cat.icon, Color(cat.color), wm, spent, limit)
                                 }
                             },
                         )
@@ -954,12 +962,12 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
             val figures = buildList {
                 when {
                     overRows.size == 1 -> add(Figure(tr("Over budget"), overRows[0].category.name, sc.overBg, sc.overFg,
-                        com.owl.tracker.ui.components.categoryArt(overRows[0].category.icon), "figure_over", tr("Open {0}", overRows[0].category.name)) { onOpen(overRows[0].category.id) })
+                        null, "figure_over", tr("Open {0}", overRows[0].category.name)) { onOpen(overRows[0].category.id) }.apply { cat = overRows[0].category })
                     overRows.size > 1 -> add(Figure(tr("Over budget"), tr("{0} categories", overRows.size), sc.overBg, sc.overFg,
-                        com.owl.tracker.ui.components.categoryArt(overRows[0].category.icon), "figure_over", tr("See the budgets that are over"),
-                    ) { vm.openSheet(Sheet.OverBudget) }.apply { badge = overRows.size })
+                        null, "figure_over", tr("See the budgets that are over"),
+                    ) { vm.openSheet(Sheet.OverBudget) }.apply { badge = overRows.size; cat = overRows[0].category })
                     monthOver && biggest != null -> add(Figure(tr("Biggest"), biggest.category.name, brand.spentBg, MaterialTheme.colorScheme.onSurface,
-                        com.owl.tracker.ui.components.categoryArt(biggest.category.icon), "figure_over", tr("Open {0}", biggest.category.name)) { onOpen(biggest.category.id) })
+                        null, "figure_over", tr("Open {0}", biggest.category.name)) { onOpen(biggest.category.id) }.apply { cat = biggest.category })
                     else -> add(Figure(tr("Over budget"), tr("None"), sc.okBg, sc.okFg, null, "figure_over", tr("See your budgets")) { vm.go(Screen.BUDGETS) })
                 }
                 val save = plan?.monthlyPaise?.takeIf { it > 0 && dash.isCurrent }
@@ -1033,6 +1041,14 @@ private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: Strin
     }
 }
 
+/** The line icon standing in for a figure's old 3D picture (1.9.40: badges, not emoji-like pictures). */
+private fun figureGlyph(art: Int) = when (art) {
+    com.owl.tracker.R.drawable.soft3d_piggy -> Ic.jar to Color(0xFF3F8A3A)
+    com.owl.tracker.R.drawable.soft3d_calendar -> Ic.calendar to Color(0xFF2A6FB5)
+    com.owl.tracker.R.drawable.soft3d_wallet -> Ic.wallet to Color(0xFF7552C4)
+    else -> Ic.chart to Color(0xFF9E740C)
+}
+
 /** One figure under the budget: its label, value, colours, picture, and what a tap opens (null: nothing). */
 private class Figure(
     val label: String, val value: String, val bg: Color, val fg: Color, val art: Int?, val tag: String,
@@ -1040,6 +1056,8 @@ private class Figure(
 ) {
     /** A count shown in place of the chevron (how many budgets are over). */
     var badge: Int? = null
+    /** The category whose badge stands in for [art]. */
+    var cat: com.owl.tracker.data.Category? = null
 }
 
 /**
@@ -1081,7 +1099,8 @@ private fun Modifier.figureSurface(f: Figure, shape: RoundedCornerShape): Modifi
 private fun FigureTile(f: Figure, labelStyle: androidx.compose.ui.text.TextStyle, valueStyle: androidx.compose.ui.text.TextStyle, modifier: Modifier) {
     Column(modifier.figureSurface(f, RoundedCornerShape(20.dp)).padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (f.art != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(f.art), contentDescription = null, modifier = Modifier.size(24.dp))
+            f.cat?.let { com.owl.tracker.ui.components.CategoryTile(it, 24.dp) }
+            if (f.cat == null && f.art != null) com.owl.tracker.ui.components.GlyphBadge(figureGlyph(f.art).first, figureGlyph(f.art).second, 24.dp)
             else Spacer(Modifier.height(24.dp))
             Spacer(Modifier.weight(1f))
             if (f.badge != null) {
@@ -1106,7 +1125,8 @@ private fun FigureRow(f: Figure, labelStyle: androidx.compose.ui.text.TextStyle,
         Modifier.fillMaxWidth().figureSurface(f, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (f.art != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(f.art), contentDescription = null, modifier = Modifier.size(28.dp))
+        f.cat?.let { com.owl.tracker.ui.components.CategoryTile(it, 28.dp) }
+        if (f.cat == null && f.art != null) com.owl.tracker.ui.components.GlyphBadge(figureGlyph(f.art).first, figureGlyph(f.art).second, 28.dp)
         com.owl.tracker.ui.components.SideOrStacked(
             Modifier.weight(1f),
             start = { Text(f.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) },
@@ -1199,7 +1219,7 @@ private fun WeekCard(vm: AppViewModel, week: com.owl.tracker.ui.WeekView, picked
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.owl.tracker.R.drawable.soft3d_piggy), contentDescription = null, modifier = Modifier.size(34.dp))
+                    com.owl.tracker.ui.components.GlyphBadge(Ic.jar, if (left >= 0) Color(0xFF3F8A3A) else Color(0xFFD9412C), 34.dp)
                     Column(Modifier.weight(1f)) {
                         Text(
                             if (left >= 0) tr("{0} left in {1}", Money.formatInr(left), week.monthName) else tr("{0} over budget in {1}", Money.formatInr(-left), week.monthName),

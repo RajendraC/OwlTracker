@@ -240,6 +240,11 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "1.9.40" to listOf(
+            Item(tr("Cleaner category icons"), tr("Every category now has a simple white icon on a circle in its own colour, in place of the emoji-like pictures.")),
+            Item(tr("Gold coin stacks"), tr("Where it went now stacks gold coins, rose gold past the budget, with the amount over in red under each stack. The owl speaks in one line above the stacks.")),
+            Item(tr("Your month, under the weather"), tr("Open a category on Home and its month shows as a calendar under the weather: sun when spending is down, clouds when steady, rain when rising, a storm when over. The owl hops day by day to today, and lightning strikes on a big-spend day.")),
+        ),
         "1.9.39" to listOf(
             Item(tr("Goals in Budgets"), tr("Goals moved from More to Budgets, next to Events: a shelf of jars, each with + Put in, and the owl cheering the one closest to done.")),
         ),

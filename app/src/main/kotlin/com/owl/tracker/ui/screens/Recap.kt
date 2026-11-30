@@ -194,7 +194,7 @@ private fun recapCards(r: Recap): List<RecapCard> = buildList {
         add(RecapCard("top_category", Color(0xFF1F3F5A), Color(0xFF3A7AA0)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(tr("Where most of it went"), color = Cream, style = MaterialTheme.typography.titleMedium)
-                com.owl.tracker.ui.components.categoryArt(c.icon)?.let { Image(painterResource(it), null, Modifier.size(120.dp)) }
+                com.owl.tracker.ui.components.CategoryBadge(c.icon, Color(c.color), 96.dp)
                 Big(c.name)
                 val pct = if (r.spent > 0) (r.topCategoryPaise * 100 / r.spent).toInt() else 0
                 Line("${Money.formatInr(r.topCategoryPaise)}, $pct% of the month.")

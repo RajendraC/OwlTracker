@@ -297,9 +297,7 @@ fun OrbitOwlStage(
                         if (b.id == MORE) {
                             Text(b.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
-                            val art = categoryArt(b.icon)
-                            if (art != null) Image(painterResource(art), null, Modifier.size((sizeDp * 0.6f).dp))
-                            else Icon(Ic.forCategory(b.icon ?: "others"), null, tint = b.color, modifier = Modifier.size((sizeDp * 0.5f).dp))
+                            CategoryBadge(b.icon, b.color, (sizeDp * 0.6f).dp)
                         }
                     }
                 }

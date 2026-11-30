@@ -7,7 +7,6 @@ import com.owl.tracker.data.CategoryTree
 import com.owl.tracker.data.Repository
 import com.owl.tracker.data.Schema
 import com.owl.tracker.data.Txn
-import com.owl.tracker.ui.components.categoryArt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -107,14 +106,14 @@ class ReportExport(private val context: Context, private val repo: Repository, p
         val used = d.rows.mapNotNull { it.category }.distinctBy { it.id }
         val groups = (used.mapNotNull { c -> c.parent?.let { d.tree.byId[it] } } + used.filter { it.parent == null && d.tree.isGroup(it.id) }).distinctBy { it.id }
         val pics = HashMap<String, String>()
-        fun pic(icon: String?): String = pics.getOrPut(icon ?: "") { picture(icon) }
+        fun pic(icon: String?, color: Long): String = pics.getOrPut("${icon ?: ""}|$color") { picture(icon, color) }
         val o = JSONObject()
             .put("title", "Owl Tracker report")
             .put("made", d.made.toString()).put("from", d.from.toString()).put("to", d.to.toString())
             .put("budget", d.monthlyBudget).put("accountsHidden", d.accountsHidden)
-            .put("groups", JSONArray(groups.map { g -> JSONObject().put("id", g.id).put("name", g.name).put("color", hex(g.color)).put("pic", pic(g.icon)) }))
+            .put("groups", JSONArray(groups.map { g -> JSONObject().put("id", g.id).put("name", g.name).put("color", hex(g.color)).put("pic", pic(g.icon, g.color)) }))
             .put("cats", JSONArray(used.map { c ->
-                JSONObject().put("id", c.id).put("name", c.name).put("group", c.parent ?: JSONObject.NULL).put("color", hex(c.color)).put("pic", pic(c.icon))
+                JSONObject().put("id", c.id).put("name", c.name).put("group", c.parent ?: JSONObject.NULL).put("color", hex(c.color)).put("pic", pic(c.icon, c.color))
             }))
             .put("tx", JSONArray(d.rows.map { r ->
                 JSONObject().put("d", r.date.toString()).put("p", r.payee).put("c", r.category?.id ?: "").put("a", r.paise).put("o", r.out)
@@ -123,11 +122,10 @@ class ReportExport(private val context: Context, private val repo: Repository, p
         return o.toString().replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     }
 
-    /** The category's 3D picture as a data URI, or "" when it has none. */
-    private fun picture(icon: String?): String = runCatching {
-        val id = categoryArt(icon) ?: return ""
-        val bytes = context.resources.openRawResource(id).use { it.readBytes() }
-        "data:image/webp;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    /** The category's badge (1.9.40: line icon on a circle of its colour) as an SVG data URI. */
+    private fun picture(icon: String?, color: Long): String = runCatching {
+        val svg = com.owl.tracker.ui.theme.Ic.badgeSvg(icon, hex(color))
+        if (svg.isEmpty()) "" else "data:image/svg+xml;base64," + android.util.Base64.encodeToString(svg.toByteArray(), android.util.Base64.NO_WRAP)
     }.getOrDefault("")
 
     companion object {

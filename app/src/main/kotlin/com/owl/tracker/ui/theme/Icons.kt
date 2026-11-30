@@ -11,6 +11,8 @@ import com.owl.tracker.core.ShopKind
 
 /** Line icons drawn from SVG paths, so the app needs no icon library. Tint them with Icon(tint = ...). */
 object Ic {
+    /** Each icon's SVG path and stroke, for the HTML report's category badges. Declared first: icon() fills it. */
+    private val paths = HashMap<ImageVector, Pair<String, Float>>()
     private fun icon(path: String, stroke: Float = 1.9f): ImageVector =
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(
@@ -138,6 +140,13 @@ object Ic {
     )
 
     fun forCategory(key: String): ImageVector = categoryIcons[key] ?: categoryIcons.getValue("others")
+
+    /** A category's badge as an SVG (white line icon on a circle of [color], "#rrggbb"), for the HTML report. */
+    fun badgeSvg(key: String?, color: String): String {
+        val (path, stroke) = paths[forCategory(key ?: "others")] ?: return ""
+        return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='12' fill='$color'/>" +
+            "<g transform='translate(5.5 5.5) scale(0.54)'><path d='$path' fill='none' stroke='#fff' stroke-width='$stroke' stroke-linecap='round' stroke-linejoin='round'/></g></svg>"
+    }
 
     // Shops with no app, by the kind of shop their name says (see ShopKinds)
     private val jeweller = icon("M6 15a6 6 0 1 0 12 0a6 6 0 1 0-12 0M9 4.5 10.5 2.5h3L15 4.5 12 8z")

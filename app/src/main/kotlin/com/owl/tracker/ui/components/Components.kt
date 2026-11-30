@@ -181,45 +181,30 @@ private val SOFT3D = mapOf(
 fun categoryArt(icon: String?): Int? = SOFT3D[icon ?: "others"]
 
 /**
- * A category's tile: its 3D picture (a bowl of noodles, an auto rickshaw, a metro train…) on a soft tile that fades
- * from the card colour into the category's, gently floating. Small tiles, and icons with no picture, keep the line
- * icon. The float is off with "Remove animations", and staggered by icon so a list doesn't bob in step.
+ * A category's badge (1.9.40, the user's pick "I2"): its white line icon on a solid circle in the category's colour.
+ * Used everywhere a category is shown, in place of the 3D pictures (which looked like emoji).
  */
 @Composable
-fun CategoryTile(category: Category?, size: Dp = 40.dp) {
-    val color = Color(category?.color ?: 0xFF7F8682)
-    val icon = category?.icon ?: "others"
-    val art = SOFT3D[icon]
-    if (art == null || size < 28.dp) {
-        IconTile(Ic.forCategory(icon), color, color.copy(alpha = 0.13f), size)
-        return
-    }
-    val surface = MaterialTheme.colorScheme.surface
-    val float = if (androidx.compose.ui.platform.LocalInspectionMode.current) 0f else {
-        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "tile")
-        t.animateFloat(
-            0f, 1f,
-            androidx.compose.animation.core.infiniteRepeatable<Float>(
-                androidx.compose.animation.core.tween<Float>(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                androidx.compose.animation.core.RepeatMode.Reverse,
-                androidx.compose.animation.core.StartOffset((icon.hashCode() and 0x7fffffff) % 1500),
-            ),
-            label = "float",
-        ).value
-    }
+fun CategoryBadge(icon: String?, color: Color, size: Dp = 40.dp, modifier: Modifier = Modifier) =
+    GlyphBadge(Ic.forCategory(icon ?: "others"), color, size, modifier)
+
+/** Any line icon as a badge in the same style as [CategoryBadge] (the figures under the budget use it). */
+@Composable
+fun GlyphBadge(glyph: androidx.compose.ui.graphics.vector.ImageVector, color: Color, size: Dp = 40.dp, modifier: Modifier = Modifier) {
     Box(
-        Modifier.size(size)
-            .shadow(3.dp, RoundedCornerShape(size * 0.3f), clip = false, ambientColor = color.copy(alpha = 0.3f), spotColor = color.copy(alpha = 0.3f))
-            .clip(RoundedCornerShape(size * 0.3f))
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(surface, color.copy(alpha = 0.16f).compositeOver(surface)))),
+        modifier.size(size)
+            .shadow(if (size >= 28.dp) 2.dp else 0.dp, CircleShape, clip = false, ambientColor = color.copy(alpha = 0.35f), spotColor = color.copy(alpha = 0.35f))
+            .clip(CircleShape).background(color),
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painterResource(art), contentDescription = null,
-            modifier = Modifier.size(size * 0.72f).graphicsLayer { translationY = -float * size.toPx() * 0.05f },
-        )
+        Icon(glyph, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.54f))
     }
 }
+
+/** A category's tile: its badge (see [CategoryBadge]). */
+@Composable
+fun CategoryTile(category: Category?, size: Dp = 40.dp) =
+    CategoryBadge(category?.icon, Color(category?.color ?: 0xFF7F8682), size)
 
 /**
  * The merchant's real app icon when that app is installed; otherwise, for a shop with no app, an icon for the

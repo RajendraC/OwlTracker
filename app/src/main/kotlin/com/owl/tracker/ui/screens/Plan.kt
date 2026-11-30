@@ -89,7 +89,7 @@ private fun billAmount(b: RecurringBill) = (if (b.steady) "" else tr("about ")) 
 // ---------------- Bills coming up ----------------
 
 @Composable
-private fun BillRow(b: RecurringBill, due: LocalDate, today: LocalDate, icon: String?, onClick: (() -> Unit)?) {
+private fun BillRow(b: RecurringBill, due: LocalDate, today: LocalDate, cat: com.owl.tracker.data.Category?, onClick: (() -> Unit)?) {
     val sc = LocalStatusColors.current
     val soon = ChronoUnit.DAYS.between(today, due) <= 4
     Row(
@@ -97,9 +97,7 @@ private fun BillRow(b: RecurringBill, due: LocalDate, today: LocalDate, icon: St
             .padding(vertical = 8.dp, horizontal = 4.dp).testTag("bill_${b.key}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            categoryArt(icon)?.let { Image(painterResource(it), null, Modifier.size(30.dp)) }
-        }
+        com.owl.tracker.ui.components.CategoryTile(cat, 40.dp)
         Column(Modifier.weight(1f)) {
             Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(b.cadence.replaceFirstChar { it.uppercase() } + tr(" · {0} so far", b.times), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,7 +130,7 @@ fun BillsCard(vm: AppViewModel, bills: List<RecurringBill>, modifier: Modifier =
                 }
                 TextButton(onClick = { vm.go(Screen.BILLS) }, modifier = Modifier.testTag("bills_all")) { Text(tr("All")) }
             }
-            next.take(3).forEach { (b, due) -> BillRow(b, due, today, cats.firstOrNull { it.id == b.categoryId }?.icon) { vm.go(Screen.BILLS) } }
+            next.take(3).forEach { (b, due) -> BillRow(b, due, today, cats.firstOrNull { it.id == b.categoryId }) { vm.go(Screen.BILLS) } }
         }
     }
 }
@@ -162,7 +160,7 @@ fun BillsScreen(vm: AppViewModel) {
             Text(tr("Still to come this month: {0} in bills. Keep it in mind before spending what's left.", Money.formatInr(restOfMonth)), style = MaterialTheme.typography.bodyMedium)
         }
         ClaySurface(RoundedCornerShape(26.dp), Modifier.fillMaxWidth(), elevation = 10.dp) {
-            Column(Modifier.padding(12.dp)) { all.forEach { (b, due) -> BillRow(b, due, today, cats.firstOrNull { it.id == b.categoryId }?.icon) { asking = b } } }
+            Column(Modifier.padding(12.dp)) { all.forEach { (b, due) -> BillRow(b, due, today, cats.firstOrNull { it.id == b.categoryId }) { asking = b } } }
         }
         Text(tr("Tap a bill to stop tracking it. Amounts that change (like electricity) are shown as \"about\"."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

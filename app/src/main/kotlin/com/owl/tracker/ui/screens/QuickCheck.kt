@@ -73,7 +73,7 @@ fun QuickCheckSheet(vm: AppViewModel, txId: Long) {
                         .testTag(if (first) "quick_check_yes" else "quick_check_${c.id}"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    categoryArt(c.icon)?.let { Image(painterResource(it), null, Modifier.size(22.dp)) }
+                    com.owl.tracker.ui.components.CategoryBadge(c.icon, androidx.compose.ui.graphics.Color(c.color), 22.dp)
                     Text(
                         c.name + if (first) " ✓" else "", fontWeight = FontWeight.ExtraBold,
                         color = if (first) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge,
