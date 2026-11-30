@@ -79,6 +79,7 @@ class TrialRunningTest : LicenceUiTest(installedDaysAgo = 0) {
 
             goBack()
             waitForText("Subscribed")
+            goBack()
             tapTag("tab_home")
             waitForTag("home")
             onAllNodesWithTag("trial_banner").assertCountEquals(0)

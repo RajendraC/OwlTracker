@@ -78,10 +78,11 @@ import java.util.Locale
 
 /** One tool on Settings & tools: a badge, its name and a line, the whole tile a button. */
 @Composable
-private fun ToolTile(icon: androidx.compose.ui.graphics.vector.ImageVector, color: androidx.compose.ui.graphics.Color, title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ToolTile(icon: androidx.compose.ui.graphics.vector.ImageVector, color: androidx.compose.ui.graphics.Color, title: String, sub: String, modifier: Modifier = Modifier, tag: String? = null, onClick: () -> Unit) {
     com.owl.tracker.ui.theme.ClaySurface(RoundedCornerShape(22.dp), modifier, elevation = 6.dp) {
         Column(
-            Modifier.fillMaxWidth().clickable(onClickLabel = title, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(12.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = title, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+                .then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             com.owl.tracker.ui.components.GlyphBadge(icon, color, 36.dp)
@@ -127,10 +128,10 @@ fun ToolsScreen(vm: AppViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ToolTile(Ic.chart, androidx.compose.ui.graphics.Color(0xFF7552C4), tr("Reports"), tr("Trends and ways to save"), Modifier.weight(1f)) { vm.go(Screen.INSIGHTS) }
-            ToolTile(Ic.wallet, androidx.compose.ui.graphics.Color(0xFF1F8F86), tr("Can I afford it?"), tr("What a buy leaves you"), Modifier.weight(1f).testTag("open_afford")) { vm.openSheet(com.owl.tracker.ui.Sheet.Afford) }
+            ToolTile(Ic.wallet, androidx.compose.ui.graphics.Color(0xFF1F8F86), tr("Can I afford it?"), tr("What a buy leaves you"), Modifier.weight(1f), "open_afford") { vm.openSheet(com.owl.tracker.ui.Sheet.Afford) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile(Ic.home, androidx.compose.ui.graphics.Color(0xFFC23F73), tr("Shared household"), tr("Up to four people, no internet"), Modifier.weight(1f).testTag("open_household")) { vm.go(Screen.HOUSEHOLD) }
+            ToolTile(Ic.home, androidx.compose.ui.graphics.Color(0xFFC23F73), tr("Shared household"), tr("Up to four people, no internet"), Modifier.weight(1f), "open_household") { vm.go(Screen.HOUSEHOLD) }
             ToolTile(Ic.tag, androidx.compose.ui.graphics.Color(0xFF9E740C), tr("Categories"), tr("{0} categories · add, edit, archive", cats.count { !it.archived }), Modifier.weight(1f)) { vm.go(Screen.CATEGORIES) }
         }
         Text(tr("Your data and the app"), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
