@@ -230,6 +230,10 @@ class StoreScreenshots {
                 runCatching { tapTag("group_cat_${Cat.FASHION}") }
                 Thread.sleep(1500)
                 shot("13d_home_group_category")
+                // 1.9.40: the category's month under the weather, the owl at today
+                runCatching { scrollTo(hasTestTag("category_scene"), below = 40f) }
+                Thread.sleep(800)
+                shot("13d2_home_category_calendar")
                 runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
                 Thread.sleep(900)
                 runCatching { tapTag("sort_${Cat.SHOPPING}") }

@@ -199,7 +199,7 @@ fun CoinStacksStage(
             val k = min(1f, maxW.value / 300f)
             val n = stacks.size.coerceAtLeast(1)
             val tallest = stacks.indices.maxOfOrNull { max(counts[it], lines[it] ?: 0) } ?: 0
-            val belowH = 58f
+            val belowH = 74f
             val stageH = ((belowH + tallest * 6f + 12f + 10f) * k).coerceIn(140f * k, 230f * k).dp
             val slot = maxW / n
             val stackW = min(36f, slot.value * 0.72f).dp
@@ -263,8 +263,9 @@ fun CoinStacksStage(
                             }
                             .testTag("orbit_${s.id}"),
                     ) {
+                        // Under the stack, never over it: from just below the shelf down
                         Column(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 1.dp),
+                            Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (baseY + 7.dp.toPx() * k).roundToInt()) }.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp),
                         ) {
                             Box(
