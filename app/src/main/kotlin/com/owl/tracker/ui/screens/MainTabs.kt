@@ -555,7 +555,20 @@ fun HomeScreen(vm: AppViewModel) {
                                             .groupBy { vm.dateOf(it.occurredAt) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
                                         com.owl.tracker.ui.components.WeatherMonth.of(dash.period, today, daily, spent, limit, hist?.usual(id) ?: 0L)
                                     }
-                                    com.owl.tracker.ui.components.WeatherCalendar(id, cat.name, cat.icon, Color(cat.color), wm, spent, limit)
+                                    // 1.9.43: a day with a mark picked shows that day's payments right under the calendar
+                                    var calDay by remember(id, dash.period) { mutableStateOf<LocalDate?>(null) }
+                                    com.owl.tracker.ui.components.WeatherCalendar(
+                                        id, cat.name, cat.icon, Color(cat.color), wm, spent, limit,
+                                        picked = calDay, onPick = { calDay = it },
+                                    )
+                                    calDay?.let { day ->
+                                        val group = tree.isGroup(id)
+                                        val dayPays = remember(id, day, spending) {
+                                            spending.filter { (if (group) tree.top(it.categoryId) else it.categoryId) == id && vm.dateOf(it.occurredAt) == day }
+                                                .sortedByDescending { it.occurredAt }
+                                        }
+                                        CalendarDayPayments(vm, day, dayPays, catMap) { calDay = null }
+                                    }
                                 }
                             },
                         )
@@ -627,6 +640,29 @@ fun HomeScreen(vm: AppViewModel) {
             Modifier.fillMaxWidth().windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
                 .graphicsLayer { alpha = scrim }.background(MaterialTheme.colorScheme.background),
         )
+    }
+}
+
+
+/** The day picked on a category's calendar: its total and payments, with a cross to go back to the whole month. */
+@Composable
+private fun CalendarDayPayments(vm: AppViewModel, day: LocalDate, pays: List<Txn>, catMap: Map<String, Category>, onClose: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("cal_pick_payments")) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0xFF2B1A10)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                com.owl.tracker.ui.components.dayTitle(day) + " · " + Money.formatInr(pays.sumOf { it.amountPaise }) + " · " +
+                    trn(pays.size, "{0} payment", "{0} payments"),
+                style = MaterialTheme.typography.labelLarge, color = Color(0xFFFFF3E0), modifier = Modifier.weight(1f).testTag("cal_pick_title"),
+                maxLines = 2,
+            )
+            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(40.dp).testTag("cal_pick_close")) {
+                Icon(Ic.close, contentDescription = tr("Show the whole month"), tint = Color(0xFFFFF3E0), modifier = Modifier.size(18.dp))
+            }
+        }
+        pays.forEach { t -> TxnRow(vm, t, catMap[t.categoryId], showDay = false) }
     }
 }
 

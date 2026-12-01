@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -180,6 +181,9 @@ private fun walkedToday(context: Context, id: String, today: LocalDate): Boolean
  * over its budget, and that day turns red with the amount. At today it reacts to the weather (an umbrella in rain).
  * The walk plays the first time each category is opened each day; a tap on the calendar plays it again. Still with
  * "Remove animations", under tests, and when the owl's reactions are Calm or Off.
+ *
+ * 1.9.43: a tap on a day with a mark picks it ([onPick]): the walk stops, the owl hops there day by day and says the
+ * day's total, and the screen lists that day's payments. A tap on it again, or on the sky, puts the owl back at today.
  */
 @Composable
 fun WeatherCalendar(
@@ -191,6 +195,8 @@ fun WeatherCalendar(
     spent: Long,
     budget: Long?,
     modifier: Modifier = Modifier,
+    picked: LocalDate? = null,
+    onPick: ((LocalDate?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val reacts = LocalOwlReacts.current
@@ -200,7 +206,9 @@ fun WeatherCalendar(
     val still = noMotion || reacts != "lively"
     val seenToday = remember(categoryId, month.today) { still || walkedToday(context, categoryId, month.today) }
     var replay by remember(categoryId) { mutableIntStateOf(0) }
-    val walk = !still && (replay > 0 || !seenToday)
+    // Once a day has been picked the walk doesn't start again by itself; a tap on the sky or the owl replays it
+    var hopped by remember(categoryId) { mutableStateOf(false) }
+    val walk = !still && (replay > 0 || !seenToday) && picked == null && !hopped
     val last = month.todayIndex
     val w = month.weather
     val rainy = w == Weather.RAIN || w == Weather.STORM
@@ -253,13 +261,36 @@ fun WeatherCalendar(
         lineBad = w == Weather.STORM
     }
 
+    // A day picked: the owl hops there through the days between (or back to today when it's let go)
+    val pickedIndex = picked?.let { d -> month.days.indexOf(d).takeIf { it in 0..last } }
+    LaunchedEffect(categoryId, pickedIndex) {
+        if (pickedIndex == null && !hopped) return@LaunchedEffect
+        hopped = true
+        passed = last
+        struck = month.strikes.keys
+        arrived = true
+        val to = (pickedIndex ?: last).toFloat()
+        if (pickedIndex != null) { line = null; mood = OwlMood.HAPPY }
+        val days = kotlin.math.abs(to - pos.value)
+        if (still || days < 0.01f) pos.snapTo(to) else pos.animateTo(to, tween((days * 110f).toInt().coerceIn(220, 1100), easing = Ease))
+        if (pickedIndex != null) {
+            line = Money.formatInr(month.daily[month.days[pickedIndex]] ?: 0L)
+            lineBad = month.days[pickedIndex] in month.strikes
+            act++
+        } else {
+            mood = moodFor(w)
+            line = owlLine(w)
+            lineBad = w == Weather.STORM
+        }
+    }
+
     val spoken = categoryName + ": " + weatherWord(w) + ". " + Money.formatInr(spent) + (budget?.let { " " + tr("of {0}", Money.formatInr(it)) } ?: "") +
         month.strikes.keys.sorted().joinToString("") { ". " + tr("Big spend on {0}: {1}", dayTitle(it), Money.formatInr(month.strikes.getValue(it))) }
 
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(SKY.getValue(w)))
-                .clickable(onClickLabel = tr("Play it again"), role = Role.Button) { if (!still) replay++ }
+                .clickable(onClickLabel = tr("Play it again"), role = Role.Button) { if (picked != null) onPick?.invoke(null) else if (!still) { hopped = false; replay++ } }
                 .semantics { contentDescription = spoken }
                 .testTag("category_scene"),
         ) {
@@ -321,7 +352,8 @@ fun WeatherCalendar(
                 month.days.forEachIndexed { i, d ->
                     val future = i > last
                     val hit = d in struck
-                    val isToday = i == last && arrived
+                    val isToday = i == last && arrived && pickedIndex == null
+                    val isPicked = i == pickedIndex
                     val paise = month.daily[d] ?: 0L
                     val shown = !future && i <= passed && (paise > 0 || hit)
                     val grow by animateFloatAsState(if (shown) 1f else 0f, if (still) tween(0) else spring(dampingRatio = 0.45f, stiffness = 500f), label = "mark")
@@ -337,9 +369,14 @@ fun WeatherCalendar(
                             .then(
                                 when {
                                     hit -> Modifier.border(2.dp, if (gold) GOLD_RING else HIT, RoundedCornerShape(9.dp))
-                                    isToday -> Modifier.border(2.dp, Color(0xFF2B1A10), RoundedCornerShape(9.dp))
+                                    isToday || isPicked -> Modifier.border(2.dp, Color(0xFF2B1A10), RoundedCornerShape(9.dp))
                                     else -> Modifier
                                 },
+                            )
+                            .then(
+                                if (onPick != null && !future && (paise > 0 || d in month.strikes)) Modifier.clickable(
+                                    onClickLabel = if (isPicked) tr("Show the whole month") else tr("Show this day's payments"), role = Role.Button,
+                                ) { onPick(if (isPicked) null else d) }.semantics { selected = isPicked } else Modifier,
                             )
                             .testTag("cal_day_${d.dayOfMonth}"),
                     ) {
@@ -391,7 +428,7 @@ fun WeatherCalendar(
                     mood, owl, dark = false, playKey = act, still = still || !arrived,
                     modifier = Modifier.offset { with(density) { IntOffset(ox.roundToPx(), oy.roundToPx()) } }
                         .graphicsLayer { rotationZ = shake.value * 12f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
-                        .clickable(onClickLabel = tr("Walk the month again"), role = Role.Button) { if (!still) replay++ }
+                        .clickable(onClickLabel = tr("Walk the month again"), role = Role.Button) { if (picked != null) onPick?.invoke(null) else if (!still) { hopped = false; replay++ } }
                         .testTag("cal_owl"),
                 )
                 // What the owl says, beside it
@@ -414,7 +451,8 @@ fun WeatherCalendar(
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                weatherWord(w) + " · " + tr("a mark on each day you spent, bigger for more money") + if (still) "" else " · " + tr("tap to walk it again"),
+                weatherWord(w) + " · " + tr("a mark on each day you spent, bigger for more money") +
+                    (if (onPick != null) " · " + tr("tap a day for its payments") else "") + if (still || onPick != null) "" else " · " + tr("tap to walk it again"),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("cal_weather"),
             )
         }

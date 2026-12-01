@@ -235,6 +235,22 @@ class StoreScreenshots {
                 runCatching { scrollTo(hasTestTag("category_scene"), below = 150f, both = true) }
                 Thread.sleep(800)
                 shot("13d2_home_category_calendar")
+                // 1.9.43: a day with a mark picked, its payments under the calendar
+                runCatching {
+                    val marked = androidx.compose.ui.test.hasClickAction() and SemanticsMatcher("a calendar day") {
+                        it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("cal_day_") == true
+                    }
+                    val days = compose.onAllNodes(marked).fetchSemanticsNodes().size
+                    if (days > 0) {
+                        compose.onAllNodes(marked)[days - 1].performClick()
+                        Thread.sleep(1600)
+                        runCatching { scrollTo(hasTestTag("cal_pick_payments"), below = 60f) }
+                        Thread.sleep(500)
+                        shot("13d3_home_category_day")
+                        runCatching { compose.onNodeWithTag("cal_pick_close").performClick() }
+                        Thread.sleep(600)
+                    }
+                }
                 runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
                 Thread.sleep(900)
                 runCatching { tapTag("sort_${Cat.SHOPPING}") }
