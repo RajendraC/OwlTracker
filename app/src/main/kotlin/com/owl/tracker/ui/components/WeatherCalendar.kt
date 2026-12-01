@@ -143,7 +143,11 @@ private val SKY = mapOf(
 )
 private val HIT = Color(0xFFD9412C)
 private val GOLD_RING = Color(0xFFE0A800)
-private const val HOP = 640L
+// 1.9.45: the walk lands only on days with spending: 0.6 s a hop, a stop of 0.2 to 0.6 s by the day's amount,
+// 1.2 s on a lightning day; a busy month takes about 20 s
+private const val HOP = 600L
+private const val STOP_MIN = 200L
+private const val STOP_MAX = 600L
 private val Ease = CubicBezierEasing(0.45f, 0.05f, 0.4f, 1f)
 
 fun weatherWord(w: Weather): String = when (w) {
@@ -218,6 +222,9 @@ fun WeatherCalendar(
     // The walk's state: where the owl is (a day index, fractional while hopping), which days it has passed, lightning
     val pos = remember(categoryId, replay) { Animatable(if (walk) 0f else last.toFloat()) }
     var passed by remember(categoryId, replay) { mutableIntStateOf(if (walk) 0 else last) }
+    // A hop of the walk, from one day with spending straight to the next (-1: between neighbouring days, as a pick hops)
+    var arcFrom by remember(categoryId, replay) { mutableIntStateOf(-1) }
+    var arcTo by remember(categoryId, replay) { mutableIntStateOf(-1) }
     var struck by remember(categoryId, replay) { mutableStateOf(if (walk) emptySet<LocalDate>() else month.strikes.keys) }
     var arrived by remember(categoryId, replay) { mutableStateOf(!walk) }
     var line by remember(categoryId, replay) { mutableStateOf<String?>(if (walk) null else owlLine(w)) }
@@ -229,29 +236,51 @@ fun WeatherCalendar(
 
     LaunchedEffect(categoryId, replay, walk) {
         if (!walk) return@LaunchedEffect
-        delay(400)
-        for (i in 1..last) {
-            passed = i - 1
-            line = null
-            pos.animateTo(i.toFloat(), tween(HOP.toInt() - 20, easing = Ease))
+        delay(300)
+        // Only the days with spending, then today; a quiet stretch is one longer hop
+        val stops = (0..last).filter { i -> val d = month.days[i]; (month.daily[d] ?: 0L) > 0 || d in month.strikes }
+        val plain = stops.map { month.daily[month.days[it]] ?: 0L }.filterIndexed { k, _ -> month.days[stops[k]] !in month.strikes }
+        val small = plain.minOrNull() ?: 0L
+        val big = plain.maxOrNull() ?: 0L
+        fun stopFor(paise: Long): Long =
+            if (big <= small) STOP_MIN
+            else STOP_MIN + ((STOP_MAX - STOP_MIN) * Math.pow((paise - small).toDouble() / (big - small), 0.8)).toLong()
+        suspend fun land(i: Int) {
             passed = i
             val d = month.days[i]
+            val paise = month.daily[d] ?: 0L
             if (d in month.strikes) {
-                delay(60)
-                launch { bolt.snapTo(0f); bolt.animateTo(1f, tween(700, easing = LinearEasing)); bolt.snapTo(0f) }
+                delay(40)
+                launch { bolt.snapTo(0f); bolt.animateTo(1f, tween(600, easing = LinearEasing)); bolt.snapTo(0f) }
                 launch {
                     shake.snapTo(0f)
-                    shake.animateTo(0f, keyframes { durationMillis = 1100; 1f at 110; -1f at 280; 1f at 440; -0.6f at 600; 0.3f at 770 })
+                    shake.animateTo(0f, keyframes { durationMillis = 900; 1f at 90; -1f at 230; 1f at 360; -0.6f at 500; 0.3f at 640 })
                 }
                 mood = OwlMood.UPSET
-                delay(260)
+                delay(200)
                 struck = struck + d
                 line = if (d == month.crossed) tr("Crossed the budget!") else tr("Zap! Big spend")
                 lineBad = true
-                delay(1440)
+                delay(960)
                 mood = OwlMood.HAPPY
+            } else if (paise > 0) {
+                line = Money.formatInr(paise)
+                lineBad = false
+                delay(stopFor(paise))
             }
+            line = null
         }
+        var at = 0
+        if (stops.firstOrNull() == 0) land(0)
+        for (i in stops.filter { it > 0 } + listOf(last).filter { it !in stops }) {
+            line = null
+            arcFrom = at
+            arcTo = i
+            pos.animateTo(i.toFloat(), tween(HOP.toInt(), easing = Ease))
+            at = i
+            if (i in stops) land(i) else passed = i
+        }
+        arcFrom = -1
         if (last == 0) passed = 0
         delay(200)
         arrived = true
@@ -266,6 +295,7 @@ fun WeatherCalendar(
     LaunchedEffect(categoryId, pickedIndex) {
         if (pickedIndex == null && !hopped) return@LaunchedEffect
         hopped = true
+        arcFrom = -1
         passed = last
         struck = month.strikes.keys
         arrived = true
@@ -396,12 +426,20 @@ fun WeatherCalendar(
                 }
                 // The owl, between days while hopping
                 val p = pos.value
-                val a = p.toInt().coerceIn(0, last)
-                val b = (a + 1).coerceAtMost(last)
-                val f = p - a
                 val owl = 34.dp
-                val ox = cellX(a) + (cellX(b) - cellX(a)) * f + cellW / 2 - owl / 2
-                val oy = cellY(a) + (cellY(b) - cellY(a)) * f - 22.dp - 16.dp * sin(PI.toFloat() * f)
+                val (ox, oy) = if (arcFrom >= 0 && arcTo > arcFrom) {
+                    // One arc over the quiet days, higher for a longer jump
+                    val a = arcFrom.coerceIn(0, last)
+                    val b = arcTo.coerceIn(0, last)
+                    val f = ((p - a) / (b - a)).coerceIn(0f, 1f)
+                    val lift = 16.dp + 6.dp * (b - a - 1).coerceIn(0, 5)
+                    (cellX(a) + (cellX(b) - cellX(a)) * f + cellW / 2 - owl / 2) to (cellY(a) + (cellY(b) - cellY(a)) * f - 22.dp - lift * sin(PI.toFloat() * f))
+                } else {
+                    val a = p.toInt().coerceIn(0, last)
+                    val b = (a + 1).coerceAtMost(last)
+                    val f = p - a
+                    (cellX(a) + (cellX(b) - cellX(a)) * f + cellW / 2 - owl / 2) to (cellY(a) + (cellY(b) - cellY(a)) * f - 22.dp - 16.dp * sin(PI.toFloat() * f))
+                }
                 // Lightning from the top of the calendar down to the owl, and a flash over it all
                 if (bolt.value > 0f) {
                     val on = when { bolt.value < 0.15f -> bolt.value / 0.15f; bolt.value < 0.35f -> 0.3f; bolt.value < 0.5f -> 1f; else -> (1f - bolt.value) * 2f }

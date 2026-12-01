@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "1.9.45" to listOf(
+            Item(tr("The owl's walk, day by day"), tr("On a category's calendar the owl now lands only on the days you spent, says each day's amount, and stops a little longer on the bigger ones. A busy month takes about 20 seconds.")),
+        ),
         "1.9.43" to listOf(
             Item(tr("Tap a day for its payments"), tr("Open a category on Home and tap any day with a mark on its calendar: the owl hops there and that day's payments show right under the calendar. Tap the cross to see the whole month again.")),
         ),
