@@ -556,12 +556,13 @@ fun HomeScreen(vm: AppViewModel) {
                                         com.owl.tracker.ui.components.WeatherMonth.of(dash.period, today, daily, spent, limit, hist?.usual(id) ?: 0L)
                                     }
                                     // 1.9.43: a day with a mark picked shows that day's payments right under the calendar
-                                    var calDay by remember(id, dash.period) { mutableStateOf<LocalDate?>(null) }
+                                    var calDay by remember(id, dash.period) { androidx.compose.runtime.mutableStateOf<LocalDate?>(null) }
                                     com.owl.tracker.ui.components.WeatherCalendar(
                                         id, cat.name, cat.icon, Color(cat.color), wm, spent, limit,
                                         picked = calDay, onPick = { calDay = it },
                                     )
-                                    calDay?.let { day ->
+                                    val day = calDay
+                                    if (day != null) {
                                         val group = tree.isGroup(id)
                                         val dayPays = remember(id, day, spending) {
                                             spending.filter { (if (group) tree.top(it.categoryId) else it.categoryId) == id && vm.dateOf(it.occurredAt) == day }
