@@ -383,7 +383,7 @@ private fun MandateNewsCard(vm: AppViewModel, n: com.owl.tracker.ui.MandateNews,
     val lines = when (n.kind) {
         com.owl.tracker.ui.MandateNews.Kind.NEW -> listOfNotNull(
             tr("Up to {0}", Money.formatInr(m.maxPaise)) + (mandateEvery(m.every)?.let { " · $it" } ?: ""),
-            if (m.start != null && m.end != null) tr("{0} to {1}", m.start.format(mandateDay), m.end.format(mandateDay)) else null,
+            m.start?.let { a -> m.end?.let { b -> tr("{0} to {1}", a.format(mandateDay), b.format(mandateDay)) } },
         )
         com.owl.tracker.ui.MandateNews.Kind.DUE -> listOf(tr("{0} goes out on {1}", Money.formatInr(m.nextPaise ?: m.maxPaise), whenWords(m.nextOn ?: today, today)))
         com.owl.tracker.ui.MandateNews.Kind.CANCELLED -> listOf(
@@ -471,10 +471,8 @@ fun MandatesScreen(vm: AppViewModel) {
                                     listOfNotNull(
                                         m.bank, if (m.onCard) tr("card") else tr("UPI"), mandateEvery(m.every),
                                         when {
-                                            !m.active && m.cancelledAt != null -> tr("cancelled {0}", vm.dateOf(m.cancelledAt).format(dayFmt))
-                                            m.nextOn != null -> tr("next {0}", m.nextOn.format(dayFmt))
-                                            m.end != null -> tr("ends {0}", m.end.format(mandateDay))
-                                            else -> null
+                                            !m.active && m.cancelledAt != null -> tr("cancelled {0}", vm.dateOf(m.cancelledAt ?: 0L).format(dayFmt))
+                                            else -> m.nextOn?.let { tr("next {0}", it.format(dayFmt)) } ?: m.end?.let { tr("ends {0}", it.format(mandateDay)) }
                                         },
                                     ).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

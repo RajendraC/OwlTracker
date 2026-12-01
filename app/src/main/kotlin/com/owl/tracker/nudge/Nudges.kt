@@ -225,7 +225,7 @@ object Nudges {
                     (m.bank?.let { "$it · " } ?: "") + tr("Up to {0}", Money.formatInr(m.maxPaise)) + (every?.let { ", $it" } ?: "") + ". " +
                         if (m.investment) tr("It shows as an investment, not a bill.") else tr("Add it to your bills or subscriptions?"), OPEN_SUBS))
                 m.active && mine == null && m.nextOn != null && java.time.temporal.ChronoUnit.DAYS.between(today, m.nextOn).toInt() in 0..2 ->
-                    add(Nudge(ALERTS, "mdue_${m.key}_${m.nextOn}", tr("{0} goes out on {1}", Money.formatInr(m.nextPaise ?: m.maxPaise), m.nextOn.format(dayFmt)),
+                    add(Nudge(ALERTS, "mdue_${m.key}_${m.nextOn}", tr("{0} goes out on {1}", Money.formatInr(m.nextPaise ?: m.maxPaise), m.nextOn?.format(dayFmt) ?: ""),
                         tr("AutoPay to {0}. Keep the money in your account.", m.payee), OPEN_BILLS))
                 !m.active && mine != null && recent(m.cancelledAt) -> add(Nudge(ALERTS, "mrev_${m.key}_${m.cancelledAt}", tr("{0} AutoPay cancelled", m.payee),
                     tr("Remove {0} from your list?", mine.name), OPEN_SUBS))
