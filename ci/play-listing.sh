@@ -7,6 +7,9 @@
 # LISTING_TEXT (optional): which text to send: "all" (name, short and full description, the default), "full"
 #   (the full description only; the name and short description in Play stay) or "none".
 # VIDEO_URL (optional): the preview video's YouTube link; sent as https://www.youtube.com/watch?v=<id>.
+# LISTING_LOCALES (optional): "all" (the default) also sends each translated listing in STORE_DIR/<locale>/ (hi-IN/,
+#   ta-IN/, ...): its listing.txt (always name and both descriptions), its feature graphic and phone screenshots, the
+#   same icon, and the default listing's video. "none" sends only the default language.
 # The service account needs Play Console's "Manage store presence" permission for the app.
 set -euo pipefail
 export LC_ALL=C.UTF-8 # count characters, not bytes (₹, •)
@@ -20,17 +23,33 @@ UPLOAD="$API/upload/androidpublisher/v3/applications/$PKG"
 TEXT="$DIR/listing.txt"
 
 # --- The text: a heading line, then the value (the full description runs to the end of the file)
-[ -s "$TEXT" ] || { echo "::error::No listing text at $TEXT"; exit 1; }
-title=$(awk 'f { print; exit } /^APP NAME/ { f = 1 }' "$TEXT")
-short=$(awk 'f { print; exit } /^SHORT DESCRIPTION/ { f = 1 }' "$TEXT")
-full=$(awk 'f { print } /^FULL DESCRIPTION/ { f = 1 }' "$TEXT" | sed -e '/./,$!d')
+read_text() { # listing.txt: sets title, short and full
+  [ -s "$1" ] || { echo "::error::No listing text at $1"; exit 1; }
+  title=$(awk 'f { print; exit } /^APP NAME/ { f = 1 }' "$1")
+  short=$(awk 'f { print; exit } /^SHORT DESCRIPTION/ { f = 1 }' "$1")
+  full=$(awk 'f { print } /^FULL DESCRIPTION/ { f = 1 }' "$1" | sed -e '/./,$!d')
+  check "The app name in $1" "$title" 30
+  check "The short description in $1" "$short" 80
+  check "The full description in $1" "$full" 4000
+}
 check() { # name value limit
-  [ -n "$2" ] || { echo "::error::$1 is empty in $TEXT"; exit 1; }
+  [ -n "$2" ] || { echo "::error::$1 is empty"; exit 1; }
   [ "${#2}" -le "$3" ] || { echo "::error::$1 is ${#2} characters; Google Play allows $3"; exit 1; }
 }
-check "The app name" "$title" 30
-check "The short description" "$short" 80
-check "The full description" "$full" 4000
+read_text "$TEXT"
+LISTING_LOCALES="${LISTING_LOCALES:-all}"
+locales=()
+if [ "$LISTING_LOCALES" = all ]; then
+  for d in "$DIR"/??-??/; do
+    d="${d%/}"
+    [ -s "$d/listing.txt" ] || continue
+    read_text "$d/listing.txt" # checked before anything is sent
+    s=("$d"/phone/*.png)
+    [ -e "${s[0]}" ] && [ "${#s[@]}" -ge 2 ] && [ "${#s[@]}" -le 8 ] || { echo "::error::$d/phone needs 2 to 8 screenshots"; exit 1; }
+    locales+=("$d")
+  done
+  read_text "$TEXT"
+fi
 LISTING_TEXT="${LISTING_TEXT:-all}"
 case "$LISTING_TEXT" in all|full|none) ;; *) echo "::error::LISTING_TEXT must be all, full or none, not $LISTING_TEXT"; exit 1 ;; esac
 
@@ -116,19 +135,42 @@ if [ "$listing" != "{\"language\":\"$lang\"}" ]; then
 fi
 
 # Pictures: replace each kind as a whole, in file-name order.
-put_images() { # type file...
-  local type="$1"
-  shift
-  call DELETE "$APP/edits/$edit/listings/$lang/$type" > /dev/null || fail "Couldn't clear the old $type"
+put_images() { # language type file...
+  local l="$1" type="$2"
+  shift 2
+  call DELETE "$APP/edits/$edit/listings/$l/$type" > /dev/null || fail "Couldn't clear the old $type ($l)"
   local f
   for f in "$@"; do
-    call POST "$UPLOAD/edits/$edit/listings/$lang/$type?uploadType=media" -H "Content-Type: image/png" --data-binary "@$f" > /dev/null ||
-      fail "Google Play didn't accept $(basename "$f") as $type"
+    call POST "$UPLOAD/edits/$edit/listings/$l/$type?uploadType=media" -H "Content-Type: image/png" --data-binary "@$f" > /dev/null ||
+      fail "Google Play didn't accept $(basename "$f") as $type ($l)"
   done
 }
-put_images icon "$icon"
-put_images featureGraphic "$feature"
-put_images phoneScreenshots "${shots[@]}"
+put_images "$lang" icon "$icon"
+put_images "$lang" featureGraphic "$feature"
+put_images "$lang" phoneScreenshots "${shots[@]}"
+
+# Translated listings: the whole text, their own pictures, and the same video as the default listing.
+sent_locales=()
+if [ "${#locales[@]}" -gt 0 ]; then
+  locale_video="$video"
+  [ -n "$locale_video" ] || locale_video=$(call GET "$APP/edits/$edit/listings/$lang" | jq -r '.video // empty') || fail "Couldn't read the $lang listing"
+  for d in "${locales[@]}"; do
+    l=$(basename "$d")
+    read_text "$d/listing.txt"
+    body=$(jq -cn --arg l "$l" --arg t "$title" --arg s "$short" --arg f "$full" --arg v "$locale_video" \
+      '{language: $l, title: $t, shortDescription: $s, fullDescription: $f} + (if $v != "" then {video: $v} else {} end)')
+    call PUT "$APP/edits/$edit/listings/$l" -H "Content-Type: application/json" -d "$body" > /dev/null ||
+      fail "Google Play didn't accept the $l listing"
+    f="$d/play-feature-graphic-1024x500.png"
+    [ -s "$f" ] || f="$feature"
+    s=("$d"/phone/*.png)
+    put_images "$l" icon "$icon"
+    put_images "$l" featureGraphic "$f"
+    put_images "$l" phoneScreenshots "${s[@]}"
+    sent_locales+=("$l (${#s[@]} screenshots)")
+  done
+  read_text "$TEXT"
+fi
 
 review=sent
 if ! call POST "$APP/edits/$edit:commit" > /dev/null; then
@@ -150,6 +192,7 @@ case "$LISTING_TEXT" in
 esac
 if [ -n "$video" ]; then echo "- Preview video: $video"; fi
 echo "- Icon, feature graphic and ${#shots[@]} phone screenshots."
+if [ "${#sent_locales[@]}" -gt 0 ]; then echo "- Translated listings with their own text, feature graphic and screenshots: ${sent_locales[*]}"; fi
 if [ -n "${CONTACT_EMAIL:-}" ]; then echo "- Contact email: $CONTACT_EMAIL"; fi
 if [ "$review" = waiting ]; then
   echo "- Other changes were waiting, so it isn't sent yet: open Play Console → **Publishing overview** → **Send changes for review**."

@@ -9,6 +9,7 @@ pre-release of the "Store screenshots" workflow). Writes into store/:
 The icon (store/play-icon-512.png) comes from tools/make_icon.py, and is used here as it is.
 """
 import glob
+import json
 import os
 import sys
 
@@ -32,9 +33,58 @@ FONTS = os.path.join(ROOT, "app", "src", "main", "res", "font")
 WEIGHTS = {"Medium": "medium", "SemiBold": "semibold", "Bold": "bold", "ExtraBold": "extrabold", "Regular": "regular"}
 
 
+TOOL_FONTS = os.path.join(ROOT, "tools", "fonts")
+# Noto Sans for each Indian script (SIL Open Font License, tools/fonts/OFL-Noto.txt); Latin letters, digits and ₹ stay in Jakarta.
+SCRIPT_FONT = {"hi": "Devanagari", "mr": "Devanagari", "bn": "Bengali", "ta": "Tamil", "te": "Telugu", "kn": "Kannada"}
+LANG = "en"
+
+
+class Face:
+    """A font size and weight: Plus Jakarta Sans, the app's own font, with the language's Noto font for its own script."""
+
+    def __init__(self, weight, size):
+        self.size = size
+        self.latin = ImageFont.truetype(os.path.join(FONTS, f"jakarta_{WEIGHTS[weight]}.ttf"), size)
+        script = SCRIPT_FONT.get(LANG)
+        self.indic = None
+        if script:
+            bold = "Regular" if weight in ("Regular", "Medium") else "Bold"
+            self.indic = ImageFont.truetype(os.path.join(TOOL_FONTS, f"NotoSans{script}-{bold}.ttf"), round(size * 0.94))
+        self.ascent = self.latin.getmetrics()[0]
+        self.line = round(size * 1.32) if self.indic else size  # room for vowel signs above and below
+
+    def runs(self, text):
+        """[text] cut into pieces, each with the font that draws it; spaces and punctuation join the piece before."""
+        out = []
+        for ch in text:
+            if self.indic is None:
+                f = self.latin
+            elif 0x0900 <= ord(ch) <= 0x0DFF or ch in "\u200c\u200d":
+                f = self.indic
+            elif ch.isalnum() or ch in "₹%&+":
+                f = self.latin
+            else:
+                f = out[-1][1] if out else self.latin
+            if out and out[-1][1] is f:
+                out[-1][0] += ch
+            else:
+                out.append([ch, f])
+        return out
+
+
 def font(weight, size):
-    """Plus Jakarta Sans, the app's own font."""
-    return ImageFont.truetype(os.path.join(FONTS, f"jakarta_{WEIGHTS[weight]}.ttf"), size)
+    return Face(weight, size)
+
+
+def tlen(draw, text, f):
+    return sum(draw.textlength(t, font=ff) for t, ff in f.runs(text))
+
+
+def put(draw, xy, text, f, fill):
+    x, y = xy
+    for t, ff in f.runs(text):
+        draw.text((x, y + f.ascent), t, font=ff, fill=fill, anchor="ls")
+        x += draw.textlength(t, font=ff)
 
 
 # Phone screenshots, in listing order: capture file, headline, line under it.
@@ -160,7 +210,7 @@ def wrap(draw, text, fnt, max_w):
     words, lines, cur = text.split(), [], ""
     for w in words:
         t = (cur + " " + w).strip()
-        if draw.textlength(t, font=fnt) <= max_w or not cur:
+        if tlen(draw, t, fnt) <= max_w or not cur:
             cur = t
         else:
             lines.append(cur)
@@ -179,7 +229,7 @@ def balanced(draw, text, fnt, max_w):
     best = None
     for i in range(1, len(words)):
         a, b = " ".join(words[:i]), " ".join(words[i:])
-        wa, wb = draw.textlength(a, font=fnt), draw.textlength(b, font=fnt)
+        wa, wb = tlen(draw, a, fnt), tlen(draw, b, fnt)
         if max(wa, wb) <= max_w and (best is None or max(wa, wb) < best[0]):
             best = (max(wa, wb), [a, b])
     return best[1] if best else lines
@@ -187,16 +237,16 @@ def balanced(draw, text, fnt, max_w):
 
 def fitted(draw, text, weight, size, min_size, max_w):
     """The largest font size, down to [min_size], at which [text] fits on one line."""
-    while size > min_size and draw.textlength(text, font=font(weight, size)) > max_w:
+    while size > min_size and tlen(draw, text, font(weight, size)) > max_w:
         size -= 2
     return font(weight, size)
 
 
 def centered(draw, y, lines, fnt, fill, W, gap):
     for ln in lines:
-        w = draw.textlength(ln, font=fnt)
-        draw.text(((W - w) / 2, y), ln, font=fnt, fill=fill)
-        y += fnt.size + gap
+        w = tlen(draw, ln, fnt)
+        put(draw, ((W - w) / 2, y), ln, fnt, fill)
+        y += fnt.line + gap
     return y
 
 
@@ -210,8 +260,8 @@ def store_screenshot(raw, headline, sub, dest, h_size):
     h_font, s_font = font("ExtraBold", h_size), font("SemiBold", 36)
     y = centered(d, 100, [headline], h_font, INK, W, 6)
     lines = balanced(d, sub, s_font, 940)
-    slot = 2 * (s_font.size + 10)               # room for two lines; one line sits in the middle
-    centered(d, y + 22 + (slot - len(lines) * (s_font.size + 10)) // 2, lines, s_font, COCOA_SOFT, W, 10)
+    slot = 2 * (s_font.line + 10)               # room for two lines; one line sits in the middle
+    centered(d, y + 22 + (slot - len(lines) * (s_font.line + 10)) // 2, lines, s_font, COCOA_SOFT, W, 10)
     top = y + 22 + slot + 34
     avail = H - 40 - top                        # whole phone visible, 40 px above the bottom edge
     width = int(avail / (2400 / 1080 + 2 * 0.028))
@@ -220,13 +270,16 @@ def store_screenshot(raw, headline, sub, dest, h_size):
     canvas.convert("RGB").save(dest, optimize=True)  # 24-bit, no alpha channel
 
 
-def headline_size():
+def headline_size(screens):
     """The largest size at which every headline fits on one line."""
     d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
-    return min(fitted(d, head, "ExtraBold", 70, 54, 980).size for _, head, _ in SCREENS)
+    return min(fitted(d, head, "ExtraBold", 70, 48, 980).size for _, head, _ in screens)
 
 
-def feature_graphic(home_raw, dest):
+FEATURE_EN = [["Expense tracker for", "your bank & UPI SMS"], "No internet. No account. On your phone only."]
+
+
+def feature_graphic(home_raw, dest, words=FEATURE_EN):
     W, H, k = 1024, 500, 2
     im = mango(W * k, H * k)
     d = ImageDraw.Draw(im)
@@ -237,33 +290,48 @@ def feature_graphic(home_raw, dest):
     ImageDraw.Draw(shade).rounded_rectangle([tx, ty + 8 * k, tx + tile, ty + tile + 8 * k], radius=22 * k, fill=SHADOW + (70,))
     im.alpha_composite(shade.filter(ImageFilter.GaussianBlur(10 * k)))
     im.alpha_composite(play_icon(tile), (tx, ty))
-    d.text((tx + tile + 22 * k, ty + 16 * k), "Owl Tracker", font=font("ExtraBold", 46 * k), fill=INK)
+    put(d, (tx + tile + 22 * k, ty + 16 * k), "Owl Tracker", font("ExtraBold", 46 * k), INK)
     y = ty + tile + 34 * k
-    for ln in ["Expense tracker for", "your bank & UPI SMS"]:
-        d.text((tx, y), ln, font=font("Bold", 31 * k), fill=INK)
-        y += 42 * k
-    d.text((tx, y + 14 * k), "No internet. No account. On your phone only.", font=font("SemiBold", 20 * k), fill=COCOA_SOFT)
+    lines, note = words
+    line_f = fitted(d, max(lines, key=lambda t: tlen(d, t, font("Bold", 31 * k))), "Bold", 31 * k, 24 * k, 560 * k)
+    for ln in lines:
+        put(d, (tx, y), ln, line_f, INK)
+        y += line_f.line + 11 * k
+    put(d, (tx, y + 14 * k), note, fitted(d, note, "SemiBold", 20 * k, 15 * k, 590 * k), COCOA_SOFT)
     # the phone, right, rising from the bottom edge
     ph, pad = phone(home_raw, 250 * k)
     im.alpha_composite(ph, (690 * k - pad, 56 * k - pad))
     im.resize((W, H), Image.LANCZOS).convert("RGB").save(dest, optimize=True)
 
 
+LOCALES = {"hi": "hi-IN", "mr": "mr-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN", "kn": "kn-IN"}
+
+
 def main():
+    """CAPTURES_DIR [LANG]: English goes to store/, another language to store/<locale>/ (hi -> store/hi-IN/)."""
+    global LANG
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     src = sys.argv[1]
-    os.makedirs(os.path.join(OUT, "phone"), exist_ok=True)
-    for old in glob.glob(os.path.join(OUT, "phone", "*.png")):
+    LANG = sys.argv[2] if len(sys.argv) > 2 else "en"
+    screens, words, out = SCREENS, FEATURE_EN, OUT
+    if LANG != "en":
+        with open(os.path.join(ROOT, "tools", "store_captions.json"), encoding="utf-8") as f:
+            cap = json.load(f)[LANG]
+        screens = [(name, h, sub) for (name, _, _), (h, sub) in zip(SCREENS, cap["screens"])]
+        words, out = cap["feature"], os.path.join(OUT, LOCALES[LANG])
+    os.makedirs(os.path.join(out, "phone"), exist_ok=True)
+    for old in glob.glob(os.path.join(out, "phone", "*.png")):
         os.remove(old)
-    size = headline_size()
-    for i, (name, head, sub) in enumerate(SCREENS, 1):
+    size = headline_size(screens)
+    for i, (name, head, sub) in enumerate(screens, 1):
         raw = Image.open(os.path.join(src, name + ".png"))
-        dest = os.path.join(OUT, "phone", f"{i:02d}-{NAMES[i - 1]}.png")
+        dest = os.path.join(out, "phone", f"{i:02d}-{NAMES[i - 1]}.png")
         store_screenshot(raw, head, sub, dest, size)
         print("wrote", os.path.relpath(dest, ROOT))
-    feature_graphic(Image.open(os.path.join(src, "10_home.png")), os.path.join(OUT, "play-feature-graphic-1024x500.png"))
-    print("wrote store/play-feature-graphic-1024x500.png")
+    dest = os.path.join(out, "play-feature-graphic-1024x500.png")
+    feature_graphic(Image.open(os.path.join(src, "10_home.png")), dest, words)
+    print("wrote", os.path.relpath(dest, ROOT))
 
 
 if __name__ == "__main__":

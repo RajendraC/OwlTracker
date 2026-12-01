@@ -14,6 +14,11 @@ on:
         type: choice
         options: [full description only, name and both descriptions, none]
         default: full description only
+      languages:
+        description: "Also send the translated listings in store/<locale>/ (hi-IN, ta-IN, ...)"
+        type: choice
+        options: [all languages, default language only]
+        default: all languages
       video_url:
         description: "Preview video: a YouTube link to one video (empty = keep the one in Play)"
         required: false
@@ -63,5 +68,6 @@ jobs:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
           LISTING_TEXT: ${{ inputs.text == 'name and both descriptions' && 'all' || inputs.text == 'none' && 'none' || 'full' }}
           VIDEO_URL: ${{ inputs.video_url }}
+          LISTING_LOCALES: ${{ inputs.languages == 'default language only' && 'none' || 'all' }}
         shell: bash
         run: bash ci/play-listing.sh com.owl.tracker store | tee -a "$GITHUB_STEP_SUMMARY"
