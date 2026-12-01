@@ -127,7 +127,7 @@ class SubscriptionsFlowTest {
             // The insurance debit coming on the 20th shows in Coming up, marked as the bank's word
             assertTrue(vm.billsPicture.value.dueBetween(vm.today(), vm.today().plusDays(10)).any { it.bankSays && it.paise == 1489_00L })
             onNodeWithTag("mandate_news_mahindra_holidays_resorts").performScrollTo()
-            compose.onAllNodesWithTag("mandate_add_bill")[0].performClick()
+            compose.onNode(androidx.compose.ui.test.hasTestTag("mandate_add_bill") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("mandate_news_mahindra_holidays_resorts"))).performClick()
             waitUntil(5_000) { vm.plannedState.value.items.any { it.name.startsWith("Mahindra") && it.bill } }
             waitUntil(5_000) { vm.billsPicture.value.news.size == 1 }
             onNodeWithTag("open_mandates").performScrollTo()
