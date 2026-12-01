@@ -1,7 +1,7 @@
 """Builds the Google Play promo video (1920x1080, 30 fps, about 55 s, no sound) from the raw
 emulator captures, using the same phone frame and Mango & Cocoa colours as the listing screenshots.
 It leads with privacy (no internet access, no account, data only on the phone and under the user's
-control), then the app: gold coin stacks, each category's month under its weather, Paid by, fixing
+control), Home in each of the six Indian languages, then the app: gold coin stacks, each category's month under its weather, Paid by, fixing
 categories in one go, budgets, events and goals, bills and subscriptions, AutoPays found in bank
 messages, reports, and sharing a report that opens on a computer. It ends on the
 price (7 days free, then ₹99 a year or ₹999 once).
@@ -46,12 +46,15 @@ CAPTIONS = {
     "six": ("Six months at a glance", "Every group's trend, against your budget."),
     "paid": ("See what each card paid for", "Spending by card and bank account, by its last 4 digits."),
     "budgets": ("Budgets, events and goals", "Monthly budgets by group, Diwali or trip budgets, and savings jars."),
+    "languages": ("In 7 Indian languages", "English, Hindi, Marathi, Bengali, Tamil, Telugu and Kannada. Switch any time."),
     "coins": ("Where it went, in gold coins", "A stack of coins for each category. Past its budget, the coins turn rose gold."),
     "calendar": ("Each category's month", "Under its own weather: sun when spending is down, a storm when it's over budget."),
     "bills": ("Bills before they're due", "What's still to go out this month, with yearly plans counted in their own month."),
     "autopays": ("AutoPays found for you", "New, due and cancelled AutoPays from your bank's messages, added in a tap."),
     "reports": ("Reports you can tap into", "Trends, categories and shops over 1 to 12 months."),
 }
+# Home in each Indian language the app speaks (captures from the store-screens-<code> pre-releases, saved as 10_home_<code>.png)
+LANGS = [("hi", "Hindi"), ("mr", "Marathi"), ("bn", "Bengali"), ("ta", "Tamil"), ("te", "Telugu"), ("kn", "Kannada")]
 PROMISES = ["No internet access", "No account or user ID", "Your data stays on your phone"]
 
 
@@ -123,7 +126,8 @@ class Kit:
 
     SCREENS = ["01_welcome", "02_disclosure", "05_import_done", "70_backup", "75b_settings_reset", "10_home", "14_home_ring",
                "13d2_home_category_calendar", "15g_home_paid_by", "15i_home_paid_by_open", "34c_one_or_all", "34d_review_list",
-               "34f_review_changed", "20_budgets", "98a_bills_coming_up", "98g_autopay_found", "50_reports_top", "57_share_report"]
+               "34f_review_changed", "20_budgets", "98a_bills_coming_up", "98g_autopay_found", "50_reports_top", "57_share_report"] + \
+              [f"10_home_{c}" for c, _ in LANGS]
 
     def __init__(self, src):
         self.bg = mango(W, H)
@@ -135,6 +139,7 @@ class Kit:
         self.title = self._title_card("The expense tracker that reads your bank SMS")
         self.outro = self._title_card("The private expense tracker.")
         self.badges = [self._badge(t) for t in PROMISES]
+        self.lang_pills = {name: self._badge(name) for _, name in LANGS}
         self.price = self._line("7 days free, then ₹99 a year or ₹999 once", 44)
         self.window = self._browser(Image.open(os.path.join(src, "report_page_desktop.png")).convert("RGB"), 960)
 
@@ -418,6 +423,32 @@ def zoom_at(t, t_in, t_out, z):
     return 1 + (z - 1) * ease(ramp(t, t_in, t_in + 0.8)) * (1 - ease(ramp(t, t_out, t_out + 0.7)))
 
 
+LANG_HOLD, LANG_STEP = 1.7, 0.9
+
+
+def scene_languages(kit, t):
+    """The welcome screen's language buttons, then Home in each language in turn, its name in a pill by the caption."""
+    s = kit.small
+    if t < LANG_HOLD:
+        screen = crossfade(s["10_home"], s["01_welcome"], ramp(t, 0.0, 0.5))
+        name = None
+    else:
+        k = int((t - LANG_HOLD) // LANG_STEP)
+        k = min(k, len(LANGS) - 1)
+        prev = s["01_welcome"] if k == 0 else s[f"10_home_{LANGS[k - 1][0]}"]
+        local = t - LANG_HOLD - k * LANG_STEP
+        screen = crossfade(prev, s[f"10_home_{LANGS[k][0]}"], ramp(local, 0.0, 0.35))
+        # the name changes halfway through the crossfade, with the screen
+        name = LANGS[k][1] if local >= 0.18 or k == 0 else LANGS[k - 1][1]
+    extra = None
+    if name is not None:
+        pill = kit.lang_pills[name]
+        extra = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        extra.alpha_composite(pill, (CAP_X, 760))
+    ca, cdy = caption_in(t)
+    return compose(kit, screen, "languages", ca, cdy, old="home", old_alpha=1 - ease(ramp(t, 0, 0.25)), extra=extra)
+
+
 def scene_outro(kit, t):
     """The report window and caption fade; the name, the three promises and the price."""
     fade = 1 - ease(ramp(t, 0.0, 0.5))
@@ -445,16 +476,17 @@ def scenes(kit):
         ("04-phone", 4.4, lambda t: switch(kit, t, s["02_disclosure"], s["05_import_done"], "account", "phone")),
         ("05-control", 5.6, lambda t: scene_control(kit, t)),
         ("06-home", 4.2, lambda t: switch(kit, t, s["75b_settings_reset"], s["10_home"], "control", "home")),
-        ("07-coins", 4.6, lambda t: switch(kit, t, s["10_home"], s["14_home_ring"], "home", "coins")),
-        ("08-calendar", 4.6, lambda t: switch(kit, t, s["14_home_ring"], s["13d2_home_category_calendar"], "coins", "calendar")),
-        ("09-paid", 5.4, lambda t: scene_paid(kit, t)),
-        ("10-review", 5.6, lambda t: scene_review(kit, t)),
-        ("11-budgets", 4.2, lambda t: switch(kit, t, s["34f_review_changed"], s["20_budgets"], "review", "budgets")),
-        ("12-bills", 4.6, lambda t: switch(kit, t, s["20_budgets"], s["98a_bills_coming_up"], "budgets", "bills")),
-        ("13-autopays", 4.6, lambda t: switch(kit, t, s["98a_bills_coming_up"], s["98g_autopay_found"], "bills", "autopays")),
-        ("14-reports", 4.0, lambda t: switch(kit, t, s["98g_autopay_found"], s["50_reports_top"], "autopays", "reports")),
-        ("15-share", 6.6, lambda t: scene_share(kit, t)),
-        ("16-outro", 6.0, lambda t: scene_outro(kit, t)),
+        ("07-languages", LANG_HOLD + LANG_STEP * len(LANGS) + 0.5, lambda t: scene_languages(kit, t)),
+        ("08-coins", 4.6, lambda t: switch(kit, t, s[f"10_home_{LANGS[-1][0]}"], s["14_home_ring"], "languages", "coins")),
+        ("09-calendar", 4.6, lambda t: switch(kit, t, s["14_home_ring"], s["13d2_home_category_calendar"], "coins", "calendar")),
+        ("10-paid", 5.4, lambda t: scene_paid(kit, t)),
+        ("11-review", 5.6, lambda t: scene_review(kit, t)),
+        ("12-budgets", 4.2, lambda t: switch(kit, t, s["34f_review_changed"], s["20_budgets"], "review", "budgets")),
+        ("13-bills", 4.6, lambda t: switch(kit, t, s["20_budgets"], s["98a_bills_coming_up"], "budgets", "bills")),
+        ("14-autopays", 4.6, lambda t: switch(kit, t, s["98a_bills_coming_up"], s["98g_autopay_found"], "bills", "autopays")),
+        ("15-reports", 4.0, lambda t: switch(kit, t, s["98g_autopay_found"], s["50_reports_top"], "autopays", "reports")),
+        ("16-share", 6.6, lambda t: scene_share(kit, t)),
+        ("17-outro", 6.0, lambda t: scene_outro(kit, t)),
     ]
 
 
