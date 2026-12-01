@@ -110,6 +110,7 @@ private fun Chip(text: String, bg: Color, fg: Color) {
 private fun KindChip(i: DueItem) {
     val dark = com.owl.tracker.ui.theme.LocalDarkTheme.current
     when {
+        i.investment -> Chip(tr("Investment"), if (dark) Color(0xFF23402F) else Color(0xFFE5F4EC), if (dark) Color(0xFFB6E6C8) else Color(0xFF1E6B43))
         !i.counted -> Chip(tr("In a plan"), if (dark) Color(0xFF23402F) else Color(0xFFE5F4EC), if (dark) Color(0xFFB6E6C8) else Color(0xFF1E6B43))
         i.big -> Chip(everyWords(i.every), if (dark) Color(0xFF4A2A22) else Color(0xFFFDE3DE), if (dark) Color(0xFFFFC2B4) else Color(0xFF9A2B17))
         i.subscription -> Chip(tr("Subscription"), if (dark) Color(0xFF22344A) else Color(0xFFE6F0FB), if (dark) Color(0xFFB8D4F5) else Color(0xFF1F4F86))
@@ -129,7 +130,7 @@ private fun DueRow(i: DueItem, cat: Category?, today: LocalDate, sub: String? = 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(i.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(sub ?: whenWords(i.date, today), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sub ?: (whenWords(i.date, today) + if (i.bankSays) " · " + tr("bank says") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 KindChip(i)
             }
         }
@@ -216,6 +217,15 @@ fun BillsHubScreen(vm: AppViewModel) {
 private fun ComingUp(vm: AppViewModel, pic: BillsPicture, catMap: Map<String, Category>, today: LocalDate, until: LocalDate, month: String) {
     val items = pic.dueBetween(today, until)
     val counted = items.filter { it.counted }
+    if (pic.news.isNotEmpty()) Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .clickable { vm.billsTab.value = 1 }.padding(horizontal = 14.dp, vertical = 12.dp).testTag("mandate_news_link"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Ic.bell, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(trn(pic.news.size, "{0} AutoPay message to look at", "{0} AutoPay messages to look at"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Icon(Ic.chevR, contentDescription = null, modifier = Modifier.size(18.dp))
+    }
     ClaySurface(RoundedCornerShape(26.dp), Modifier.fillMaxWidth().testTag("coming_up"), elevation = 10.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -269,6 +279,24 @@ private fun ComingUp(vm: AppViewModel, pic: BillsPicture, catMap: Map<String, Ca
 private fun SubscriptionsPart(vm: AppViewModel, pic: BillsPicture, catMap: Map<String, Category>, today: LocalDate) {
     val subs = pic.planned.filter { !it.bill }
     val nextOf = { p: PlannedPay -> pic.nexts[p.id] ?: p.next }
+    if (pic.news.isNotEmpty()) {
+        Row(Modifier.padding(start = 6.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Found in your messages"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Chip(trn(pic.news.size, "{0} new", "{0} new"), Color(0xFFFDE3DE), Color(0xFF9A2B17))
+        }
+        Text(tr("From your banks' AutoPay and standing-instruction messages. Nothing is added until you say so."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+        pic.news.forEach { n -> MandateNewsCard(vm, n, catMap[n.categoryId]) }
+    }
+    if (pic.mandates.isNotEmpty()) Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { vm.go(Screen.MANDATES) }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("open_mandates"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Ic.refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(tr("Your AutoPays"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(trn(pic.mandates.count { it.active }, "{0} active", "{0} active"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Ic.chevR, contentDescription = null, modifier = Modifier.size(18.dp))
+    }
     ClaySurface(RoundedCornerShape(26.dp), Modifier.fillMaxWidth().testTag("subs_summary"), elevation = 10.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.Top) {
@@ -328,6 +356,147 @@ private fun SubscriptionsPart(vm: AppViewModel, pic: BillsPicture, catMap: Map<S
         Text(tr("Looks like a subscription?"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() })
         Text(tr("Found in your payments"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         pic.suggestions.take(5).forEach { b -> Suggestion(vm, b, catMap[b.categoryId]) }
+    }
+}
+
+private val mandateDay get() = DateTimeFormatter.ofPattern("d MMM yyyy", com.owl.tracker.i18n.I18n.locale)
+
+/** What a frequency from a bank message reads as. */
+fun mandateEvery(f: String?): String? = when (f) {
+    null -> null
+    "when billed" -> tr("charged when billed")
+    "monthly" -> tr("monthly"); "yearly" -> tr("yearly"); "every 3 months" -> tr("every 3 months"); "every 6 months" -> tr("every 6 months")
+    "weekly" -> tr("weekly"); "daily" -> tr("daily"); "every 2 weeks" -> tr("every 2 weeks")
+    else -> f
+}
+
+/** One piece of AutoPay news: a new one, a debit coming that nothing covers, or a cancelled one still on the list. */
+@Composable
+private fun MandateNewsCard(vm: AppViewModel, n: com.owl.tracker.ui.MandateNews, cat: Category?) {
+    val m = n.mandate
+    val today = vm.today()
+    val (label, bg, fg) = when (n.kind) {
+        com.owl.tracker.ui.MandateNews.Kind.NEW -> Triple(if (m.investment) tr("New SIP") else tr("New AutoPay"), Color(0xFFE6F0FB), Color(0xFF1F4F86))
+        com.owl.tracker.ui.MandateNews.Kind.DUE -> Triple(tr("Due soon"), Color(0xFFFFF0D6), Color(0xFF7A4E00))
+        com.owl.tracker.ui.MandateNews.Kind.CANCELLED -> Triple(tr("Cancelled"), Color(0xFFF3EDE5), Color(0xFF5E4A3A))
+    }
+    val lines = when (n.kind) {
+        com.owl.tracker.ui.MandateNews.Kind.NEW -> listOfNotNull(
+            tr("Up to {0}", Money.formatInr(m.maxPaise)) + (mandateEvery(m.every)?.let { " · $it" } ?: ""),
+            if (m.start != null && m.end != null) tr("{0} to {1}", m.start.format(mandateDay), m.end.format(mandateDay)) else null,
+        )
+        com.owl.tracker.ui.MandateNews.Kind.DUE -> listOf(tr("{0} goes out on {1}", Money.formatInr(m.nextPaise ?: m.maxPaise), whenWords(m.nextOn ?: today, today)))
+        com.owl.tracker.ui.MandateNews.Kind.CANCELLED -> listOf(
+            tr("AutoPay of {0} cancelled", Money.formatInr(m.maxPaise)),
+            tr("You have {0} in your list", n.item?.name ?: m.payee),
+        )
+    }
+    val source = (m.bank ?: tr("Your bank")) + " · " + when (n.kind) {
+        com.owl.tracker.ui.MandateNews.Kind.NEW -> if (m.onCard) tr("standing instruction on a card") else tr("AutoPay set up")
+        com.owl.tracker.ui.MandateNews.Kind.DUE -> tr("upcoming debit")
+        com.owl.tracker.ui.MandateNews.Kind.CANCELLED -> tr("AutoPay cancelled")
+    }
+    ClaySurface(RoundedCornerShape(22.dp), Modifier.fillMaxWidth().testTag("mandate_news_${m.key}"), elevation = 6.dp) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CategoryTile(cat, 40.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(m.payee, style = MaterialTheme.typography.titleSmall)
+                        Chip(label, bg, fg)
+                    }
+                    lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    n.kind == com.owl.tracker.ui.MandateNews.Kind.CANCELLED -> {
+                        Button(onClick = { vm.removeForCancelledMandate(n) }, modifier = Modifier.testTag("mandate_remove")) { Text(tr("Remove it")) }
+                        OutlinedButton(onClick = { vm.dismissMandateNews(n.id) }, modifier = Modifier.testTag("mandate_keep")) { Text(tr("Keep it")) }
+                    }
+                    m.investment -> OutlinedButton(onClick = { vm.dismissMandateNews(n.id) }, modifier = Modifier.testTag("mandate_ok")) { Text(tr("Got it")) }
+                    else -> {
+                        Button(onClick = { vm.addFromMandate(n, bill = true) }, modifier = Modifier.testTag("mandate_add_bill")) { Text(tr("Add as a bill")) }
+                        if (n.kind == com.owl.tracker.ui.MandateNews.Kind.NEW) OutlinedButton(onClick = { vm.addFromMandate(n, bill = false) }, modifier = Modifier.testTag("mandate_add_sub")) { Text(tr("Add as subscription")) }
+                        TextButton(onClick = { vm.dismissMandateNews(n.id) }, modifier = Modifier.testTag("mandate_not_now")) { Text(tr("Not now")) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Every AutoPay and standing instruction the bank messages told of (1.9.42): read only, never started or stopped here. */
+@Composable
+fun MandatesScreen(vm: AppViewModel) {
+    val pic by vm.billsPicture.collectAsStateWithLifecycle()
+    val cats by vm.categories.collectAsStateWithLifecycle()
+    val catMap = remember(cats) { cats.associateBy { it.id } }
+    val active = pic.mandates.filter { it.active }
+    val off = pic.mandates.filter { !it.active }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 40.dp).testTag("mandates_screen"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        com.owl.tracker.ui.components.ScreenHeader(tr("Your AutoPays"), onBack = { vm.back() })
+        ClaySurface(RoundedCornerShape(26.dp), Modifier.fillMaxWidth(), elevation = 10.dp) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Active"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${active.size}", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("mandates_active"))
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(tr("Could take, at most"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Money.formatInr(active.sumOf { it.maxPaise }), style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                OwlLine(tr("These can take money without a tap from you. Cancel the ones you don't use in your UPI app or with your bank."))
+            }
+        }
+        @Composable
+        fun group(title: String, list: List<com.owl.tracker.core.MandateState>) {
+            if (list.isEmpty()) return
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+            ClaySurface(RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), elevation = 8.dp) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    list.forEach { m ->
+                        val linked = pic.planned.firstOrNull { BillsPicture.covers(it, m) }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp, horizontal = 4.dp).testTag("mandate_${m.key}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CategoryTile(catMap[pic.mandateCats[m.key]], 40.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(m.payee, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text(
+                                    listOfNotNull(
+                                        m.bank, if (m.onCard) tr("card") else tr("UPI"), mandateEvery(m.every),
+                                        when {
+                                            !m.active && m.cancelledAt != null -> tr("cancelled {0}", vm.dateOf(m.cancelledAt).format(dayFmt))
+                                            m.nextOn != null -> tr("next {0}", m.nextOn.format(dayFmt))
+                                            m.end != null -> tr("ends {0}", m.end.format(mandateDay))
+                                            else -> null
+                                        },
+                                    ).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (m.investment) Chip(tr("Investment"), Color(0xFFE5F4EC), Color(0xFF1E6B43))
+                                    linked?.let { Chip(if (it.bill) tr("Bill") else tr("Subscription"), Color(0xFFF3EDE5), Color(0xFF5E4A3A)) }
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(tr("up to"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Money.formatInr(m.maxPaise), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        group(tr("Active"), active)
+        group(tr("Cancelled or ended"), off)
+        Text(tr("Read only from your bank messages on this phone. Owl Tracker can't start, change or cancel an AutoPay."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 

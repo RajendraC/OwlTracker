@@ -240,6 +240,10 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "1.9.42" to listOf(
+            Item(tr("Your AutoPays, from your bank messages"), tr("When your bank sets up an AutoPay or a standing instruction, says one will be debited, or cancels one, the owl brings it up in Bills: add it as a bill or subscription in one tap. Your AutoPays lists them all, with the most each can take.")),
+            Item(tr("Investments sorted properly"), tr("Money to Groww, Zerodha, Upstox, Angel One and other brokers, mutual funds and clearing houses (like ICCL and BSE) now goes to Investments, including past payments that were in Others.")),
+        ),
         "1.9.41" to listOf(
             Item(tr("Bills & subscriptions, a tab of their own"), tr("The More tab is now Bills: what's still to go out this month, your subscriptions and your bills. Settings, Reports, Backup and the rest are behind the gear at the top.")),
             Item(tr("Add any subscription"), tr("Add the ones your messages can't show: yearly plans, ones on someone else's card, free trials, and ones inside your phone plan (listed, not counted twice). The owl reminds you before each renews.")),

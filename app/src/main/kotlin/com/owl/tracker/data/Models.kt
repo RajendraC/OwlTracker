@@ -238,6 +238,10 @@ data class AppSettings(
     val events: String = "[]",
     /** Subscriptions and bills the user added, as JSON (`PlannedStore.fromJson`). Kept in backups. */
     val planned: String = "{}",
+    /** AutoPay messages read from the bank SMS on this phone (`MandateStore`), never the mandate or card number. Not in backups: read again from the messages. */
+    val mandates: String = "[]",
+    /** 1 once the whole import period has been read for AutoPay messages (1.9.42). */
+    val mandatesRead: Int = 0,
     /** The shared household (`Households.fromJson`): its key and other people's spending, so never in backups. */
     val household: String = "",
     /** The colours picked in Settings (`Palette.key`). */
@@ -275,6 +279,8 @@ data class AppSettings(
         "goals" to goals,
         "events" to events,
         "planned" to planned,
+        "mandates" to mandates,
+        "mandates_read" to mandatesRead.toString(),
         "household" to household,
         "palette" to palette,
         "owl_reacts" to owlReacts,
@@ -305,6 +311,8 @@ data class AppSettings(
             goals = m["goals"] ?: "[]",
             events = m["events"] ?: "[]",
             planned = m["planned"] ?: "{}",
+            mandates = m["mandates"] ?: "[]",
+            mandatesRead = m["mandates_read"]?.toIntOrNull() ?: 0,
             household = m["household"] ?: "",
             palette = m["palette"] ?: "cream",
             owlReacts = m["owl_reacts"]?.takeIf { it in setOf("lively", "calm", "off") } ?: "lively",

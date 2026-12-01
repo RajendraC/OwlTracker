@@ -245,6 +245,12 @@ class ImportEngine(
             val rows = fresh.sortedBy { it.tx.timestamp }.filter { deduper.offer(Deduper.entryOf(it.tx)) }.map { it.toNewTxn(categorizer, chosenNames, accountFor) }
             added = repo.insertAll(rows)
         }
+        // AutoPay news (1.9.42): set up, coming debits, cancelled. The first time, over the whole import period.
+        runCatching {
+            val mandateMessages = if (s.mandatesRead < 1) sms.read(rangeFrom) else messages
+            val seen = mandateMessages.mapNotNull { com.owl.tracker.core.Mandates.parse(it, zone) }
+            if (seen.isNotEmpty() || s.mandatesRead < 1) repo.updateSettings { st -> st.copy(mandates = com.owl.tracker.data.MandateStore.merge(st.mandates, seen), mandatesRead = 1) }
+        }
         // Payments imported before this version learned their app (or before a bank app was installed)
         repo.fillMissingIcons()
         val latest = messages.maxOfOrNull { it.timestamp } ?: s.lastSmsTimestamp
@@ -341,6 +347,8 @@ class ImportEngine(
         if (s.categoriesVersion < 5) moved += moveOnceTo(Cat.METRO, listOf(Cat.COMMUTE, Cat.OTHERS, Cat.TRAVEL), s.kids)
         // Uber, Ola, Rapido and taxis were in Daily Commute
         if (s.categoriesVersion < 6) moved += moveOnceTo(Cat.CABS, listOf(Cat.COMMUTE, Cat.OTHERS, Cat.TRAVEL), s.kids)
+        // Groww, brokers and the clearing houses they collect through ("ACH*GROWW INV", "ICCL") were often in Others (1.9.42)
+        if (s.categoriesVersion < 7) moved += investmentsOnce(s.kids)
         repo.updateSettings { it.copy(categoriesVersion = CATEGORIES_VERSION) }
         return moved
     }
@@ -450,6 +458,24 @@ class ImportEngine(
     }
 
     /** Moves the SMS payments in [from] that today's rules put in [to] (a new built-in category), once. */
+    /**
+     * Once (1.9.42): money out to investments that was sorted into Others or Transfers, read again from its message.
+     * Those that now read as an investment (Groww, a broker, ICCL…) move to Investments and get the payee the message
+     * names ("ICICI Bank" becomes "Groww"). Ones the user put in another category stay where they are.
+     */
+    private suspend fun investmentsOnce(kids: Boolean): Int {
+        val categorizer = Categorizer(repo.rules(), kids)
+        val fixes = listOf(Cat.OTHERS, Cat.TRANSFERS).flatMap { f -> repo.unsplitMoneyOutIn(f).filter { it.source == Source.SMS } }.mapNotNull { t ->
+            val p = (SmsParser.parse(com.owl.tracker.core.SmsMessage(t.smsId ?: 0L, t.sender ?: return@mapNotNull null, t.smsBody ?: return@mapNotNull null, t.occurredAt)) as? ParseResult.Accepted)?.tx
+                ?: return@mapNotNull null
+            val c = toCandidate(p)
+            if (categorizer.categorize(p, c.merchantKey, c.known) != Cat.INVESTMENTS) return@mapNotNull null
+            val keep = c.known == null && c.merchantKey == t.merchantKey
+            com.owl.tracker.data.Repository.Rekey(t.id, if (keep) t.merchantKey else c.merchantKey, if (keep) t.merchantName else c.merchantName, c.known?.packageName ?: t.merchantPackage, Cat.INVESTMENTS)
+        }
+        return if (fixes.isEmpty()) 0 else repo.rekey(fixes, emptySet())
+    }
+
     private suspend fun moveOnceTo(to: String, from: List<String>, kids: Boolean): Int {
         val categorizer = Categorizer(repo.rules(), kids)
         var moved = 0
@@ -465,8 +491,8 @@ class ImportEngine(
     companion object {
         const val MAX_MONTHS = 12
 
-        /** See [AppSettings.categoriesVersion]: 2 since Holiday, 3 since groups (1.8), 4 since more Kids categories (1.9.12), 5 since Metro (1.9.13), 6 since Cabs & Bike Taxis (1.9.15). */
-        const val CATEGORIES_VERSION = 6
+        /** See [AppSettings.categoriesVersion]: 2 since Holiday, 3 since groups (1.8), 4 since more Kids categories (1.9.12), 5 since Metro (1.9.13), 6 since Cabs & Bike Taxis (1.9.15), 7 since investments are read better (1.9.42). */
+        const val CATEGORIES_VERSION = 7
 
         /**
          * Where payments for the 1.9.12 Kids categories were before: FirstCry and toy shops in Kids' Shopping & Care,

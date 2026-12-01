@@ -100,8 +100,10 @@ object Nudges {
         s: MonthSnapshot, now: LocalDateTime, previous: MonthSnapshot?, bills: List<Pair<com.owl.tracker.core.RecurringBill, LocalDate>> = emptyList(),
         excel: Boolean = false, salary: com.owl.tracker.core.SalarySeen? = null, goalName: String? = null,
         planned: List<Pair<com.owl.tracker.core.PlannedPay, LocalDate>> = emptyList(),
+        mandates: List<com.owl.tracker.core.MandateState> = emptyList(),
     ): List<Nudge> = buildList {
         addAll(plannedNudges(planned, now.toLocalDate(), now.hour))
+        addAll(mandateNudges(mandates, planned.map { it.first }, now))
         // Salary day: the morning it lands (or the day after), a nudge to set some aside before the month takes it
         if (salary != null && !salary.date.isAfter(now.toLocalDate()) && !salary.date.isBefore(now.toLocalDate().minusDays(1)) && now.hour >= 9) {
             val part = Money.formatInr(com.owl.tracker.core.Salary.setAside(salary.paise))
@@ -204,6 +206,33 @@ object Nudges {
         }
     }
 
+    /**
+     * AutoPay messages (1.9.42), from 9 am: one set up in the last 3 days; a debit the bank announced 0–2 days away
+     * that nothing on the user's list covers; one cancelled in the last 3 days that still pays something on the list.
+     */
+    fun mandateNudges(mandates: List<com.owl.tracker.core.MandateState>, planned: List<com.owl.tracker.core.PlannedPay>, now: LocalDateTime): List<Nudge> = buildList {
+        if (now.hour < 9) return@buildList
+        val today = now.toLocalDate()
+        val zone = java.time.ZoneId.systemDefault()
+        val recent = { at: Long? -> at != null && at >= now.minusDays(3).atZone(zone).toInstant().toEpochMilli() }
+        val dayFmt = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", com.owl.tracker.i18n.I18n.locale)
+        mandates.forEach { m ->
+            val mine = planned.firstOrNull { com.owl.tracker.ui.BillsPicture.covers(it, m) }
+            val every = com.owl.tracker.ui.screens.mandateEvery(m.every)
+            when {
+                m.active && mine == null && recent(m.setUpAt) -> add(Nudge(ALERTS, "mset_${m.key}_${m.setUpAt}",
+                    if (m.investment) tr("New SIP: {0}", m.payee) else tr("New AutoPay: {0}", m.payee),
+                    (m.bank?.let { "$it · " } ?: "") + tr("Up to {0}", Money.formatInr(m.maxPaise)) + (every?.let { ", $it" } ?: "") + ". " +
+                        if (m.investment) tr("It shows as an investment, not a bill.") else tr("Add it to your bills or subscriptions?"), OPEN_SUBS))
+                m.active && mine == null && m.nextOn != null && java.time.temporal.ChronoUnit.DAYS.between(today, m.nextOn).toInt() in 0..2 ->
+                    add(Nudge(ALERTS, "mdue_${m.key}_${m.nextOn}", tr("{0} goes out on {1}", Money.formatInr(m.nextPaise ?: m.maxPaise), m.nextOn.format(dayFmt)),
+                        tr("AutoPay to {0}. Keep the money in your account.", m.payee), OPEN_BILLS))
+                !m.active && mine != null && recent(m.cancelledAt) -> add(Nudge(ALERTS, "mrev_${m.key}_${m.cancelledAt}", tr("{0} AutoPay cancelled", m.payee),
+                    tr("Remove {0} from your list?", mine.name), OPEN_SUBS))
+            }
+        }
+    }
+
     private fun month(s: MonthSnapshot): String = monthName(s.period)
 
     /** A month that starts on a later day (salary day) is named after the month most of it falls in. */
@@ -231,7 +260,8 @@ object Nudges {
                 ?.let { com.owl.tracker.core.SalarySeen(java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise) }
         }.getOrNull()
         val goalName = com.owl.tracker.data.Goals.fromJson(settings.goals).firstOrNull { !it.done }?.name
-        val todo = due(s, now, previous, bills, reportExcel(context), salary.takeUnless { settings.sampleData }, goalName, planned).filter { isOn(context, it.kind) && !p.getBoolean("shown_${it.key}", false) }
+        val todo = due(s, now, previous, bills, reportExcel(context), salary.takeUnless { settings.sampleData }, goalName, planned,
+            runCatching { com.owl.tracker.core.MandateState.fold(com.owl.tracker.data.MandateStore.fromJson(settings.mandates), now.toLocalDate()) }.getOrDefault(emptyList())).filter { isOn(context, it.kind) && !p.getBoolean("shown_${it.key}", false) }
         if (todo.isEmpty() || !allowed(context)) return
         channels(context)
         val nm = NotificationManagerCompat.from(context)

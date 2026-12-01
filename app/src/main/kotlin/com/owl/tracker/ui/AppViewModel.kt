@@ -80,7 +80,7 @@ data class Recap(
 enum class Screen(val tab: Tab? = null) {
     WELCOME, DISCLOSURE, IMPORT_FILTERS, IMPORT_REVIEW, IMPORTING, BUDGET_SETUP,
     HOME(Tab.HOME), ACTIVITY(Tab.ACTIVITY), BUDGETS(Tab.BUDGETS), MORE(Tab.MORE),
-    TOOLS, CATEGORIES, SETTINGS, INSIGHTS, PRIVACY, DB_ERROR, UNLOCK, BACKUP, RULES, ADJUST_BUDGETS, STREAKS, BILLS, GOALS, EVENTS, EVENT, HOUSEHOLD,
+    TOOLS, MANDATES, CATEGORIES, SETTINGS, INSIGHTS, PRIVACY, DB_ERROR, UNLOCK, BACKUP, RULES, ADJUST_BUDGETS, STREAKS, BILLS, GOALS, EVENTS, EVENT, HOUSEHOLD,
 }
 
 sealed interface Sheet {
@@ -565,10 +565,14 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Lazily, com.owl.tracker.data.PlannedState())
 
     /** The Bills tab's picture: what the user added, what was found, nothing twice. */
-    val billsPicture: StateFlow<BillsPicture> = combine(plannedState, bills, streakTxns, categories) { ps, found, txns, cats ->
+    /** Every AutoPay the bank messages told of, where it stands today (1.9.42). */
+    val mandates: StateFlow<List<com.owl.tracker.core.MandateState>> = settings.map { com.owl.tracker.core.MandateState.fold(com.owl.tracker.data.MandateStore.fromJson(it?.mandates), today()) }
+        .catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val billsPicture: StateFlow<BillsPicture> = combine(plannedState, bills, streakTxns, categories, mandates) { ps, found, txns, cats, ms ->
         val catMap = cats.associateBy { it.id }
         val paid = txns.filter { it.isSpending(catMap[it.categoryId]) }.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, dateOf(it.occurredAt), it.amountPaise) }
-        BillsPicture.of(ps.items, ps.notSubs, found, paid, today())
+        BillsPicture.of(ps.items, ps.notSubs, found, paid, today(), ms, ps.dismissed)
     }.catch { emit(BillsPicture(emptyList(), emptyMap(), emptyList(), emptyList())) }
         .stateIn(viewModelScope, SharingStarted.Lazily, BillsPicture(emptyList(), emptyMap(), emptyList(), emptyList()))
 
@@ -602,6 +606,41 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             next = b.next, how = com.owl.tracker.core.PaidHow.OTHER, categoryId = b.categoryId, match = b.key,
         ),
     )
+
+    /** Reads AutoPay news from [messages] (the sync does this for the inbox; the store pictures and tests use it directly). */
+    fun noteMandateMessages(messages: List<com.owl.tracker.core.SmsMessage>) = viewModelScope.launch {
+        val seen = messages.mapNotNull { com.owl.tracker.core.Mandates.parse(it, zone) }
+        repo.updateSettings { st -> st.copy(mandates = com.owl.tracker.data.MandateStore.merge(st.mandates, seen)) }
+    }
+
+    /** An AutoPay message's news answered "Not now" or "Keep it": it isn't brought up again. */
+    fun dismissMandateNews(id: String) = changePlanned { st -> st.copy(dismissed = st.dismissed + id) }
+
+    /** "Add as a bill" / "Add as subscription" on an AutoPay message: added with what the message said, ready to change. */
+    fun addFromMandate(n: MandateNews, bill: Boolean) {
+        val m = n.mandate
+        val every = when (m.every) { "yearly" -> com.owl.tracker.core.Every.YEAR; "every 6 months" -> com.owl.tracker.core.Every.HALF; "every 3 months" -> com.owl.tracker.core.Every.QUARTER; else -> com.owl.tracker.core.Every.MONTH }
+        val t = today()
+        var next = m.nextOn ?: m.start ?: t.plusMonths(1)
+        var guard = 0
+        while (next.isBefore(t) && guard++ < 200) next = com.owl.tracker.core.Planned.advance(next, every)
+        val known = com.owl.tracker.core.MerchantRegistry.match(m.payee, null)
+        val p = com.owl.tracker.core.PlannedPay(
+            id = java.util.UUID.randomUUID().toString().take(13), name = m.payee, paise = m.nextPaise ?: m.maxPaise, every = every, next = next, bill = bill,
+            how = if (m.onCard) com.owl.tracker.core.PaidHow.CARD else com.owl.tracker.core.PaidHow.AUTOPAY,
+            categoryId = if (bill) n.categoryId else if (n.categoryId == com.owl.tracker.core.Cat.BILLS) com.owl.tracker.core.Cat.SUBSCRIPTIONS else n.categoryId,
+            match = known?.key ?: "", askUse = !bill,
+        )
+        changePlanned { st -> st.copy(items = st.items + p, dismissed = st.dismissed + n.id) }
+        say(if (bill) tr("{0} added to your bills", p.name) else tr("{0} added to your subscriptions", p.name))
+    }
+
+    /** "Remove it" on a cancelled AutoPay: the subscription or bill it paid comes off the list. */
+    fun removeForCancelledMandate(n: MandateNews) {
+        val item = n.item ?: return
+        changePlanned { st -> st.copy(items = st.items.filterNot { it.id == item.id }, dismissed = st.dismissed + n.id) }
+        say(tr("{0} removed", item.name))
+    }
 
     fun notASubscription(key: String, name: String) {
         changePlanned { st -> st.copy(notSubs = st.notSubs + key) }

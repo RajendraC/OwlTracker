@@ -172,6 +172,7 @@ private fun RootContent(vm: AppViewModel, platform: Platform) {
                 Screen.BUDGETS -> BudgetsScreen(vm)
                 Screen.MORE -> com.owl.tracker.ui.screens.BillsHubScreen(vm)
                 Screen.TOOLS -> ToolsScreen(vm)
+                Screen.MANDATES -> com.owl.tracker.ui.screens.MandatesScreen(vm)
                 Screen.CATEGORIES -> CategoriesScreen(vm)
                 Screen.SETTINGS -> SettingsScreen(vm, platform)
                 Screen.INSIGHTS -> ReportsScreen(vm)

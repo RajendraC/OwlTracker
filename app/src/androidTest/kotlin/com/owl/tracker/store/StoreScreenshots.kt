@@ -656,6 +656,29 @@ class StoreScreenshots {
                 Thread.sleep(1000)
                 shot("98b_subscriptions")
                 runCatching { scrollTo(hasTestTag("subs_list"), below = 40f); Thread.sleep(600); shot("98c_subscriptions_list") }
+                // 1.9.42: AutoPay messages (the user's own, masked) bring up news to answer, and the AutoPays list
+                withVm { vm ->
+                    val t = vm.today()
+                    val now = System.currentTimeMillis()
+                    val dd = java.time.format.DateTimeFormatter.ofPattern("dd-MM-yy")
+                    vm.savePlanned(com.owl.tracker.core.PlannedPay("cap-gone", "Google One", 529_00, com.owl.tracker.core.Every.MONTH, t.plusDays(14), how = com.owl.tracker.core.PaidHow.AUTOPAY, match = "googleone"), quiet = true)
+                    vm.noteMandateMessages(listOf(
+                        com.owl.tracker.core.SmsMessage(-91, "VM-ICICIT-S", "We have activated Standing Instruction on ICICI Bank Credit Card XX01. Merchant: Mahindra Holidays Resorts Indi, Maximum Amount: INR 21467, Frequency: as_presented, Start Date: ${t.minusDays(2).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))}, End Date: 7/9/2027, Mandate ID: X. Call 1800 1080 for queries.", now - 2 * 86_400_000L),
+                        com.owl.tracker.core.SmsMessage(-92, "AX-AXISBK-S", "For the upcoming mandate set for ${t.plusDays(3).format(dd)}, INR 1489.00 will be debited from your A/c towards Icici Prudential Life Insurance Company Limited for UPI Mandate, 0. To stop execution, pause mandate - Axis Bank", now - 86_400_000L),
+                        com.owl.tracker.core.SmsMessage(-93, "AX-AXISBK-S", "Your UPI mandate has been successfully revoked towards Google Asia Pacific Pte.Ltd for INR 529.00 - Axis Bank", now - 3_600_000L),
+                        com.owl.tracker.core.SmsMessage(-94, "VM-HDFCBK-S", "Your UPI AutoPay mandate has been successfully created towards Indian Clearing Corporation Ltd for INR 10000.00, monthly. - HDFC Bank", now - 5 * 86_400_000L),
+                    ))
+                }
+                Thread.sleep(2500)
+                nav(com.owl.tracker.ui.Screen.MORE)
+                tapTag("bills_tab_subs")
+                waitForTag("subs_summary", 20_000)
+                Thread.sleep(1200)
+                shot("98g_autopay_found")
+                nav(com.owl.tracker.ui.Screen.MANDATES)
+                waitForTag("mandates_screen", 20_000)
+                Thread.sleep(1000)
+                shot("98h_autopays")
                 withVm { it.openSheet(com.owl.tracker.ui.Sheet.PlannedEdit(null, false)) }
                 waitForTag("planned_name", 20_000)
                 Thread.sleep(800)

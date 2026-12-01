@@ -98,7 +98,7 @@ class Categorizer(private val userRules: List<CategoryRule> = emptyList(), priva
             k("""college|university|academy|course|udemy|coursera""", Cat.EDUCATION),
             k("""\brent\b|landlord|housing society|maintenance""", Cat.RENT),
             k("""\bemi\b|\bloan\b|bajaj fin|hdb financial|home credit""", Cat.EMI),
-            k("""\bsip\b|mutual fund|zerodha|groww|upstox|\bnps\b|\bppf\b|indian clearing""", Cat.INVESTMENTS),
+            k("""\bsip\b|mutual fund|zerodha|groww|upstox|\bnps\b|\bppf\b|indian clearing|\biccl\b|nse clearing|\bbse\b|\bcdsl\b|kfintech|\bcams\b|securities|broking|stock ?broker|demat""", Cat.INVESTMENTS),
             k("""cinema|\bpvr\b|inox|movies|theatre|gaming""", Cat.ENTERTAINMENT),
             k("""laundry|dry ?clean|housekeeping|pest control|plumb|electrician|carpenter""", Cat.HOME_HELP),
             k("""temple|mandir|devasthan|tirumala|gurudwara|gurdwara|\bchurch\b|masjid|dargah|charitable|charity|donation""", Cat.TEMPLE),
@@ -116,7 +116,7 @@ class Categorizer(private val userRules: List<CategoryRule> = emptyList(), priva
         )
         private val BODY_KEYWORDS = listOf(
             k("""\bemi\b""", Cat.EMI),
-            k("""\bsip\b|mutual fund""", Cat.INVESTMENTS),
+            k("""\bsip\b|mutual fund|groww|zerodha|upstox|angel ?one|paytm money|kuvera|\biccl\b|indian clearing|nse clearing|bse star|kfintech|smallcase""", Cat.INVESTMENTS),
             k("""\brent\b""", Cat.RENT),
         )
     }

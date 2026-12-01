@@ -3,6 +3,10 @@ package com.owl.tracker.ui
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performClick
+import com.owl.tracker.TEST_CLOCK
+import com.owl.tracker.DAY_MS
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
@@ -101,6 +105,35 @@ class SubscriptionsFlowTest {
             waitForTag("open_household")
             waitForTag("open_rules")
             waitForText("Backup & restore")
+        }
+    }
+
+    @Test
+    fun autoPayMessagesAreBroughtUpAndAnsweredOnce() {
+        setUpWithSms()
+        with(compose) {
+            val now = TEST_CLOCK.millis()
+            compose.runOnUiThread {
+                vm.noteMandateMessages(listOf(
+                    com.owl.tracker.core.SmsMessage(1, "VM-ICICIT-S", "We have activated Standing Instruction on ICICI Bank Credit Card XX01. Merchant: Mahindra Holidays Resorts Indi, Maximum Amount: INR 21467, Frequency: as_presented, Start Date: 10/10/2026, End Date: 7/9/2027, Mandate ID: X. Call 1800 1080 for queries.", now - 2 * DAY_MS),
+                    com.owl.tracker.core.SmsMessage(2, "AX-AXISBK-S", "For the upcoming mandate set for 20-10-26, INR 1489.00 will be debited from your A/c towards Icici Prudential Life Insurance Company Limited for UPI Mandate, 0. To stop execution, pause mandate - Axis Bank", now - DAY_MS),
+                ))
+            }
+            waitUntil(5_000) { vm.billsPicture.value.news.size == 2 }
+            tapTag("tab_more")
+            waitForTag("mandate_news_link")
+            tapTag("bills_tab_subs")
+            waitForText("Mahindra Holidays Resorts Indi")
+            // The insurance debit coming on the 20th shows in Coming up, marked as the bank's word
+            assertTrue(vm.billsPicture.value.dueBetween(vm.today(), vm.today().plusDays(10)).any { it.bankSays && it.paise == 1489_00L })
+            onNodeWithTag("mandate_news_mahindra_holidays_resorts").performScrollTo()
+            compose.onAllNodesWithTag("mandate_add_bill")[0].performClick()
+            waitUntil(5_000) { vm.plannedState.value.items.any { it.name.startsWith("Mahindra") && it.bill } }
+            waitUntil(5_000) { vm.billsPicture.value.news.size == 1 }
+            onNodeWithTag("open_mandates").performScrollTo()
+            tapTag("open_mandates")
+            waitForTag("mandates_screen")
+            onNodeWithTag("mandates_active").assertTextContains("2")
         }
     }
 }

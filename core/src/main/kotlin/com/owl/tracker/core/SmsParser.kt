@@ -107,7 +107,7 @@ object SmsParser {
     private val ATM = Regex("""(?i)\b(atm|cash\s+withdrawal|withdrawn\s+at|cash\s+wdl)\b""")
     private val CARD_BILL = Regex("""(?i)(credit\s*card\s*(?:bill|payment|dues)|card\s*bill|cc\s*(?:bill|payment)|received\s+towards\s+your\s+.{0,30}card|payment\s+.{0,40}received\s+(?:on|towards|for)\s+.{0,30}card|cardbill)""")
     private val SALARY = Regex("""(?i)\b(salary|sal\s+cr|payroll)\b""")
-    private val INVEST = Regex("""(?i)\b(sip|mutual\s+fund|nach|ach\s+dr|systematic\s+investment)\b""")
+    private val INVEST = Regex("""(?i)\b(sip|mutual\s+fund|nach|ach\s+dr|systematic\s+investment)\b|(?:\b|info)n?ach\*""")
 
     fun parse(sms: SmsMessage): ParseResult {
         val header = SenderParser.parse(sms.address) ?: return reject(RejectReason.PERSONAL_SENDER)
@@ -220,6 +220,8 @@ object SmsParser {
 
     private val TERMINATORS = """(?=\s*(?:\n|$|\bon\b|\bref\b|\brefno\b|\bupi\b|\bvia\b|\bavl\b|\bavbl\b|\bbal\b|\bfrom\b|\bthru\b|\busing\b|\bcredited\b|\bdebited\b|\(|\.\s|\.$|;|,\s|\bif\b|\bnot\s+you\b|-\s))"""
     private val MERCHANT_PATTERNS_DEBIT = listOf(
+        // ICICI: "debited Rs. 10,000.00 on 01-Dec-26 InfoACH*GROWW INV.Avl Bal…": the payee follows "Info"
+        Regex("""(?i)\bon\s+\d{1,2}[-/][A-Za-z0-9]{2,3}[-/]\d{2,4}\s*info[:\s]*([A-Za-z0-9].{1,39}?)$TERMINATORS"""),
         Regex("""(?i)\btrf\s+to\s+(.{2,40}?)$TERMINATORS"""),
         Regex("""(?i);\s*(.{2,40}?)\s+credited\b"""),
         Regex("""(?i)\bat\s+(.{2,40}?)$TERMINATORS"""),
@@ -260,6 +262,8 @@ object SmsParser {
         s = s.replace(Regex("""(?i)^vpa\s+"""), "")
         if (s.contains('@')) s = s.substringBefore('@')
         s = s.replace(Regex("""[*_]+"""), " ").replace(Regex("""\s+"""), " ").trim()
+        // "ACH GROWW INV", "NACH ICCL", "BIL ONL…": the way it was paid, not who was paid
+        s = s.replace(Regex("""(?i)^(?:n?ach|ecs|bil|mmt|imps|neft|rtgs)(?:\s+(?:dr|d))?\s+(?=\S)"""), "").trim()
         val withoutNoise = s.replace(NOISE, "").replace(Regex("""\s+"""), " ").trim()
         if (withoutNoise.length >= 2) s = withoutNoise
         if (s.length < 2 || s.all { it.isDigit() }) return null
