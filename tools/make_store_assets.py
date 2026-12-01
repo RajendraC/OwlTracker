@@ -39,28 +39,35 @@ SCRIPT_FONT = {"hi": "Devanagari", "mr": "Devanagari", "bn": "Bengali", "ta": "T
 LANG = "en"
 
 
+SCRIPT_RANGES = [(0x0900, 0x097F, "Devanagari"), (0x0980, 0x09FF, "Bengali"), (0x0B80, 0x0BFF, "Tamil"),
+                 (0x0C00, 0x0C7F, "Telugu"), (0x0C80, 0x0CFF, "Kannada")]
+
+
 class Face:
-    """A font size and weight: Plus Jakarta Sans, the app's own font, with the language's Noto font for its own script."""
+    """A font size and weight: Plus Jakarta Sans, the app's own font, with a Noto font for each Indian script."""
 
     def __init__(self, weight, size):
         self.size = size
+        self.bold = "Regular" if weight in ("Regular", "Medium") else "Bold"
         self.latin = ImageFont.truetype(os.path.join(FONTS, f"jakarta_{WEIGHTS[weight]}.ttf"), size)
-        script = SCRIPT_FONT.get(LANG)
-        self.indic = None
-        if script:
-            bold = "Regular" if weight in ("Regular", "Medium") else "Bold"
-            self.indic = ImageFont.truetype(os.path.join(TOOL_FONTS, f"NotoSans{script}-{bold}.ttf"), round(size * 0.94))
+        self.scripts = {}
         self.ascent = self.latin.getmetrics()[0]
-        self.line = round(size * 1.32) if self.indic else size  # room for vowel signs above and below
+        self.line = round(size * 1.32) if LANG in SCRIPT_FONT else size  # room for vowel signs above and below
+
+    def script(self, name):
+        if name not in self.scripts:
+            path = os.path.join(TOOL_FONTS, f"NotoSans{name}-{self.bold}.ttf")
+            self.scripts[name] = ImageFont.truetype(path, round(self.size * 0.94))
+        return self.scripts[name]
 
     def runs(self, text):
-        """[text] cut into pieces, each with the font that draws it; spaces and punctuation join the piece before."""
+        """[text] cut into pieces, each with the font that draws it; spaces, marks and punctuation join the piece before."""
         out = []
         for ch in text:
-            if self.indic is None:
-                f = self.latin
-            elif 0x0900 <= ord(ch) <= 0x0DFF or ch in "\u200c\u200d":
-                f = self.indic
+            o = ord(ch)
+            name = next((n for lo, hi, n in SCRIPT_RANGES if lo <= o <= hi), None)
+            if name:
+                f = self.script(name)
             elif ch.isalnum() or ch in "₹%&+":
                 f = self.latin
             else:
@@ -87,20 +94,26 @@ def put(draw, xy, text, f, fill):
         x += draw.textlength(t, font=ff)
 
 
-# Phone screenshots, in listing order: capture file, headline, line under it.
+# Phone screenshots, in listing order (Google Play takes at most 8): capture file(s), headline, line under it.
+# "languages" is the home screen in three languages; a pair of captures is drawn as two phones.
 SCREENS = [
     ("10_home", "Your expense tracker", "Bank, card and UPI spending, sorted from your SMS"),
     ("01_welcome", "No internet. No account.", "Your data stays on your phone, and you're in control"),
+    ("languages", "In 7 Indian languages", "Pick yours when you start, and switch any time"),
     ("14_home_ring", "Where it went, in gold coins", "A stack for each category; past its budget, rose gold"),
     ("13d2_home_category_calendar", "Each category's month", "Sun when spending is down, a storm when it's over"),
-    ("98a_bills_coming_up", "Bills before they're due", "What's still to go out this month, yearly plans too"),
-    ("98g_autopay_found", "AutoPays found for you", "From your bank's AutoPay messages, added in a tap"),
+    (("98a_bills_coming_up", "98g_autopay_found"), "Bills and AutoPays",
+     "What's still to go out this month, and AutoPays found in your bank's messages"),
     ("20_budgets", "Budgets, events and goals", "Monthly budgets, Diwali or trip budgets, savings jars"),
     ("50_reports_top", "Reports you can tap into", "Trends, categories and shops over 1 to 12 months"),
 ]
 
 
-NAMES = ["home", "privacy", "coins", "calendar", "bills", "autopays", "budgets", "reports"]
+NAMES = ["home", "privacy", "languages", "coins", "calendar", "bills", "budgets", "reports"]
+
+# The languages screenshot: the left, middle and right phones for each listing's language.
+LANG_PHONES = {"en": ["ta", "hi", "bn"], "hi": ["ta", "hi", "bn"], "mr": ["bn", "mr", "te"], "bn": ["hi", "bn", "ta"],
+               "ta": ["te", "ta", "hi"], "te": ["kn", "te", "ta"], "kn": ["te", "kn", "hi"]}
 
 
 # ---------- drawing helpers ----------
@@ -264,10 +277,52 @@ def store_screenshot(raw, headline, sub, dest, h_size):
     centered(d, y + 22 + (slot - len(lines) * (s_font.line + 10)) // 2, lines, s_font, COCOA_SOFT, W, 10)
     top = y + 22 + slot + 34
     avail = H - 40 - top                        # whole phone visible, 40 px above the bottom edge
-    width = int(avail / (2400 / 1080 + 2 * 0.028))
-    ph, pad = phone(raw, width)
-    canvas.alpha_composite(ph, ((W - ph.width) // 2, top - pad))
+    if isinstance(raw, (list, tuple)):          # two phones: the first a little higher, the second overlapping it
+        width = 560
+        for k, (r, cx, dy) in enumerate(((raw[0], W * 0.29, 0), (raw[1], W * 0.71, 120))):
+            ph, pad = phone(r, width)
+            canvas.alpha_composite(ph, (round(cx - ph.width / 2), top + dy - pad))
+    else:
+        width = int(avail / (2400 / 1080 + 2 * 0.028))
+        ph, pad = phone(raw, width)
+        canvas.alpha_composite(ph, ((W - ph.width) // 2, top - pad))
     canvas.convert("RGB").save(dest, optimize=True)  # 24-bit, no alpha channel
+
+
+NATIVE = ["English", "हिंदी", "मराठी", "বাংলা", "தமிழ்", "తెలుగు", "ಕನ್ನಡ"]
+
+
+def languages_screenshot(raws, headline, sub, dest, h_size, here="en"):
+    """Three phones, each in another language, under the headline and a chip for every language.
+    [raws]: left, middle, right home captures; [here]: the chip that is filled in."""
+    W, H = 1080, 1920
+    canvas = mango(W, H)
+    d = ImageDraw.Draw(canvas)
+    h_font, s_font = font("ExtraBold", h_size), font("SemiBold", 36)
+    y = centered(d, 100, [headline], h_font, INK, W, 6)
+    lines = balanced(d, sub, s_font, 940)
+    y = centered(d, y + 22, lines, s_font, COCOA_SOFT, W, 10) + 26
+    # the chips, 4 then 3, centred
+    c_font = font("Bold", 34)
+    for row in (NATIVE[:4], NATIVE[4:]):
+        widths = [tlen(d, t, c_font) + 56 for t in row]
+        x = (W - sum(widths) - 16 * (len(row) - 1)) / 2
+        for t, w in zip(row, widths):
+            on = here != "en" and NATIVE.index(t) == ["en", "hi", "mr", "bn", "ta", "te", "kn"].index(here)
+            d.rounded_rectangle([x, y, x + w, y + 70], radius=35, fill=COCOA if on else CREAM, outline=COCOA, width=3)
+            put(d, (x + 28, y + 35 - c_font.ascent * 0.62), t, c_font, CREAM if on else COCOA)
+            x += w + 16
+        y += 86
+    top = y + 40
+    # side phones first, smaller, tilted, lower; the middle one in front
+    side_w, mid_w = 470, 600
+    for raw, cx, ang in ((raws[0], W * 0.25, 7), (raws[2], W * 0.75, -7)):
+        ph, pad = phone(raw, side_w)
+        ph = ph.rotate(ang, resample=Image.BICUBIC, expand=True)
+        canvas.alpha_composite(ph, (round(cx - ph.width / 2), top + 150 - pad))
+    ph, pad = phone(raws[1], mid_w)
+    canvas.alpha_composite(ph, ((W - ph.width) // 2, top - pad))
+    canvas.convert("RGB").save(dest, optimize=True)
 
 
 def headline_size(screens):
@@ -308,7 +363,8 @@ LOCALES = {"hi": "hi-IN", "mr": "mr-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te
 
 
 def main():
-    """CAPTURES_DIR [LANG]: English goes to store/, another language to store/<locale>/ (hi -> store/hi-IN/)."""
+    """CAPTURES_DIR [LANG [OTHERS]]: English goes to store/, another language to store/<locale>/ (hi -> store/hi-IN/).
+    OTHERS: where the other languages' captures are, with {} for the code (default: caps_{} beside CAPTURES_DIR)."""
     global LANG
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -323,11 +379,17 @@ def main():
     os.makedirs(os.path.join(out, "phone"), exist_ok=True)
     for old in glob.glob(os.path.join(out, "phone", "*.png")):
         os.remove(old)
+    others = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(src)), "caps_{}")
     size = headline_size(screens)
     for i, (name, head, sub) in enumerate(screens, 1):
-        raw = Image.open(os.path.join(src, name + ".png"))
         dest = os.path.join(out, "phone", f"{i:02d}-{NAMES[i - 1]}.png")
-        store_screenshot(raw, head, sub, dest, size)
+        if name == "languages":
+            raws = [Image.open(os.path.join(src if c == LANG else others.format(c), "10_home.png")) for c in LANG_PHONES[LANG]]
+            languages_screenshot(raws, head, sub, dest, size, LANG)
+        elif isinstance(name, tuple):
+            store_screenshot([Image.open(os.path.join(src, n + ".png")) for n in name], head, sub, dest, size)
+        else:
+            store_screenshot(Image.open(os.path.join(src, name + ".png")), head, sub, dest, size)
         print("wrote", os.path.relpath(dest, ROOT))
     dest = os.path.join(out, "play-feature-graphic-1024x500.png")
     feature_graphic(Image.open(os.path.join(src, "10_home.png")), dest, words)
