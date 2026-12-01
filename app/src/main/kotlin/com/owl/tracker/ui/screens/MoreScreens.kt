@@ -128,10 +128,9 @@ fun ToolsScreen(vm: AppViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ToolTile(Ic.chart, androidx.compose.ui.graphics.Color(0xFF7552C4), tr("Reports"), tr("Trends and ways to save"), Modifier.weight(1f)) { vm.go(Screen.INSIGHTS) }
-            ToolTile(Ic.wallet, androidx.compose.ui.graphics.Color(0xFF1F8F86), tr("Can I afford it?"), tr("What a buy leaves you"), Modifier.weight(1f), "open_afford") { vm.openSheet(com.owl.tracker.ui.Sheet.Afford) }
+            ToolTile(Ic.home, androidx.compose.ui.graphics.Color(0xFFC23F73), tr("Shared household"), tr("Up to four people, no internet"), Modifier.weight(1f), "open_household") { vm.go(Screen.HOUSEHOLD) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile(Ic.home, androidx.compose.ui.graphics.Color(0xFFC23F73), tr("Shared household"), tr("Up to four people, no internet"), Modifier.weight(1f), "open_household") { vm.go(Screen.HOUSEHOLD) }
             ToolTile(Ic.tag, androidx.compose.ui.graphics.Color(0xFF9E740C), tr("Categories"), tr("{0} categories · add, edit, archive", cats.count { !it.archived }), Modifier.weight(1f)) { vm.go(Screen.CATEGORIES) }
         }
         Text(tr("Your data and the app"), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,

@@ -925,11 +925,6 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                             Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         }
                     }
-                    if (dash.isCurrent) Text(
-                        tr("Can I afford it? ›"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = tr("See what a purchase does to the month")) { vm.openSheet(Sheet.Afford) }
-                            .padding(vertical = 2.dp).testTag("afford_open"),
-                    )
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         chips.forEachIndexed { i, (text, kind) ->
                             val (bg, fg) = when (kind) {

@@ -643,7 +643,7 @@ class StoreScreenshots {
                 Thread.sleep(800)
             }
             section("plan") {
-                // Bills coming up on Home, the Bills page, Can I afford it?, and a goal
+                // Bills coming up on Home, the Bills page, and a goal
                 nav(com.owl.tracker.ui.Screen.HOME)
                 Thread.sleep(1000)
                 runCatching { scrollTo(hasTestTag("bills_card"), below = 40f); Thread.sleep(800); shot("97_home_bills") }
@@ -712,13 +712,6 @@ class StoreScreenshots {
                 runCatching { scrollTo(hasTestTag("set_aside"), below = 60f); Thread.sleep(600); shot("98f_home_set_aside") }
                 nav(com.owl.tracker.ui.Screen.HOME)
                 Thread.sleep(800)
-                withVm { it.openSheet(com.owl.tracker.ui.Sheet.Afford) }
-                waitForTag("afford_amount", 20_000)
-                onNode(hasTestTag("afford_amount")).performTextInput("8000")
-                Thread.sleep(1500)
-                shot("99_afford")
-                withVm { it.closeSheet() }
-                Thread.sleep(600)
                 withVm { it.saveGoal(null, "Goa trip", "🏖️", 25_000_00L, java.time.LocalDate.now().plusMonths(4).withDayOfMonth(1)) }
                 Thread.sleep(1200)
                 withVm { vm -> vm.goals.value.firstOrNull()?.let { vm.addToGoal(it.id, 12_000_00L) } }
@@ -768,10 +761,8 @@ class StoreScreenshots {
                     nav(com.owl.tracker.ui.Screen.BUDGETS)
                     Thread.sleep(1200)
                     shot("pal_${p.key}_${mode.key}_3budgets")
-                    withVm { it.openSheet(com.owl.tracker.ui.Sheet.Afford) }
-                    waitForTag("afford_amount", 20_000)
-                    onNode(hasTestTag("afford_amount")).performTextInput("8000")
-                    Thread.sleep(1000)
+                    withVm { it.openSheet(com.owl.tracker.ui.Sheet.AddExpense) }
+                    Thread.sleep(1200)
                     shot("pal_${p.key}_${mode.key}_4sheet")
                     withVm { it.closeSheet() }
                     Thread.sleep(500)

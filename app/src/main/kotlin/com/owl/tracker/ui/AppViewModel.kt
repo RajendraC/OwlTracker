@@ -88,8 +88,6 @@ sealed interface Sheet {
     data class CategoryPick(val txId: Long) : Sheet
     /** "Was this right?" for a new payment: its category, or one of a few others, in one tap. */
     data class QuickCheck(val txId: Long) : Sheet
-    /** "Can I afford it?": what a purchase does to the rest of the month. */
-    data object Afford : Sheet
     /** A new savings goal, or changing one ([id]). */
     data class GoalEdit(val id: String?) : Sheet
     /** A subscription or bill added by hand, or changing one ([id]); [bill] for a new bill. */
@@ -645,36 +643,6 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun notASubscription(key: String, name: String) {
         changePlanned { st -> st.copy(notSubs = st.notSubs + key) }
         say(tr("{0} stays a bill, not a subscription", name))
-    }
-
-    // ---------------- Can I afford it? ----------------
-
-    /** What spending [paise] today (in [categoryId], if given) would leave for the rest of the month. */
-    data class Afford(
-        val left: Long, val leftAfter: Long, val perDay: Long, val perDayAfter: Long, val daysLeft: Int, val budget: Long, val spent: Long,
-        val category: String?, val categoryLeft: Long?, val categoryLeftAfter: Long?,
-    ) {
-        val fine: Boolean get() = budget <= 0 || leftAfter >= 0
-    }
-
-    fun afford(paise: Long, categoryId: String?): Afford? {
-        val d = dashboard.value ?: return null
-        // The same days as Home's "₹… a day for N days"
-        val daysLeft = (d.period.days - d.dayNumber).coerceAtLeast(1)
-        val left = d.overall - d.spent
-        val row = categoryId?.let { id -> d.categoryRows.firstOrNull { it.category.id == com.owl.tracker.data.CategoryTree(categories.value).top(id) } }
-        return Afford(
-            left, left - paise, (left / daysLeft).coerceAtLeast(0), ((left - paise) / daysLeft).coerceAtLeast(0), daysLeft, d.overall, d.spent,
-            row?.category?.name, row?.let { it.limit - it.spent }, row?.let { it.limit - it.spent - paise },
-        )
-    }
-
-    /** An amount for the next Add expense sheet (from "Can I afford it?"), used once. */
-    var addPrefill: Pair<Long, String?>? = null
-
-    fun addFromAfford(paise: Long, categoryId: String?) {
-        addPrefill = paise / 100 to categoryId
-        openSheet(Sheet.AddExpense)
     }
 
     // ---------------- Savings goals ----------------

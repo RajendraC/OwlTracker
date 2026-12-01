@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Savings goals, "Can I afford it?" and Bills coming up. */
+/** Savings goals and Bills coming up. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestApp::class, sdk = [26, 36], qualifiers = "w393dp-h852dp-xxhdpi")
 class PlanFlowTest {
@@ -53,21 +53,6 @@ class PlanFlowTest {
             tapTag("goal_add_save")
             waitUntil(5_000) { vm.goals.value.single().savedPaise == 12_000_00L }
             waitForText("48%")
-        }
-    }
-
-    @Test
-    fun canIAffordItSaysWhatsLeft() {
-        setUpWithSms()
-        with(compose) {
-            tapTag("afford_open")
-            waitForTag("afford_amount")
-            onNodeWithTag("afford_amount").performTextInput("8000")
-            waitForTag("afford_verdict")
-            // What's left of the ₹40,000 budget, less the ₹8,000
-            val a = vm.afford(8_000_00L, null)!!
-            assertEquals(a.left - 8_000_00L, a.leftAfter)
-            waitForText(com.owl.tracker.core.Money.formatInr(a.leftAfter))
         }
     }
 

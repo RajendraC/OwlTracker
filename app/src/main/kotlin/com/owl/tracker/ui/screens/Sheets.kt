@@ -103,7 +103,6 @@ fun SheetHost(vm: AppViewModel) {
                 is Sheet.TxnDetail -> TxnDetailSheet(vm, current.id)
                 is Sheet.CategoryPick -> CategoryPickSheet(vm, current.txId)
                 is Sheet.QuickCheck -> QuickCheckSheet(vm, current.txId)
-                Sheet.Afford -> AffordSheet(vm)
                 is Sheet.GoalEdit -> GoalEditSheet(vm, current.id)
                 is Sheet.PlannedEdit -> PlannedEditSheet(vm, current.id, current.bill)
                 is Sheet.GoalAdd -> GoalAddSheet(vm, current.id, current.suggest)
@@ -1023,11 +1022,9 @@ private fun CategoryEditSheet(vm: AppViewModel, id: String?, inGroup: String? = 
 @Composable
 private fun AddExpenseSheet(vm: AppViewModel) {
     val cats by vm.categories.collectAsStateWithLifecycle()
-    // From "Can I afford it?": the amount and category already filled in
-    val prefill = remember { vm.addPrefill.also { vm.addPrefill = null } }
-    var amount by rememberSaveable { mutableStateOf(prefill?.first?.toString() ?: "") }
+    var amount by rememberSaveable { mutableStateOf("") }
     var merchant by rememberSaveable { mutableStateOf("") }
-    var cat by rememberSaveable { mutableStateOf(prefill?.second ?: Cat.DINING) }
+    var cat by rememberSaveable { mutableStateOf(Cat.DINING) }
     var daysAgo by rememberSaveable { mutableIntStateOf(0) }
     val rupees = amount.toLongOrNull() ?: 0L
 
