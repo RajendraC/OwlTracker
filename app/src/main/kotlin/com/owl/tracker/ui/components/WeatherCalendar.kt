@@ -72,6 +72,7 @@ import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -225,6 +226,7 @@ fun WeatherCalendar(
     // A hop of the walk, from one day with spending straight to the next (-1: between neighbouring days, as a pick hops)
     var arcFrom by remember(categoryId, replay) { mutableIntStateOf(-1) }
     var arcTo by remember(categoryId, replay) { mutableIntStateOf(-1) }
+    var flying by remember(categoryId, replay) { mutableStateOf(false) }
     var struck by remember(categoryId, replay) { mutableStateOf(if (walk) emptySet<LocalDate>() else month.strikes.keys) }
     var arrived by remember(categoryId, replay) { mutableStateOf(!walk) }
     var line by remember(categoryId, replay) { mutableStateOf<String?>(if (walk) null else owlLine(w)) }
@@ -301,8 +303,21 @@ fun WeatherCalendar(
         arrived = true
         val to = (pickedIndex ?: last).toFloat()
         if (pickedIndex != null) { line = null; mood = OwlMood.HAPPY }
+        // 1.9.46: it flies straight there in one arc, wings out: 0.5 s nearby, at most 0.9 s across the month
+        val from = pos.value.roundToInt().coerceIn(0, last)
         val days = kotlin.math.abs(to - pos.value)
-        if (still || days < 0.01f) pos.snapTo(to) else pos.animateTo(to, tween((days * 110f).toInt().coerceIn(220, 1100), easing = Ease))
+        if (still || days < 0.01f) pos.snapTo(to) else {
+            line = null
+            arcFrom = from
+            arcTo = to.toInt()
+            flying = true
+            try {
+                pos.animateTo(to, tween((500 + 30 * kotlin.math.abs(to.toInt() - from)).coerceAtMost(900), easing = Ease))
+            } finally {
+                flying = false
+                arcFrom = -1
+            }
+        }
         if (pickedIndex != null) {
             line = Money.formatInr(month.daily[month.days[pickedIndex]] ?: 0L)
             lineBad = month.days[pickedIndex] in month.strikes
@@ -320,7 +335,10 @@ fun WeatherCalendar(
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(SKY.getValue(w)))
-                .clickable(onClickLabel = tr("Play it again"), role = Role.Button) { if (picked != null) onPick?.invoke(null) else if (!still) { hopped = false; replay++ } }
+                .then(
+                    // 1.9.46: blank space lets go of a picked day; with none picked it does nothing (the owl replays the walk)
+                    if (picked != null) Modifier.clickable(onClickLabel = tr("Show the whole month"), role = Role.Button) { onPick?.invoke(null) } else Modifier,
+                )
                 .semantics { contentDescription = spoken }
                 .testTag("category_scene"),
         ) {
@@ -427,12 +445,15 @@ fun WeatherCalendar(
                 // The owl, between days while hopping
                 val p = pos.value
                 val owl = 34.dp
-                val (ox, oy) = if (arcFrom >= 0 && arcTo > arcFrom) {
-                    // One arc over the quiet days, higher for a longer jump
+                var flapAt = 0f
+                val (ox, oy) = if (arcFrom >= 0 && arcTo >= 0 && arcTo != arcFrom) {
+                    // One arc over the quiet days (higher for a longer jump), or a flight straight to a picked day
                     val a = arcFrom.coerceIn(0, last)
                     val b = arcTo.coerceIn(0, last)
                     val f = ((p - a) / (b - a)).coerceIn(0f, 1f)
-                    val lift = 16.dp + 6.dp * (b - a - 1).coerceIn(0, 5)
+                    flapAt = f
+                    val span = kotlin.math.abs(b - a)
+                    val lift = if (flying) (26 + 3 * span).coerceAtMost(60).dp else 16.dp + 6.dp * (span - 1).coerceIn(0, 5)
                     (cellX(a) + (cellX(b) - cellX(a)) * f + cellW / 2 - owl / 2) to (cellY(a) + (cellY(b) - cellY(a)) * f - 22.dp - lift * sin(PI.toFloat() * f))
                 } else {
                     val a = p.toInt().coerceIn(0, last)
@@ -458,7 +479,16 @@ fun WeatherCalendar(
                     }
                 }
                 // The umbrella at today, in rain or a storm
-                if (arrived && rainy) Canvas(Modifier.offset(x = ox - 6.dp, y = oy - 20.dp).size(46.dp, 42.dp).testTag("owl_umbrella")) {
+                if (flying) Canvas(Modifier.offset(x = ox - 12.dp, y = oy + 8.dp).size(owl + 24.dp, 16.dp).testTag("owl_wings")) {
+                    // Wings out while it flies, flapping four times on the way
+                    val flap = sin(flapAt * PI.toFloat() * 8f) * 35f
+                    val w = 16.dp.toPx()
+                    val h = 10.dp.toPx()
+                    val wing = Color(0xFF6B4423)
+                    rotate(flap, Offset(w, h / 2)) { drawOval(wing, Offset(0f, 0f), Size(w, h)) }
+                    rotate(-flap, Offset(size.width - w, h / 2)) { drawOval(wing, Offset(size.width - w, 0f), Size(w, h)) }
+                }
+                if (arrived && rainy && !flying) Canvas(Modifier.offset(x = ox - 6.dp, y = oy - 20.dp).size(46.dp, 42.dp).testTag("owl_umbrella")) {
                     drawArc(Color(0xFFE5533D), 180f, 180f, true, Offset(0f, 0f), Size(size.width, 48.dp.toPx()))
                     drawLine(Color(0xFF5A3822), Offset(size.width / 2, 22.dp.toPx()), Offset(size.width / 2, 40.dp.toPx()), 2.dp.toPx())
                 }
@@ -466,7 +496,10 @@ fun WeatherCalendar(
                     mood, owl, dark = false, playKey = act, still = still || !arrived,
                     modifier = Modifier.offset { with(density) { IntOffset(ox.roundToPx(), oy.roundToPx()) } }
                         .graphicsLayer { rotationZ = shake.value * 12f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
-                        .clickable(onClickLabel = tr("Walk the month again"), role = Role.Button) { if (picked != null) onPick?.invoke(null) else if (!still) { hopped = false; replay++ } }
+                        .clickable(onClickLabel = tr("Walk the month again"), role = Role.Button) {
+                            if (!still) { hopped = false; replay++ }
+                            if (picked != null) onPick?.invoke(null)
+                        }
                         .testTag("cal_owl"),
                 )
                 // What the owl says, beside it

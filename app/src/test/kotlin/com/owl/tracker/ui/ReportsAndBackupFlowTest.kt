@@ -126,6 +126,11 @@ class ReportsAndBackupFlowTest {
             waitForTag("cal_pick_title")
             onNodeWithTag("cal_pick_close").performScrollTo().performClick()
             waitUntil(5_000) { onAllNodesWithTag("cal_pick_payments").fetchSemanticsNodes().isEmpty() }
+            // 1.9.46: the owl replays the walk, letting go of a picked day
+            onAllNodes(markedDay)[0].performScrollTo().performClick()
+            waitForTag("cal_pick_payments")
+            onNodeWithTag("cal_owl").performClick()
+            waitUntil(5_000) { onAllNodesWithTag("cal_pick_payments").fetchSemanticsNodes().isEmpty() }
             waitForTag("category_donut")
             onNodeWithTag("category_donut").performTouchInput { click(Offset(centerX + 6f, 23.dp.toPx())) }
             waitForTag("ring_payments")
