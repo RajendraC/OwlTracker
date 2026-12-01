@@ -113,6 +113,7 @@ class StoreScreenshots {
     fun capture() {
         with(compose) {
             waitForTag("get_started", 30_000)
+            Thread.sleep(2500) // the first frame can still be drawing
             shot("01_welcome")
 
             tapTag("get_started")
