@@ -1,8 +1,9 @@
 """Builds the Google Play promo video (1920x1080, 30 fps, about 55 s, no sound) from the raw
 emulator captures, using the same phone frame and Mango & Cocoa colours as the listing screenshots.
 It leads with privacy (no internet access, no account, data only on the phone and under the user's
-control), then the app: the orbit around the owl, Paid by, fixing categories in one go, adding an
-expense for any day, budgets, reports, and sharing a report that opens on a computer. It ends on the
+control), then the app: gold coin stacks, each category's month under its weather, Paid by, fixing
+categories in one go, budgets, events and goals, bills and subscriptions, AutoPays found in bank
+messages, reports, and sharing a report that opens on a computer. It ends on the
 price (7 days free, then ₹99 a year or ₹999 once).
 
 CAPTURES_DIR also needs report_page_desktop.png: the shared report page as a browser shows it (1500x1000).
@@ -44,7 +45,11 @@ CAPTIONS = {
     "groups": ("Tap a group to go deeper", "Shopping into Fashion, Phones & Electronics and more, then each shop."),
     "six": ("Six months at a glance", "Every group's trend, against your budget."),
     "paid": ("See what each card paid for", "Spending by card and bank account, by its last 4 digits."),
-    "budgets": ("Budgets by group", "Set one for Food, not for every snack. Warned before you overspend."),
+    "budgets": ("Budgets, events and goals", "Monthly budgets by group, Diwali or trip budgets, and savings jars."),
+    "coins": ("Where it went, in gold coins", "A stack of coins for each category. Past its budget, the coins turn rose gold."),
+    "calendar": ("Each category's month", "Under its own weather: sun when spending is down, a storm when it's over budget."),
+    "bills": ("Bills before they're due", "What's still to go out this month, with yearly plans counted in their own month."),
+    "autopays": ("AutoPays found for you", "New, due and cancelled AutoPays from your bank's messages, added in a tap."),
     "reports": ("Reports you can tap into", "Trends, categories and shops over 1 to 12 months."),
 }
 PROMISES = ["No internet access", "No account or user ID", "Your data stays on your phone"]
@@ -116,9 +121,9 @@ class PhoneBody:
 class Kit:
     """Everything drawn once: background, phone body, scaled screens, caption and title layers."""
 
-    SCREENS = ["01_welcome", "02_disclosure", "05_import_done", "70_backup", "75b_settings_reset", "10_home", "14_home_ring", "15_home_ring_pick",
-               "15g_home_paid_by", "15i_home_paid_by_open", "34c_one_or_all", "34d_review_list", "34f_review_changed",
-               "19c_add_expense_calendar", "20_budgets", "50_reports_top", "57_share_report"]
+    SCREENS = ["01_welcome", "02_disclosure", "05_import_done", "70_backup", "75b_settings_reset", "10_home", "14_home_ring",
+               "13d2_home_category_calendar", "15g_home_paid_by", "15i_home_paid_by_open", "34c_one_or_all", "34d_review_list",
+               "34f_review_changed", "20_budgets", "98a_bills_coming_up", "98g_autopay_found", "50_reports_top", "57_share_report"]
 
     def __init__(self, src):
         self.bg = mango(W, H)
@@ -363,11 +368,11 @@ def scene_paid(kit, t):
     """Paid by, then the first card opened into what it was used for."""
     s = kit.small
     if t < 0.5:
-        screen = crossfade(s["15_home_ring_pick"], s["15g_home_paid_by"], ramp(t, 0.0, 0.5))
+        screen = crossfade(s["13d2_home_category_calendar"], s["15g_home_paid_by"], ramp(t, 0.0, 0.5))
     else:
         screen = crossfade(ripple(s["15g_home_paid_by"], PAID_ROW[0], PAID_ROW[1], ramp(t, 2.1, 2.6)), s["15i_home_paid_by_open"], ramp(t, 2.45, 2.95))
     ca, cdy = caption_in(t)
-    return compose(kit, screen, "paid", ca, cdy, old="pick", old_alpha=1 - ease(ramp(t, 0, 0.25)))
+    return compose(kit, screen, "paid", ca, cdy, old="calendar", old_alpha=1 - ease(ramp(t, 0, 0.25)))
 
 
 def scene_review(kit, t):
@@ -440,15 +445,16 @@ def scenes(kit):
         ("04-phone", 4.4, lambda t: switch(kit, t, s["02_disclosure"], s["05_import_done"], "account", "phone")),
         ("05-control", 5.6, lambda t: scene_control(kit, t)),
         ("06-home", 4.2, lambda t: switch(kit, t, s["75b_settings_reset"], s["10_home"], "control", "home")),
-        ("07-orbit", 4.4, lambda t: switch(kit, t, s["10_home"], s["14_home_ring"], "home", "orbit")),
-        ("08-pick", 4.0, lambda t: switch(kit, t, s["14_home_ring"], s["15_home_ring_pick"], "orbit", "pick")),
+        ("07-coins", 4.6, lambda t: switch(kit, t, s["10_home"], s["14_home_ring"], "home", "coins")),
+        ("08-calendar", 4.6, lambda t: switch(kit, t, s["14_home_ring"], s["13d2_home_category_calendar"], "coins", "calendar")),
         ("09-paid", 5.4, lambda t: scene_paid(kit, t)),
         ("10-review", 5.6, lambda t: scene_review(kit, t)),
-        ("11-anyday", 4.2, lambda t: switch(kit, t, s["34f_review_changed"], s["19c_add_expense_calendar"], "review", "anyday")),
-        ("12-budgets", 4.0, lambda t: switch(kit, t, s["19c_add_expense_calendar"], s["20_budgets"], "anyday", "budgets")),
-        ("13-reports", 4.0, lambda t: switch(kit, t, s["20_budgets"], s["50_reports_top"], "budgets", "reports")),
-        ("14-share", 6.6, lambda t: scene_share(kit, t)),
-        ("15-outro", 6.0, lambda t: scene_outro(kit, t)),
+        ("11-budgets", 4.2, lambda t: switch(kit, t, s["34f_review_changed"], s["20_budgets"], "review", "budgets")),
+        ("12-bills", 4.6, lambda t: switch(kit, t, s["20_budgets"], s["98a_bills_coming_up"], "budgets", "bills")),
+        ("13-autopays", 4.6, lambda t: switch(kit, t, s["98a_bills_coming_up"], s["98g_autopay_found"], "bills", "autopays")),
+        ("14-reports", 4.0, lambda t: switch(kit, t, s["98g_autopay_found"], s["50_reports_top"], "autopays", "reports")),
+        ("15-share", 6.6, lambda t: scene_share(kit, t)),
+        ("16-outro", 6.0, lambda t: scene_outro(kit, t)),
     ]
 
 
