@@ -232,7 +232,7 @@ class StoreScreenshots {
                 Thread.sleep(1500)
                 shot("13d_home_group_category")
                 // 1.9.40: the category's month under the weather, the owl at today
-                runCatching { scrollTo(hasTestTag("category_scene"), below = 170f) }
+                runCatching { scrollTo(hasTestTag("category_scene"), below = 150f, both = true) }
                 Thread.sleep(800)
                 shot("13d2_home_category_calendar")
                 runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
