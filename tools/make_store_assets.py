@@ -359,7 +359,7 @@ def feature_graphic(home_raw, dest, words=FEATURE_EN):
     im.resize((W, H), Image.LANCZOS).convert("RGB").save(dest, optimize=True)
 
 
-LOCALES = {"hi": "hi-IN", "mr": "mr-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN", "kn": "kn-IN"}
+LOCALES = {"hi": "hi-IN", "mr": "mr-IN", "bn": "bn-BD", "ta": "ta-IN", "te": "te-IN", "kn": "kn-IN"}
 
 
 def main():

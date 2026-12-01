@@ -7,7 +7,7 @@
 # LISTING_TEXT (optional): which text to send: "all" (name, short and full description, the default), "full"
 #   (the full description only; the name and short description in Play stay) or "none".
 # VIDEO_URL (optional): the preview video's YouTube link; sent as https://www.youtube.com/watch?v=<id>.
-# LISTING_LOCALES (optional): "all" (the default) also sends each translated listing in STORE_DIR/<locale>/ (hi-IN/,
+# LISTING_LOCALES (optional): "all" (the default) also sends each translated listing in STORE_DIR/<locale>/ (hi-IN/, bn-BD/ (Play has no bn-IN),
 #   ta-IN/, ...): its listing.txt (always name and both descriptions), its feature graphic and phone screenshots, the
 #   same icon, and the default listing's video. "none" sends only the default language.
 # The service account needs Play Console's "Manage store presence" permission for the app.
