@@ -291,7 +291,11 @@ fun HouseholdScreen(vm: AppViewModel, platform: com.owl.tracker.ui.Platform? = n
                         if (quickShare) Button(onClick = { vm.sendHouseUpdate(AppViewModel.NearbyShare.QUICK_SHARE) }, modifier = Modifier.weight(1f).testTag("house_send_quick")) { Text(tr("Quick Share")) }
                         if (bluetooth) Button(onClick = { vm.sendHouseUpdate(AppViewModel.NearbyShare.BLUETOOTH) }, modifier = Modifier.weight(1f).testTag("house_send_bt")) { Text(tr("Bluetooth")) }
                     }
-                    Text(tr("Quick Share and Bluetooth go phone to phone, with no internet."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(when {
+                        quickShare && bluetooth -> tr("Quick Share and Bluetooth go phone to phone, with no internet.")
+                        quickShare -> tr("Quick Share goes phone to phone, with no internet.")
+                        else -> tr("Bluetooth goes phone to phone, with no internet.")
+                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.fillMaxWidth().testTag("house_send")) { Text(tr("Other apps (WhatsApp…)")) }
                 } else {
                     Button(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.fillMaxWidth().testTag("house_send")) { Text(tr("Send my update")) }
