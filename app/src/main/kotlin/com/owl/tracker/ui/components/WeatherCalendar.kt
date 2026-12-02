@@ -214,6 +214,8 @@ fun WeatherCalendar(
     // Once a day has been picked the walk doesn't start again by itself; a tap on the sky or the owl replays it
     var hopped by remember(categoryId) { mutableStateOf(false) }
     val walk = !still && (replay > 0 || !seenToday) && picked == null && !hopped
+    // 1.9.49: opened again the same day, the owl starts on day 1 and flies straight to today (about 1.5 s)
+    val swoop = remember(categoryId) { !still && seenToday && picked == null }
     val last = month.todayIndex
     val w = month.weather
     val rainy = w == Weather.RAIN || w == Weather.STORM
@@ -221,7 +223,7 @@ fun WeatherCalendar(
     val maxDay = month.daily.filterKeys { it !in month.strikes }.values.maxOrNull()?.coerceAtLeast(1) ?: 1
 
     // The walk's state: where the owl is (a day index, fractional while hopping), which days it has passed, lightning
-    val pos = remember(categoryId, replay) { Animatable(if (walk) 0f else last.toFloat()) }
+    val pos = remember(categoryId, replay) { Animatable(if (walk || (swoop && replay == 0 && last > 0)) 0f else last.toFloat()) }
     var passed by remember(categoryId, replay) { mutableIntStateOf(if (walk) 0 else last) }
     // A hop of the walk, from one day with spending straight to the next (-1: between neighbouring days, as a pick hops)
     var arcFrom by remember(categoryId, replay) { mutableIntStateOf(-1) }
@@ -229,7 +231,7 @@ fun WeatherCalendar(
     var flying by remember(categoryId, replay) { mutableStateOf(false) }
     var struck by remember(categoryId, replay) { mutableStateOf(if (walk) emptySet<LocalDate>() else month.strikes.keys) }
     var arrived by remember(categoryId, replay) { mutableStateOf(!walk) }
-    var line by remember(categoryId, replay) { mutableStateOf<String?>(if (walk) null else owlLine(w)) }
+    var line by remember(categoryId, replay) { mutableStateOf<String?>(if (walk || (swoop && replay == 0 && last > 0)) null else owlLine(w)) }
     var lineBad by remember(categoryId, replay) { mutableStateOf(w == Weather.STORM) }
     val bolt = remember(categoryId, replay) { Animatable(0f) }
     val shake = remember(categoryId, replay) { Animatable(0f) }
@@ -288,6 +290,24 @@ fun WeatherCalendar(
         arrived = true
         mood = moodFor(w)
         act++
+        line = owlLine(w)
+        lineBad = w == Weather.STORM
+    }
+
+    LaunchedEffect(categoryId) {
+        if (!swoop || last <= 0 || picked != null) return@LaunchedEffect
+        delay(350)
+        if (picked != null || replay > 0) return@LaunchedEffect
+        arcFrom = 0
+        arcTo = last
+        flying = true
+        try {
+            pos.animateTo(last.toFloat(), tween(1400, easing = Ease))
+        } finally {
+            flying = false
+            arcFrom = -1
+        }
+        mood = moodFor(w)
         line = owlLine(w)
         lineBad = w == Weather.STORM
     }
@@ -433,11 +453,13 @@ fun WeatherCalendar(
                             color = Color(0xFF7A6556).copy(alpha = if (future) 0.55f else 1f),
                         )
                         if (grow > 0.01f) {
-                            val sz = if (hit) 24.dp else (13f + 11f * sqrt(min(paise, maxDay).toFloat() / maxDay)).dp
-                            CategoryBadge(icon, if (hit && !gold) HIT else color, sz, Modifier.align(Alignment.Center).offset(x = 4.dp, y = 5.dp).scale(grow).graphicsLayer { rotationZ = -10f })
+                            val sz = if (hit) 20.dp else (13f + 11f * sqrt(min(paise, maxDay).toFloat() / maxDay)).dp
+                            // 1.9.49: a lightning day's mark sits a little higher, so its amount fits under it
+                            CategoryBadge(icon, if (hit && !gold) HIT else color, sz, Modifier.align(Alignment.Center).offset(x = 4.dp, y = if (hit) (-2).dp else 5.dp).scale(grow).graphicsLayer { rotationZ = -10f })
                         }
                         if (hit) Text(
-                            Money.formatShort(month.strikes[d] ?: 0L), Modifier.align(Alignment.BottomCenter).testTag("cal_strike"),
+                            Money.formatShort(month.strikes[d] ?: 0L),
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFDE0D9)).padding(horizontal = 3.dp).testTag("cal_strike"),
                             fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB23A23), maxLines = 1,
                         )
                     }
