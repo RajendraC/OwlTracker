@@ -99,7 +99,12 @@ private fun RootContent(vm: AppViewModel, platform: Platform) {
     // The message on show, so an owl's reaction can be drawn as one
     var showing by remember { androidx.compose.runtime.mutableStateOf<UiMessage?>(null) }
 
-    LaunchedEffect(vm) { vm.houseShares.collect { platform.shareFile(it, com.owl.tracker.data.Households.MIME, tr("Owl Tracker household"), tr("Send to your household")) } }
+    LaunchedEffect(vm) {
+        vm.houseShares.collect {
+            if (it.via == null || !platform.shareNearby(it.file, com.owl.tracker.data.Households.SEND_MIME, it.via == AppViewModel.NearbyShare.QUICK_SHARE))
+                platform.shareFile(it.file, com.owl.tracker.data.Households.SEND_MIME, tr("Owl Tracker household"), tr("Send to your household"))
+        }
+    }
     LaunchedEffect(vm) { vm.reportShares.collect { r -> platform.shareFile(r.file, r.format.mime, tr("Owl Tracker report"), tr("Share the report")) } }
 
     LaunchedEffect(vm) {
@@ -182,7 +187,7 @@ private fun RootContent(vm: AppViewModel, platform: Platform) {
                 Screen.GOALS -> androidx.compose.runtime.LaunchedEffect(Unit) { vm.openGoals() }
                 Screen.EVENTS -> androidx.compose.runtime.LaunchedEffect(Unit) { vm.openEvents() }
                 Screen.EVENT -> com.owl.tracker.ui.screens.EventScreen(vm)
-                Screen.HOUSEHOLD -> com.owl.tracker.ui.screens.HouseholdScreen(vm)
+                Screen.HOUSEHOLD -> com.owl.tracker.ui.screens.HouseholdScreen(vm, platform)
                 Screen.DB_ERROR -> DbErrorScreen(vm)
                 Screen.UNLOCK -> UnlockScreen(vm, platform)
                 Screen.BACKUP -> BackupScreen(vm, platform)

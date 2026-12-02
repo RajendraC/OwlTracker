@@ -213,6 +213,28 @@ class MainActivity : FragmentActivity() {
             startActivity(Intent.createChooser(send, chooser))
         }
 
+        override fun nearbyAvailable(quickShare: Boolean): Boolean = nearbyTarget(quickShare) != null
+
+        override fun shareNearby(file: java.io.File, mime: String, quickShare: Boolean): Boolean {
+            val target = nearbyTarget(quickShare) ?: return false
+            val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.backups", file)
+            val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                .setClassName(target.first, target.second).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = android.content.ClipData.newRawUri(file.name, uri)
+            return runCatching { startActivity(send) }.isSuccess
+        }
+
+        /** Quick Share (Google's or Samsung's) or Bluetooth among the apps that take a file: package and activity. */
+        private fun nearbyTarget(quickShare: Boolean): Pair<String, String>? = runCatching {
+            val probe = Intent(Intent.ACTION_SEND).setType("*/*")
+            val found = packageManager.queryIntentActivities(probe, 0).map { it.activityInfo }
+            val pick = if (quickShare) found.firstOrNull { a ->
+                (a.packageName == "com.google.android.gms" && a.name.contains("nearby", ignoreCase = true)) ||
+                    a.packageName == "com.samsung.android.app.sharelive"
+            } else found.firstOrNull { a -> a.packageName == "com.android.bluetooth" || a.packageName == "com.google.android.bluetooth" }
+            pick?.let { it.packageName to it.name }
+        }.getOrNull()
+
         override fun askForReview() {
             runCatching {
                 val manager = com.google.android.play.core.review.ReviewManagerFactory.create(this@MainActivity)
@@ -260,6 +282,10 @@ interface Platform {
     fun shareBackup(file: java.io.File)
     /** Hands [file] (in the shared cache folder) to an app the person picks. */
     fun shareFile(file: java.io.File, mime: String, subject: String, chooser: String)
+    /** 1.9.47: whether Quick Share ([quickShare]) or Bluetooth can take a file on this phone. */
+    fun nearbyAvailable(quickShare: Boolean): Boolean = false
+    /** Hands [file] straight to Quick Share or Bluetooth; false if it can't (then the share sheet is used). */
+    fun shareNearby(file: java.io.File, mime: String, quickShare: Boolean): Boolean = false
     /** Hands a picture (in the shared cache folder) and a line of [text] to an app the person picks. */
     fun shareImage(file: java.io.File, text: String) = shareFile(file, "image/png", tr("Owl Tracker"), tr("Share"))
     /** Google Play's own rating card, over the app. Play decides whether it shows (and limits how often). */

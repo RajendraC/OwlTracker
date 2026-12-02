@@ -112,4 +112,22 @@ class NudgesTest {
         assertTrue(Nudges.due(snap(rs(20000)), LocalDateTime.of(2026, 11, 27, 7, 0), null, salary = pay).none { it.kind == Nudges.SALARY })
         assertTrue(Nudges.due(snap(rs(20000)), LocalDateTime.of(2026, 11, 29, 10, 0), null, salary = pay).none { it.kind == Nudges.SALARY })
     }
+
+    @Test
+    fun householdReminderOnlyForPeopleInOneOnSundayEvening() {
+        val sunday = LocalDateTime.of(2026, 12, 6, 19, 0)
+        val ms = { t: LocalDateTime -> t.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        val ravi = com.owl.tracker.data.HouseMember("r", "Ravi", ms(sunday.minusDays(2)), false, emptyMap(), emptyMap(), emptyList())
+        val h = com.owl.tracker.data.Household("h", "Sharma family", "k", "a", "Asha", false, 0, 0, listOf(ravi), lastSentAt = ms(sunday.minusDays(8)))
+        // Not in a household: never
+        assertTrue(Nudges.houseNudge(null, sunday) == null)
+        // In one, a week since the last update, Sunday evening: once, naming who sent theirs
+        val n = Nudges.houseNudge(h, sunday)!!
+        assertEquals(Nudges.HOUSE, n.kind)
+        assertTrue(n.text.contains("Ravi"))
+        // Sent in the last week, not Sunday, or before 6 pm: nothing
+        assertTrue(Nudges.houseNudge(h.copy(lastSentAt = ms(sunday.minusDays(3))), sunday) == null)
+        assertTrue(Nudges.houseNudge(h, sunday.minusDays(1)) == null)
+        assertTrue(Nudges.houseNudge(h, sunday.withHour(17)) == null)
+    }
 }

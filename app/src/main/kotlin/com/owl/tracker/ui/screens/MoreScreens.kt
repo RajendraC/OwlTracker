@@ -382,7 +382,7 @@ fun SettingsScreen(vm: AppViewModel, platform: Platform) {
         }
 
         SectionLabel(tr("Owl nudges"))
-        NudgeSettings()
+        NudgeSettings(vm.household.collectAsStateWithLifecycle().value != null)
 
         SectionLabel(tr("Monthly report"))
         MonthlyReportSettings()
@@ -580,7 +580,7 @@ private fun ThemeChoice(mode: ThemeMode, onPick: (ThemeMode) -> Unit) {
  * permission to notify; until then the switches are shown but nothing is sent.
  */
 @Composable
-private fun NudgeSettings() {
+private fun NudgeSettings(inHousehold: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var allowed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.owl.tracker.nudge.Nudges.allowed(context)) }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { allowed = it }
@@ -600,6 +600,9 @@ private fun NudgeSettings() {
             Triple(com.owl.tracker.nudge.Nudges.CHECK, tr("New payments: was it right?"), tr("Confirm or change a new payment's category from the nudge")),
             Triple(com.owl.tracker.nudge.Nudges.REPORT, tr("Monthly report"), tr("On the 2nd: last month's report, to look through on a computer")),
             Triple(com.owl.tracker.nudge.Nudges.SALARY, tr("Salary day"), tr("When your salary comes in: a nudge to set some aside")),
+        ) + listOfNotNull(
+            // Only for someone in a household (the user's rule)
+            Triple(com.owl.tracker.nudge.Nudges.HOUSE, tr("Household: send your update"), tr("Sunday evening, if you haven't sent one this week")).takeIf { inHousehold },
         )
         rows.forEachIndexed { i, (kind, title, sub) ->
             if (i > 0) Divider()

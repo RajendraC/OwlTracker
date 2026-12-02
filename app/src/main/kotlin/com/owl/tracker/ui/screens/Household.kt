@@ -149,8 +149,16 @@ fun HouseHomeCard(vm: AppViewModel, v: AppViewModel.HouseView, modifier: Modifie
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HouseholdScreen(vm: AppViewModel) {
+fun HouseholdScreen(vm: AppViewModel, platform: com.owl.tracker.ui.Platform? = null) {
     val v by vm.houseView.collectAsStateWithLifecycle()
+    val added by vm.houseAdded.collectAsStateWithLifecycle()
+    // The green "update added" note lasts until the screen is left
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.houseAdded.value = null } }
+    val quickShare = remember(platform) { platform?.nearbyAvailable(true) == true }
+    val bluetooth = remember(platform) { platform?.nearbyAvailable(false) == true }
+    val week = 7L * 24 * 60 * 60 * 1000
+    val amber = androidx.compose.ui.graphics.Color(0xFFB26A00)
+    val green = androidx.compose.ui.graphics.Color(0xFF2E7D5B)
     val h by vm.household.collectAsStateWithLifecycle()
     val cats by vm.categories.collectAsStateWithLifecycle()
     val tree = remember(cats) { CategoryTree(cats) }
@@ -194,6 +202,18 @@ fun HouseholdScreen(vm: AppViewModel) {
             }
         }
 
+        // 1.9.47: what just came in
+        added?.let { who ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(green.copy(alpha = 0.12f)).padding(14.dp).testTag("house_added"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(tr("{0}'s update added", who), style = MaterialTheme.typography.titleSmall, color = green, modifier = Modifier.weight(1f))
+                if (view.people.all { it.me || (it.updatedAt > 0 && now - it.updatedAt < week) } && now - house.lastSentAt < week)
+                    Text(tr("Everyone is up to date"), style = MaterialTheme.typography.labelMedium, color = green)
+            }
+        }
+
         // Each person
         Text(tr("Who spent what"), style = MaterialTheme.typography.titleMedium)
         view.people.forEachIndexed { i, p ->
@@ -204,7 +224,10 @@ fun HouseholdScreen(vm: AppViewModel) {
                         Column(Modifier.weight(1f)) {
                             Text(if (p.me) tr("{0} (you)", p.name) else p.name, style = MaterialTheme.typography.titleSmall)
                             Text(if (p.me) (if (house.lastSentAt > 0) tr("Last sent: {0}", Instant.ofEpochMilli(house.lastSentAt).atZone(ZoneId.systemDefault()).toLocalDate().format(dayFmt())) else tr("You haven't sent an update yet"))
-                                else houseWhen(p.updatedAt, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else houseWhen(p.updatedAt, now), style = MaterialTheme.typography.bodySmall,
+                                // 1.9.47: a week or more without an update shows in amber
+                                color = if (now - (if (p.me) house.lastSentAt else p.updatedAt) >= week) amber else green,
+                                modifier = Modifier.testTag("house_when_$i"))
                         }
                         Text(Money.formatInr(p.totalPaise), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
@@ -261,7 +284,18 @@ fun HouseholdScreen(vm: AppViewModel) {
                 Text(tr("Keep each other up to date"), style = MaterialTheme.typography.titleSmall)
                 Text(tr("Send your update once a week, or whenever you like. When someone sends you theirs, open the file and pick Owl Tracker, or tap Open an update."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.fillMaxWidth().testTag("house_send")) { Text(tr("Send my update")) }
+                // 1.9.47: phone to phone first, with no internet; any other app after
+                if (quickShare || bluetooth) {
+                    Text(tr("Send my update"), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (quickShare) Button(onClick = { vm.sendHouseUpdate(AppViewModel.NearbyShare.QUICK_SHARE) }, modifier = Modifier.weight(1f).testTag("house_send_quick")) { Text(tr("Quick Share")) }
+                        if (bluetooth) Button(onClick = { vm.sendHouseUpdate(AppViewModel.NearbyShare.BLUETOOTH) }, modifier = Modifier.weight(1f).testTag("house_send_bt")) { Text(tr("Bluetooth")) }
+                    }
+                    Text(tr("Quick Share and Bluetooth go phone to phone, with no internet."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.fillMaxWidth().testTag("house_send")) { Text(tr("Other apps (WhatsApp…)")) }
+                } else {
+                    Button(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.fillMaxWidth().testTag("house_send")) { Text(tr("Send my update")) }
+                }
                 OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth().testTag("house_open")) { Text(tr("Open an update")) }
                 if (view.people.size < Households.MAX_PEOPLE) TextButton(onClick = { vm.shareInvite() }, modifier = Modifier.testTag("house_invite")) {
                     Text(tr("Invite someone ({0} of {1})", view.people.size.toString(), Households.MAX_PEOPLE.toString()))

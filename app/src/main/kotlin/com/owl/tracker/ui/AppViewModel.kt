@@ -786,7 +786,12 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val pendingInvite = MutableStateFlow<com.owl.tracker.data.HouseFile.Invite?>(null)
 
     /** Household files (invites and updates) ready for the share sheet. */
-    val houseShares = MutableSharedFlow<java.io.File>(extraBufferCapacity = 1)
+    /** A household file to hand over: by Quick Share or Bluetooth straight away (1.9.47), or through the share sheet. */
+    data class HouseShare(val file: java.io.File, val via: NearbyShare?)
+    enum class NearbyShare { QUICK_SHARE, BLUETOOTH }
+    val houseShares = MutableSharedFlow<HouseShare>(extraBufferCapacity = 1)
+    /** How the next household file goes: set by the button pressed. */
+    private var houseVia: NearbyShare? = null
 
     private suspend fun writeHouse(h: com.owl.tracker.data.Household?) = repo.updateSettings { it.copy(household = com.owl.tracker.data.Households.toJson(h)) }
 
@@ -803,7 +808,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     private suspend fun shareHouse(bytes: ByteArray, name: String) {
         runCatching { c.reports.writeForSharing(bytes, name) }
-            .onSuccess { houseShares.tryEmit(it) }
+            .onSuccess { houseShares.tryEmit(HouseShare(it, houseVia)); houseVia = null }
             .onFailure { say(tr("Couldn't prepare the file.")) }
     }
 
@@ -835,7 +840,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         sendHouseUpdate(h)
     }
 
-    fun sendHouseUpdate() = viewModelScope.launch { household.value?.let { sendHouseUpdate(it) } }
+    fun sendHouseUpdate(via: NearbyShare? = null) = viewModelScope.launch { household.value?.let { houseVia = via; sendHouseUpdate(it) } }
 
     private suspend fun sendHouseUpdate(h: com.owl.tracker.data.Household) {
         val now = c.clock.millis()
@@ -880,6 +885,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
                 }
                 problem?.let { say(problemText(it)); return@launch }
                 go(Screen.HOUSEHOLD)
+                if (!same) houseAdded.value = who
                 say(if (same) tr("You already have this update.") else tr("Added {0}'s spending.", who))
             }
         }
@@ -915,6 +921,9 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** Home: the household card, with "send an update" pressed on after a week without one. */
+    /** 1.9.47: whose update was just added, for the green note on the household screen (until it's left). */
+    val houseAdded = MutableStateFlow<String?>(null)
+
     fun houseUpdateDue(h: com.owl.tracker.data.Household): Boolean = c.clock.millis() - h.lastSentAt > 7L * 24 * 60 * 60 * 1000
 
     fun saveEvent(id: String?, template: String, name: String, start: LocalDate, end: LocalDate, budgetPaise: Long, categories: Set<String>) {
@@ -1239,6 +1248,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             com.owl.tracker.nudge.Nudges.OPEN_BILLS -> openBillsTab(0)
             com.owl.tracker.nudge.Nudges.OPEN_SUBS -> openBillsTab(1)
             com.owl.tracker.nudge.Nudges.OPEN_GOALS -> openGoals()
+            com.owl.tracker.nudge.Nudges.OPEN_HOUSE -> if (household.value != null) go(Screen.HOUSEHOLD) else go(Screen.HOME)
             com.owl.tracker.nudge.Nudges.OPEN_REPORT -> { go(Screen.HOME); reportPreset = com.owl.tracker.export.ReportPeriod.LAST_MONTH; openSheet(Sheet.ShareReport) }
             com.owl.tracker.nudge.Nudges.OPEN_REPORT_SHARE -> { go(Screen.HOME); shareMonthly() }
             else -> go(Screen.HOME)

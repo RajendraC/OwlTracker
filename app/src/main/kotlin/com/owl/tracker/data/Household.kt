@@ -66,6 +66,8 @@ object Households {
     const val DAYS = 62L
     const val MAX_PAYMENTS = 1500
     const val MIME = "application/octet-stream"
+    /** 1.9.47: the type household files are sent as, so an app that keeps it opens them straight in Owl Tracker. */
+    const val SEND_MIME = "application/vnd.owltracker.household"
     private const val MAGIC = "owltracker-household"
     private const val VERSION = 1
 

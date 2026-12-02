@@ -244,6 +244,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
         </intent>
+        <!-- 1.9.47: Quick Share and Bluetooth, for "Send my update" (only apps that take a file are seen) -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="*/*" />
+        </intent>
     </queries>
 
     <application
@@ -272,6 +277,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- 1.9.47: household files' own type; an app that keeps it (WhatsApp, Files) offers only Owl Tracker -->
+            <intent-filter android:label="@string/open_household_file">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.owltracker.household" />
             </intent-filter>
         </activity>
 
