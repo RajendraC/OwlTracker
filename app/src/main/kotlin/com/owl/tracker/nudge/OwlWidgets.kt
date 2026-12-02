@@ -38,28 +38,6 @@ class TodayWidget : AppWidgetProvider() {
  * app goes to the background. With app lock on, they show no amounts: only a prompt to open the app.
  */
 object OwlWidgets {
-    /** The widget's colours in the palette picked in Settings (its light version): card, Add, text, track. */
-    private data class Look(val bg: Int, val add: Int, val ink: Int, val muted: Int, val track: Int, val onAdd: Int)
-
-    @Suppress("unused")
-    private fun look(context: Context): Look = when (com.owl.tracker.ui.theme.Palette.from(context.getSharedPreferences("look", Context.MODE_PRIVATE).getString("palette", null))) {
-        com.owl.tracker.ui.theme.Palette.CREAM -> Look(R.drawable.widget_bg, R.drawable.widget_add, 0xFF3A1C0C.toInt(), 0xFF7A5A44.toInt(), 0xFFEADBC8.toInt(), 0xFF3A1C0C.toInt())
-        com.owl.tracker.ui.theme.Palette.TEAL -> Look(R.drawable.widget_bg_teal, R.drawable.widget_add_teal, 0xFF13232A.toInt(), 0xFF5D6B70.toInt(), 0xFFE3EAE7.toInt(), 0xFF13232A.toInt())
-        com.owl.tracker.ui.theme.Palette.INDIGO -> Look(R.drawable.widget_bg_indigo, R.drawable.widget_add_indigo, 0xFF1B1E45.toInt(), 0xFF5E6190.toInt(), 0xFFE1E1F4.toInt(), 0xFF1B1E45.toInt())
-        com.owl.tracker.ui.theme.Palette.MINT -> Look(R.drawable.widget_bg_mint, R.drawable.widget_add_mint, 0xFF10302A.toInt(), 0xFF4E6B63.toInt(), 0xFFDDEDE6.toInt(), 0xFF2A0F06.toInt())
-        com.owl.tracker.ui.theme.Palette.PLUM -> Look(R.drawable.widget_bg_plum, R.drawable.widget_add_plum, 0xFF2E1229.toInt(), 0xFF7A5A72.toInt(), 0xFFF0DCE4.toInt(), 0xFF2E1229.toInt())
-    }
-
-    @Suppress("unused")
-    private fun RemoteViews.paint(l: Look, withAdd: Boolean) {
-        setInt(R.id.widget_root, "setBackgroundResource", l.bg)
-        setTextColor(R.id.widget_spent, l.ink)
-        setTextColor(R.id.widget_label, l.muted)
-        setTextColor(R.id.widget_today, l.muted)
-        if (withAdd) { setInt(R.id.widget_add, "setBackgroundResource", l.add); setTextColor(R.id.widget_add, l.onAdd) }
-        track = l.track; ink = l.ink
-    }
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun refreshAsync(context: Context, pending: android.content.BroadcastReceiver.PendingResult? = null) {
