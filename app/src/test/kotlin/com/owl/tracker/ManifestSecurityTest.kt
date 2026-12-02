@@ -87,7 +87,9 @@ class ManifestSecurityTest {
         assertEquals("Add these to <queries> in AndroidManifest.xml", emptyList<String>(), missing)
         // and nothing else: the app may see only the apps it shows icons for
         val declared = Regex("""<package android:name="([^"]+)" />""").findAll(manifest).map { it.groupValues[1] }.toList()
-        assertEquals("Only recognised apps may be queried", emptyList<String>(), declared - KnownApps.packageNames.toSet())
+        // 1.9.47: and the four apps "Send my update" hands a household file to directly (Quick Share, Bluetooth)
+        val shareTargets = setOf("com.google.android.gms", "com.samsung.android.app.sharelive", "com.android.bluetooth", "com.google.android.bluetooth")
+        assertEquals("Only recognised apps may be queried", emptyList<String>(), declared - KnownApps.packageNames.toSet() - shareTargets)
     }
 
     /**
