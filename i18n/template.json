@@ -1291,6 +1291,7 @@
  "Stored with a key held in your phone's secure hardware": "",
  "Storm: over the budget": "",
  "Straight from your bank account": "",
+ "Streaks and Good money moves now use pictures from the owl's world: a feather on fire, a nest of golden eggs, a quiet night. They look the same on every phone, and the owl is always the owl.": "",
  "Streaks and owl badges": "",
  "StrongBox secure chip": "",
  "Subscribe again": "",
@@ -1372,6 +1373,7 @@
  "The owl reminds you before it ends": "",
  "The owl says hello": "",
  "The owl starts from day 1": "",
+ "The owl's own little pictures": "",
  "The owl's ring now sits beside a card. Tap a slice and the card shows that category's picture, how much went there and how it's doing.": "",
  "The owl's walk, day by day": "",
  "The parts come to more than {0}": "",
@@ -1967,7 +1969,6 @@
  "{0} went {1} over its budget": "",
  "{0} won't be shown as a bill any more": "",
  "{0} {1} a quick look": "",
- "{0} {1} in a row": "",
  "{0} {1} in {2}": "",
  "{0} {1} sorted into the new categories: Fashion & Clothing, Daily Commute and more": "",
  "{0} {1} you left out": "",
@@ -2033,6 +2034,5 @@
  "✓ Yes, {0}": "",
  "🌟 {0} no-spend {1} this month": "",
  "🎉 Fully saved": "",
- "🎉 {0} is fully saved!": "",
- "🏅 {0} of {1}": ""
+ "🎉 {0} is fully saved!": ""
 }

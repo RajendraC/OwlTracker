@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,16 +87,27 @@ fun StreakCard(st: Streak, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     ClaySurface(RoundedCornerShape(30.dp), modifier.fillMaxWidth(), elevation = 12.dp) {
         Column(Modifier.clickable(onClickLabel = tr("See your streaks and badges"), onClick = onOpen).testTag("streak_card").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (st.info.days > 0) "🔥" else "🌱", fontSize = 34.sp)
+                // 1.9.50: the owl family's feather on fire, in place of an emoji
+                com.owl.tracker.ui.components.FeatherFlame(52.dp, lively = st.info.days > 0)
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        if (st.info.days > 0) tr("{0} {1} in a row", st.info.days, dayWord(st.info.days)) else tr("Start a streak today"),
-                        style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("streak_days"),
-                    )
+                    if (st.info.days > 0) {
+                        // The count big, the words beside it: no more "7 days in a / row"
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("streak_days")) {
+                            Text("${st.info.days}", style = MaterialTheme.typography.displaySmall)
+                            Text(tr("{0} in a row", dayWord(st.info.days)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
+                        }
+                    } else Text(tr("Start a streak today"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("streak_days"))
                     Text(tr("within your {0} daily share", Money.formatInr(st.info.share)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val earned = st.badges.count { it.earned }
-                Text(tr("🏅 {0} of {1}", earned, st.badges.size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 5.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(com.owl.tracker.ui.components.OwlInk.Cream).padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    com.owl.tracker.ui.components.FeatherCrest(20.dp)
+                    Text(tr("{0} of {1}", earned, st.badges.size), style = MaterialTheme.typography.labelLarge, color = com.owl.tracker.ui.components.OwlInk.Brown)
+                }
                 Icon(Ic.chevR, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             WeekDots(st)
@@ -210,7 +224,7 @@ fun MoneyMovesCard(vm: AppViewModel, modifier: Modifier = Modifier) {
     ClaySurface(RoundedCornerShape(30.dp), modifier.fillMaxWidth(), elevation = 12.dp) {
         Column(Modifier.clickable(onClickLabel = tr("See your streaks and badges")) { vm.go(Screen.STREAKS) }.testTag("money_moves").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("✨", fontSize = 30.sp)
+                com.owl.tracker.ui.components.ProudOwl(54.dp, lively = true)
                 Column(Modifier.weight(1f)) {
                     Text(tr("Good money moves"), style = MaterialTheme.typography.titleLarge)
                     Text(tr("This month · the owl is proud"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -218,9 +232,9 @@ fun MoneyMovesCard(vm: AppViewModel, modifier: Modifier = Modifier) {
                 Icon(Ic.chevR, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             @Composable
-            fun Move(tag: String, emoji: String, tint: androidx.compose.ui.graphics.Color, title: String, sub: String?, pill: String? = null) {
+            fun Move(tag: String, icon: @Composable () -> Unit, tint: androidx.compose.ui.graphics.Color, title: String, sub: String?, pill: String? = null) {
                 Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 18.sp) }
+                    icon()
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleSmall)
                         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
@@ -231,16 +245,16 @@ fun MoneyMovesCard(vm: AppViewModel, modifier: Modifier = Modifier) {
             }
             // The share of income goes on the line under, so the title has the whole width with the biggest text
             if (m.investedPaise > 0) Move(
-                "moves_invested", "📈", purple, tr("Invested {0}", Money.formatInr(m.investedPaise)),
+                "moves_invested", { com.owl.tracker.ui.components.NestEgg(40.dp) }, purple, tr("Invested {0}", Money.formatInr(m.investedPaise)),
                 (listOfNotNull(if (m.incomePaise > 0) tr("{0}% of income", (m.investedPaise * 100 / m.incomePaise).toInt()) else null) +
                     m.topInvestments.map { (n, p) -> n + " " + Money.formatInr(p) }).joinToString(" · "),
             )
             if (m.investMonths > 1) Move(
-                "moves_invest_streak", "🔥", purple, tr("Investing {0} months in a row", m.investMonths),
+                "moves_invest_streak", { com.owl.tracker.ui.components.GrowingEggs(40.dp) }, purple, tr("Investing {0} months in a row", m.investMonths),
                 if (m.investMonths >= m.bestInvestMonths) tr("Your best run so far") else tr("Best: {0} months", m.bestInvestMonths),
             )
-            m.goal?.let { g -> Move("moves_goal", g.emoji.ifBlank { "🐷" }, green, tr("Saving for {0}", g.name), tr("{0}% of the way there", (g.fraction * 100).toInt())) }
-            if (m.noSpendDays > 0) Move("moves_no_spend", "🌙", amber, trn(m.noSpendDays, "{0} no-spend day", "{0} no-spend days"), tr("Investing doesn't count as spending"))
+            m.goal?.let { g -> Move("moves_goal", { Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).background(green.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { com.owl.tracker.ui.components.Glyph(g.emoji.ifBlank { "🐷" }, 18.dp) } }, green, tr("Saving for {0}", g.name), tr("{0}% of the way there", (g.fraction * 100).toInt())) }
+            if (m.noSpendDays > 0) Move("moves_no_spend", { com.owl.tracker.ui.components.QuietNight(40.dp, lively = true) }, amber, trn(m.noSpendDays, "{0} no-spend day", "{0} no-spend days"), tr("Investing doesn't count as spending"))
         }
     }
 }
@@ -260,11 +274,16 @@ fun InvestingStreak(vm: AppViewModel) {
             }
             Text(trn(m.investMonths, "{0} month", "{0} months"), style = MaterialTheme.typography.headlineMedium)
             Text(tr("A month counts when anything goes into investments"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                m.lastMonths.forEach { (p, on) ->
-                    Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) purple else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                        Text(p.start.month.getDisplayName(java.time.format.TextStyle.SHORT, com.owl.tracker.i18n.I18n.locale), style = MaterialTheme.typography.labelSmall,
-                            color = if (on) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+            // 1.9.50: a nest for each month, golden eggs when something went into investments; this month's pop in
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                m.lastMonths.forEachIndexed { i, (p, on) ->
+                    val pop = remember { androidx.compose.animation.core.Animatable(if (i == m.lastMonths.lastIndex) 0f else 1f) }
+                    LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 300f)) }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        com.owl.tracker.ui.components.NestEgg(54.dp, eggs = pop.value, empty = !on, background = false)
+                        Text(p.start.month.getDisplayName(java.time.format.TextStyle.SHORT, com.owl.tracker.i18n.I18n.locale),
+                            style = if (i == m.lastMonths.lastIndex) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
+                            color = if (i == m.lastMonths.lastIndex) com.owl.tracker.ui.components.OwlInk.Brown else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
