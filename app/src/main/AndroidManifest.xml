@@ -16,6 +16,11 @@
 
     <!-- Apps whose icons we show next to their transactions (Swiggy, Uber, ...). Kept in step with MerchantRegistry. -->
     <queries>
+        <!-- 1.9.47: Quick Share (Google's, Samsung's) and Bluetooth, named one by one for "Send my update" -->
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.samsung.android.app.sharelive" />
+        <package android:name="com.android.bluetooth" />
+        <package android:name="com.google.android.bluetooth" />
         <!-- Google Play Store: checked before opening a payment, so a phone without it gets a clear message. -->
         <package android:name="com.android.vending" />
         <package android:name="in.swiggy.android" />
@@ -243,11 +248,6 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
-        </intent>
-        <!-- 1.9.47: Quick Share and Bluetooth, for "Send my update" (only apps that take a file are seen) -->
-        <intent>
-            <action android:name="android.intent.action.SEND" />
-            <data android:mimeType="*/*" />
         </intent>
     </queries>
 

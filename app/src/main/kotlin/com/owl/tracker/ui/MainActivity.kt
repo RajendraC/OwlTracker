@@ -226,8 +226,9 @@ class MainActivity : FragmentActivity() {
 
         /** Quick Share (Google's or Samsung's) or Bluetooth among the apps that take a file: package and activity. */
         private fun nearbyTarget(quickShare: Boolean): Pair<String, String>? = runCatching {
-            val probe = Intent(Intent.ACTION_SEND).setType("*/*")
-            val found = packageManager.queryIntentActivities(probe, 0).map { it.activityInfo }
+            // Only these packages are visible to the app (named in the manifest's <queries>)
+            val packages = if (quickShare) listOf("com.google.android.gms", "com.samsung.android.app.sharelive") else listOf("com.android.bluetooth", "com.google.android.bluetooth")
+            val found = packages.flatMap { pkg -> packageManager.queryIntentActivities(Intent(Intent.ACTION_SEND).setType("*/*").setPackage(pkg), 0).map { it.activityInfo } }
             val pick = if (quickShare) found.firstOrNull { a ->
                 (a.packageName == "com.google.android.gms" && a.name.contains("nearby", ignoreCase = true)) ||
                     a.packageName == "com.samsung.android.app.sharelive"
