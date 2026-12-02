@@ -1,21 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The small widget (2×2): today against its share, and a button to add cash. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 1.9.51, the owl's note (2x2): a line from the owl about today, today's spending, the owl, and Add. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:orientation="vertical"
-    android:gravity="center" android:padding="12dp">
-    <TextView android:id="@+id/widget_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:textColor="#FF7A5A44" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
-    <TextView android:id="@+id/widget_spent" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:textColor="#FF3A1C0C" android:textSize="24sp" android:textStyle="bold" android:fontFamily="serif" android:maxLines="1" />
-    <ImageView android:id="@+id/widget_bar" android:layout_width="match_parent" android:layout_height="10dp"
-        android:layout_marginTop="6dp" android:layout_marginStart="6dp" android:layout_marginEnd="6dp"
-        android:contentDescription="@null" android:scaleType="fitXY" />
-    <TextView android:id="@+id/widget_today" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:textColor="#FF7A5A44" android:textSize="11sp" android:maxLines="1" />
+    android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/widget_say" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|start" android:layout_marginStart="10dp" android:layout_marginTop="10dp" android:layout_marginEnd="44dp"
+        android:background="@drawable/widget_bubble_white"
+        android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+        android:textColor="#FF5A2F14" android:textSize="12sp" android:textStyle="bold" android:maxLines="3" />
+    <ImageView android:id="@+id/widget_owl" android:layout_width="58dp" android:layout_height="58dp"
+        android:layout_gravity="bottom|start" android:layout_margin="8dp"
+        android:src="@drawable/owl_mascot" android:contentDescription="@null" android:scaleType="fitCenter" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end" android:layout_marginEnd="50dp" android:layout_marginBottom="12dp"
+        android:orientation="vertical" android:gravity="end">
+        <TextView android:id="@+id/widget_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FF7A5A44" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
+        <TextView android:id="@+id/widget_spent" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FF2B1A10" android:textSize="17sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <ImageView android:id="@+id/widget_eye" android:layout_width="32dp" android:layout_height="32dp"
+        android:layout_gravity="top|end" android:layout_margin="8dp" android:padding="7dp"
+        android:background="@drawable/widget_eye_bg" android:src="@drawable/ic_widget_eye" android:contentDescription="Show amounts" />
     <TextView android:id="@+id/widget_add" android:layout_width="34dp" android:layout_height="34dp"
-        android:layout_marginTop="6dp" android:background="@drawable/widget_add" android:gravity="center"
+        android:layout_gravity="bottom|end" android:layout_margin="9dp"
+        android:background="@drawable/widget_add" android:gravity="center"
         android:text="+" android:textColor="#FF3A1C0C" android:textSize="22sp" android:textStyle="bold"
         android:contentDescription="Add an expense" />
-</LinearLayout>
+</FrameLayout>

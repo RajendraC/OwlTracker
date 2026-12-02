@@ -76,7 +76,9 @@ class ManifestSecurityTest {
     @Test
     fun onlyTheLauncherActivityIsExported() {
         val exported = info.activities.orEmpty().filter { it.exported }.map { it.name }
-        assertEquals(listOf("com.owl.tracker.ui.MainActivity"), exported.filter { it.startsWith("com.owl.tracker") })
+        // 1.9.51: the widget setup ("Show amounts on this widget?") has to be reachable by the launcher; it only saves
+        // that choice, for a widget id that belongs to this app
+        assertEquals(listOf("com.owl.tracker.nudge.WidgetSetupActivity", "com.owl.tracker.ui.MainActivity"), exported.filter { it.startsWith("com.owl.tracker") }.sorted())
     }
 
     /** Android 11+ hides other apps unless they are listed in <queries>; a missing entry means no icon. */

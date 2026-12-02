@@ -24,11 +24,13 @@ import kotlinx.coroutines.launch
 /** The big widget: the budget ring, what went out this month, what's left, and today. */
 class BudgetWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = OwlWidgets.refreshAsync(context, goAsync())
+    override fun onDeleted(context: Context, ids: IntArray) = WidgetPrivacy.forget(context, ids)
 }
 
 /** The small widget: today against its share, and a button to add cash. */
 class TodayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = OwlWidgets.refreshAsync(context, goAsync())
+    override fun onDeleted(context: Context, ids: IntArray) = WidgetPrivacy.forget(context, ids)
 }
 
 /**
@@ -39,6 +41,7 @@ object OwlWidgets {
     /** The widget's colours in the palette picked in Settings (its light version): card, Add, text, track. */
     private data class Look(val bg: Int, val add: Int, val ink: Int, val muted: Int, val track: Int, val onAdd: Int)
 
+    @Suppress("unused")
     private fun look(context: Context): Look = when (com.owl.tracker.ui.theme.Palette.from(context.getSharedPreferences("look", Context.MODE_PRIVATE).getString("palette", null))) {
         com.owl.tracker.ui.theme.Palette.CREAM -> Look(R.drawable.widget_bg, R.drawable.widget_add, 0xFF3A1C0C.toInt(), 0xFF7A5A44.toInt(), 0xFFEADBC8.toInt(), 0xFF3A1C0C.toInt())
         com.owl.tracker.ui.theme.Palette.TEAL -> Look(R.drawable.widget_bg_teal, R.drawable.widget_add_teal, 0xFF13232A.toInt(), 0xFF5D6B70.toInt(), 0xFFE3EAE7.toInt(), 0xFF13232A.toInt())
@@ -47,6 +50,7 @@ object OwlWidgets {
         com.owl.tracker.ui.theme.Palette.PLUM -> Look(R.drawable.widget_bg_plum, R.drawable.widget_add_plum, 0xFF2E1229.toInt(), 0xFF7A5A72.toInt(), 0xFFF0DCE4.toInt(), 0xFF2E1229.toInt())
     }
 
+    @Suppress("unused")
     private fun RemoteViews.paint(l: Look, withAdd: Boolean) {
         setInt(R.id.widget_root, "setBackgroundResource", l.bg)
         setTextColor(R.id.widget_spent, l.ink)
@@ -71,16 +75,18 @@ object OwlWidgets {
     /** True when at least one widget is on the home screen (nothing to do otherwise). */
     fun any(context: Context) = ids(context, BudgetWidget::class.java).isNotEmpty() || ids(context, TodayWidget::class.java).isNotEmpty()
 
+    /** True when [id] is one of this app's widgets (the setup screen checks it). */
+    fun isOurs(context: Context, id: Int) = id in ids(context, BudgetWidget::class.java) || id in ids(context, TodayWidget::class.java)
+
     suspend fun refresh(context: Context) {
         if (!any(context)) return
         val app = context.applicationContext as? OwlTrackerApp ?: return
         val settings = app.container.repo.settings()
         val snapshot = if (settings.onboarded) MonthSnapshot.load(app.container.repo, app.container.clock) else null
         val manager = AppWidgetManager.getInstance(context)
-        val big = ids(context, BudgetWidget::class.java)
-        if (big.isNotEmpty()) manager.updateAppWidget(big, budgetViews(context, snapshot))
-        val small = ids(context, TodayWidget::class.java)
-        if (small.isNotEmpty()) manager.updateAppWidget(small, todayViews(context, snapshot))
+        // 1.9.51: each widget has its own privacy (and its own peek), so each is drawn on its own
+        for (id in ids(context, BudgetWidget::class.java)) manager.updateAppWidget(id, budgetViews(context, snapshot, id))
+        for (id in ids(context, TodayWidget::class.java)) manager.updateAppWidget(id, todayViews(context, snapshot, id))
     }
 
     private fun open(context: Context, what: String, code: Int): PendingIntent {
@@ -88,66 +94,76 @@ object OwlWidgets {
         return PendingIntent.getActivity(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    fun budgetViews(context: Context, s: MonthSnapshot?): RemoteViews {
-        val v = RemoteViews(context.packageName, R.layout.widget_budget)
-        v.paint(look(context), withAdd = false)
-        v.setOnClickPendingIntent(R.id.widget_root, open(context, Nudges.OPEN_HOME, 7101))
-        val dp = context.resources.displayMetrics.density
-        when {
-            s == null -> {
-                v.setImageViewBitmap(R.id.widget_ring, ring(0.0, (96 * dp).toInt(), null))
-                v.setTextViewText(R.id.widget_label, tr("Owl Tracker"))
-                v.setTextViewText(R.id.widget_spent, tr("Set up"))
-                v.setTextViewText(R.id.widget_left, tr("Open the app to start"))
-                v.setTextViewText(R.id.widget_today, "")
-            }
-            s.appLock -> {
-                v.setImageViewBitmap(R.id.widget_ring, ring(0.0, (96 * dp).toInt(), null))
-                v.setTextViewText(R.id.widget_label, tr("Owl Tracker is locked"))
-                v.setTextViewText(R.id.widget_spent, "🔒")
-                v.setTextViewText(R.id.widget_left, tr("Tap to open"))
-                v.setTextViewText(R.id.widget_today, tr("Amounts stay hidden while app lock is on"))
-            }
-            else -> {
-                v.setImageViewBitmap(R.id.widget_ring, ring(if (s.overall > 0) s.used else 0.0, (96 * dp).toInt(), s.period.dayNumber(s.today).toFloat() / s.period.days))
-                v.setTextViewText(R.id.widget_label, tr("Spent this month"))
-                v.setTextViewText(R.id.widget_spent, Money.formatInr(s.spent))
-                val over = s.overall > 0 && s.left < 0
-                v.setTextViewText(R.id.widget_left, when {
-                    s.overall <= 0 -> tr("No budget yet")
-                    over -> tr("Over by {0}", Money.formatInr(-s.left))
-                    else -> tr("{0} left", Money.formatInr(s.left))
-                })
-                v.setInt(R.id.widget_left, "setBackgroundResource", if (over) R.drawable.widget_chip_over else R.drawable.widget_chip_ok)
-                v.setTextColor(R.id.widget_left, if (over) 0xFFB3261E.toInt() else 0xFF2E7D32.toInt())
-                v.setTextViewText(R.id.widget_today, if (s.dayShare > 0) tr("Today {0} of {1}", Money.formatInr(s.todaySpent), Money.formatInr(s.dayShare)) else tr("Today {0}", Money.formatInr(s.todaySpent)))
-            }
+    /** The eye: peek at this widget's amounts for a few seconds, or hide them again. */
+    private fun eye(context: Context, id: Int, peeking: Boolean): PendingIntent {
+        val i = Intent(context, WidgetPeekReceiver::class.java).setAction(if (peeking) WidgetPeekReceiver.HIDE else WidgetPeekReceiver.PEEK)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        return PendingIntent.getBroadcast(context, 7200 + id * 2 + (if (peeking) 1 else 0), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** Amounts as dots ("₹49,760" becomes "₹••,•••"): the widget keeps its shape, the numbers stay private. */
+    fun mask(text: String): String = text.map { if (it.isDigit()) '•' else it }.joinToString("")
+
+    /** The privacy part of drawing a widget: whether its amounts show, and the eye (none with app lock on). */
+    private fun RemoteViews.privacy(context: Context, id: Int, s: MonthSnapshot?): Boolean {
+        val showing = s != null && !s.appLock && WidgetPrivacy.showing(context, id)
+        val peeking = s != null && !s.appLock && !WidgetPrivacy.alwaysShow(context, id) && WidgetPrivacy.peeking(context, id)
+        val eyeOn = s != null && !s.appLock && !WidgetPrivacy.alwaysShow(context, id)
+        setViewVisibility(R.id.widget_eye, if (eyeOn) android.view.View.VISIBLE else android.view.View.GONE)
+        if (eyeOn) {
+            setImageViewResource(R.id.widget_eye, if (peeking) R.drawable.ic_widget_eye_off else R.drawable.ic_widget_eye)
+            setContentDescription(R.id.widget_eye, if (peeking) tr("Hide amounts now") else tr("Show amounts for a few seconds"))
+            setOnClickPendingIntent(R.id.widget_eye, eye(context, id, peeking))
         }
+        return showing
+    }
+
+    fun budgetViews(context: Context, s: MonthSnapshot?, id: Int = 0): RemoteViews {
+        val v = RemoteViews(context.packageName, R.layout.widget_budget)
+        v.setOnClickPendingIntent(R.id.widget_root, open(context, Nudges.OPEN_HOME, 7101))
+        v.setOnClickPendingIntent(R.id.widget_add, open(context, Nudges.OPEN_ADD, 7104))
+        val show = v.privacy(context, id, s)
+        val dp = context.resources.displayMetrics.density
+        val size = (132 * dp).toInt()
+        val sky = if (s == null) WidgetSky.SUN else WidgetWords.sky(s)
+        v.setInt(R.id.widget_root, "setBackgroundResource", when (sky) {
+            WidgetSky.RAIN -> R.drawable.widget_sky_rain
+            WidgetSky.STORM -> R.drawable.widget_sky_storm
+            else -> R.drawable.widget_sky_sun
+        })
+        val light = sky == WidgetSky.STORM
+        val ink = if (light) 0xFFFFF4E2.toInt() else 0xFF2B1A10.toInt()
+        v.setTextColor(R.id.widget_label, ink); v.setTextColor(R.id.widget_spent, ink); v.setTextColor(R.id.widget_left, ink)
+        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, sky, if (s != null && s.overall > 0) s.used else 0.0))
+        if (s == null) {
+            v.setTextViewText(R.id.widget_label, tr("Owl Tracker"))
+            v.setTextViewText(R.id.widget_spent, tr("Set up"))
+            v.setTextViewText(R.id.widget_left, tr("Open the app to start"))
+            v.setTextViewText(R.id.widget_say, tr("Hello! I'll keep watch over your month."))
+            return v
+        }
+        val w = WidgetWords.month(s)
+        v.setTextViewText(R.id.widget_label, w.header)
+        v.setTextViewText(R.id.widget_spent, if (show) w.big else w.bigHidden)
+        v.setTextViewText(R.id.widget_left, if (show) w.sub else mask(w.sub))
+        v.setTextViewText(R.id.widget_say, w.say)
         return v
     }
 
-    fun todayViews(context: Context, s: MonthSnapshot?): RemoteViews {
+    fun todayViews(context: Context, s: MonthSnapshot?, id: Int = 0): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_today)
-        v.paint(look(context), withAdd = true)
         v.setOnClickPendingIntent(R.id.widget_root, open(context, Nudges.OPEN_HOME, 7102))
         v.setOnClickPendingIntent(R.id.widget_add, open(context, Nudges.OPEN_ADD, 7103))
-        val dp = context.resources.displayMetrics.density
-        val w = (140 * dp).toInt(); val h = (10 * dp).toInt()
-        when {
-            s == null || s.appLock -> {
-                v.setTextViewText(R.id.widget_label, if (s == null) tr("Owl Tracker") else tr("Locked"))
-                v.setTextViewText(R.id.widget_spent, if (s == null) tr("Set up") else "🔒")
-                v.setImageViewBitmap(R.id.widget_bar, bar(0f, w, h))
-                v.setTextViewText(R.id.widget_today, tr("Tap to open"))
-            }
-            else -> {
-                v.setTextViewText(R.id.widget_label, tr("Today"))
-                v.setTextViewText(R.id.widget_spent, Money.formatInr(s.todaySpent))
-                val f = if (s.dayShare > 0) s.todaySpent.toFloat() / s.dayShare else 0f
-                v.setImageViewBitmap(R.id.widget_bar, bar(f, w, h))
-                v.setTextViewText(R.id.widget_today, if (s.dayShare > 0) tr("of {0} share", Money.formatInr(s.dayShare)) else tr("no budget yet"))
-            }
+        val show = v.privacy(context, id, s)
+        if (s == null) {
+            v.setTextViewText(R.id.widget_say, tr("Hello! Open the app to start."))
+            v.setTextViewText(R.id.widget_label, tr("Today"))
+            v.setTextViewText(R.id.widget_spent, "")
+            return v
         }
+        v.setTextViewText(R.id.widget_say, WidgetWords.today(s, show))
+        v.setTextViewText(R.id.widget_label, tr("Today"))
+        v.setTextViewText(R.id.widget_spent, Money.formatInr(s.todaySpent).let { if (show) it else mask(it) })
         return v
     }
 

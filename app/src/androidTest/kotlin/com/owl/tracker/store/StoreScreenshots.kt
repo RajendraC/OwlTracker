@@ -617,6 +617,45 @@ class StoreScreenshots {
                 waitForTag("backup_screen", 20_000)
                 shot("70_backup")
             }
+            section("widgets") {
+                // 1.9.51: the two widgets drawn as the home screen would, in each sky, hidden and shown
+                val today = java.time.LocalDate.now()
+                val period = com.owl.tracker.core.BudgetMath.periodFor(today, 1)
+                fun snap(spent: Long, todaySpent: Long) = com.owl.tracker.nudge.MonthSnapshot(period, today, spent * 100, 135_000L * 100, todaySpent * 100, 2_181L * 100, 0, 0, emptyList(), null, false)
+                val day = period.dayNumber(today).toDouble() / period.days
+                val states = listOf(
+                    "sun" to snap((135_000 * (day - 0.05).coerceAtLeast(0.02)).toLong(), 0),
+                    "rain" to snap((135_000 * (day + 0.25).coerceAtMost(0.95)).toLong(), 1_860),
+                    "storm" to snap(141_400, 3_950),
+                )
+                val dm = app.resources.displayMetrics
+                fun render(views: android.widget.RemoteViews, wDp: Int, hDp: Int, name: String) {
+                    instrumentation.runOnMainSync {
+                        val frame = android.widget.FrameLayout(app)
+                        val v = views.apply(app, frame)
+                        val w = (wDp * dm.density).toInt(); val h = (hDp * dm.density).toInt()
+                        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+                        v.layout(0, 0, w, h)
+                        val pad = (12 * dm.density).toInt()
+                        val bmp = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ARGB_8888)
+                        val c = android.graphics.Canvas(bmp)
+                        c.drawColor(0xFF2E3550.toInt())
+                        c.translate(pad.toFloat(), pad.toFloat())
+                        v.draw(c)
+                        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    }
+                }
+                for ((sky, sn) in states) {
+                    render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sn, 0), 360, 160, "99w_widget_month_${sky}_hidden")
+                    render(com.owl.tracker.nudge.OwlWidgets.todayViews(app, sn, 0), 170, 160, "99w_widget_today_${sky}_hidden")
+                }
+                com.owl.tracker.nudge.WidgetPrivacy.setAlwaysShow(app, 0, true)
+                for ((sky, sn) in states) {
+                    render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sn, 0), 360, 160, "99w_widget_month_${sky}_shown")
+                    render(com.owl.tracker.nudge.OwlWidgets.todayViews(app, sn, 0), 170, 160, "99w_widget_today_${sky}_shown")
+                }
+                com.owl.tracker.nudge.WidgetPrivacy.forget(app, intArrayOf(0))
+            }
             section("streaks") {
                 nav(com.owl.tracker.ui.Screen.HOME)
                 Thread.sleep(800)
