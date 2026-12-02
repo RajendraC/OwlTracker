@@ -974,6 +974,7 @@ class StoreScreenshots {
                 shot("99f_house_home")
                 nav(com.owl.tracker.ui.Screen.HOUSEHOLD)
                 waitForTag("house_person_1", 20_000)
+                withVm { it.houseAdded.value = "Priya" } // 1.9.47: the green note, as after opening her update
                 onNode(hasTestTag("house_person_1")).performClick()
                 Thread.sleep(800)
                 shot("99g_house_screen")
