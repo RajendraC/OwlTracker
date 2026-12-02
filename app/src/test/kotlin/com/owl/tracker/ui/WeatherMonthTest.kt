@@ -47,4 +47,16 @@ class WeatherMonthTest {
         assertTrue(d(25) !in m.daily)
         assertEquals(Weather.CLOUD, m.weather)
     }
+
+    @Test
+    fun anInvestmentMonthIsAGardenWithNoRainOrLightning() {
+        // Far above the usual month and over a "budget": still sunny, nothing struck
+        val daily = mapOf(d(1) to rs(10_000), d(3) to rs(200), d(5) to rs(300), d(9) to rs(10_000))
+        val m = WeatherMonth.of(nov, today, daily, rs(20_500), rs(5_000), rs(2_000), garden = true)
+        assertTrue(m.garden)
+        assertEquals(Weather.SUN, m.weather)
+        assertTrue(m.strikes.isEmpty())
+        assertNull(m.crossed)
+        assertEquals(4, m.daily.size)
+    }
 }

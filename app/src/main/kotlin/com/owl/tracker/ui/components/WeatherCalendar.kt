@@ -90,6 +90,8 @@ class WeatherMonth(
     val weather: Weather,
     val strikes: Map<LocalDate, Long>,
     val crossed: LocalDate?,
+    /** 1.9.52: an investment category's month is a money garden: always sunny, a plant on each day money went in, no lightning. */
+    val garden: Boolean = false,
 ) {
     val days: List<LocalDate> = (0 until period.days).map { period.start.plusDays(it.toLong()) }
     val todayIndex: Int = ChronoUnit.DAYS.between(period.start, today).toInt().coerceIn(0, max(0, period.days - 1))
@@ -102,8 +104,10 @@ class WeatherMonth(
          * month crossed its budget, and up to two days of at least ₹1,000 that are 3 times a usual spending day
          * and a quarter of the month.
          */
-        fun of(period: BudgetPeriod, today: LocalDate, daily: Map<LocalDate, Long>, spent: Long, budget: Long?, usual: Long): WeatherMonth {
+        fun of(period: BudgetPeriod, today: LocalDate, daily: Map<LocalDate, Long>, spent: Long, budget: Long?, usual: Long, garden: Boolean = false): WeatherMonth {
             val inside = daily.filterKeys { period.contains(it) && !it.isAfter(today) }
+            // More money invested is good news: no rain, no storm, no lightning
+            if (garden) return WeatherMonth(period, today, inside, Weather.SUN, emptyMap(), null, garden = true)
             val dayNo = period.dayNumber(today).coerceAtLeast(1)
             val pace = spent.toDouble() * period.days / dayNo
             val weather = when {
@@ -142,6 +146,7 @@ private val SKY = mapOf(
     Weather.RAIN to listOf(Color(0xFFA7B8C8), Color(0xFFE2E6EA)),
     Weather.STORM to listOf(Color(0xFF56627A), Color(0xFF8F99AA)),
 )
+private val GARDEN_SKY = listOf(Color(0xFFCDEBFF), Color(0xFFDDF0CF))
 private val HIT = Color(0xFFD9412C)
 private val GOLD_RING = Color(0xFFE0A800)
 // 1.9.45: the walk lands only on days with spending: 0.6 s a hop, a stop of 0.2 to 0.6 s by the day's amount,
@@ -163,6 +168,22 @@ private fun owlLine(w: Weather): String = when (w) {
     Weather.CLOUD -> tr("Steady as usual")
     Weather.RAIN -> tr("Spending's rising")
     Weather.STORM -> tr("Over the budget")
+}
+
+private fun gardenWord(): String = tr("Money garden: a plant on each day you invested, bigger for more money")
+
+/** A little plant for a day money went in: a stem, two leaves, and a gold bud on the bigger ones (1.9.52). */
+@Composable
+private fun Plant(side: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val bud = side >= 18.dp
+    Canvas(modifier.size(side)) {
+        val w = this.size.width; val h = this.size.height
+        val stem = Color(0xFF3B6D11)
+        drawLine(stem, Offset(w * 0.5f, h), Offset(w * 0.5f, h * 0.38f), w * 0.09f, StrokeCap.Round)
+        drawOval(Color(0xFF639922), Offset(w * 0.04f, h * 0.36f), Size(w * 0.46f, h * 0.28f))
+        drawOval(Color(0xFF97C459), Offset(w * 0.5f, h * 0.24f), Size(w * 0.46f, h * 0.28f))
+        if (bud) drawCircle(Color(0xFFEF9F27), w * 0.13f, Offset(w * 0.5f, h * 0.2f))
+    }
 }
 
 /** Whether the category's colour is a red, where a red "big day" wouldn't stand out (then a gold ring marks it). */
@@ -218,7 +239,9 @@ fun WeatherCalendar(
     val swoop = remember(categoryId) { !still && seenToday && picked == null }
     val last = month.todayIndex
     val w = month.weather
-    val rainy = w == Weather.RAIN || w == Weather.STORM
+    val garden = month.garden
+    val rainy = !garden && (w == Weather.RAIN || w == Weather.STORM)
+    fun said(): String = if (garden) tr("Your money is growing") else owlLine(w)
     val gold = reddish(color)
     val maxDay = month.daily.filterKeys { it !in month.strikes }.values.maxOrNull()?.coerceAtLeast(1) ?: 1
 
@@ -231,12 +254,14 @@ fun WeatherCalendar(
     var flying by remember(categoryId, replay) { mutableStateOf(false) }
     var struck by remember(categoryId, replay) { mutableStateOf(if (walk) emptySet<LocalDate>() else month.strikes.keys) }
     var arrived by remember(categoryId, replay) { mutableStateOf(!walk) }
-    var line by remember(categoryId, replay) { mutableStateOf<String?>(if (walk || (swoop && replay == 0 && last > 0)) null else owlLine(w)) }
+    var line by remember(categoryId, replay) { mutableStateOf<String?>(if (walk || (swoop && replay == 0 && last > 0)) null else said()) }
     var lineBad by remember(categoryId, replay) { mutableStateOf(w == Weather.STORM) }
     val bolt = remember(categoryId, replay) { Animatable(0f) }
     val shake = remember(categoryId, replay) { Animatable(0f) }
     var mood by remember(categoryId, replay) { mutableStateOf(if (walk) OwlMood.HAPPY else moodFor(w)) }
     var act by remember(categoryId, replay) { mutableIntStateOf(0) }
+    // 1.9.52: in the money garden the owl waters each plant it stops at
+    var watering by remember(categoryId, replay) { mutableStateOf(false) }
 
     LaunchedEffect(categoryId, replay, walk) {
         if (!walk) return@LaunchedEffect
@@ -270,7 +295,9 @@ fun WeatherCalendar(
             } else if (paise > 0) {
                 line = Money.formatInr(paise)
                 lineBad = false
-                delay(stopFor(paise))
+                watering = garden
+                delay(if (garden) stopFor(paise) + 250 else stopFor(paise))
+                watering = false
             }
             line = null
         }
@@ -290,7 +317,7 @@ fun WeatherCalendar(
         arrived = true
         mood = moodFor(w)
         act++
-        line = owlLine(w)
+        line = said()
         lineBad = w == Weather.STORM
     }
 
@@ -308,7 +335,7 @@ fun WeatherCalendar(
             arcFrom = -1
         }
         mood = moodFor(w)
-        line = owlLine(w)
+        line = said()
         lineBad = w == Weather.STORM
     }
 
@@ -344,17 +371,17 @@ fun WeatherCalendar(
             act++
         } else {
             mood = moodFor(w)
-            line = owlLine(w)
+            line = said()
             lineBad = w == Weather.STORM
         }
     }
 
-    val spoken = categoryName + ": " + weatherWord(w) + ". " + Money.formatInr(spent) + (budget?.let { " " + tr("of {0}", Money.formatInr(it)) } ?: "") +
+    val spoken = categoryName + ": " + (if (garden) gardenWord() else weatherWord(w)) + ". " + Money.formatInr(spent) + (budget?.let { " " + tr("of {0}", Money.formatInr(it)) } ?: "") +
         month.strikes.keys.sorted().joinToString("") { ". " + tr("Big spend on {0}: {1}", dayTitle(it), Money.formatInr(month.strikes.getValue(it))) }
 
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(SKY.getValue(w)))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(if (garden) GARDEN_SKY else SKY.getValue(w)))
                 .then(
                     // 1.9.46: blank space lets go of a picked day; with none picked it does nothing (the owl replays the walk)
                     if (picked != null) Modifier.clickable(onClickLabel = tr("Show the whole month"), role = Role.Button) { onPick?.invoke(null) } else Modifier,
@@ -377,7 +404,7 @@ fun WeatherCalendar(
             fun cellY(i: Int) = gridTop + headH + gap + (cellH + gap) * ((lead + i) / 7)
             val infinite = rememberInfiniteTransition(label = "sky")
             val drift by if (still) remember { mutableStateOf(0f) } else infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(10_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
-            val fall by if (still || !rainy) remember { mutableStateOf(0.4f) } else infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "rain")
+            val fall by if (still || !(rainy || garden)) remember { mutableStateOf(0.4f) } else infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "rain")
 
             Box(Modifier.fillMaxWidth().height(totalH)) {
                 // The sky: a sun, clouds drifting, rain falling
@@ -387,6 +414,11 @@ fun WeatherCalendar(
                         val c = Offset(size.width - 34.dp.toPx(), 30.dp.toPx())
                         drawCircle(Color(0xFFFFD54A).copy(alpha = 0.27f * sunA), 28.dp.toPx(), c)
                         drawCircle(Color(0xFFFFD54A).copy(alpha = sunA), 20.dp.toPx(), c)
+                    }
+                    if (garden) {
+                        // A soft green hill along the bottom
+                        drawOval(Color(0xFFB9DD9A).copy(alpha = 0.55f), Offset(-size.width * 0.2f, size.height - 26.dp.toPx()), Size(size.width * 0.8f, 60.dp.toPx()))
+                        drawOval(Color(0xFFC6E5AA).copy(alpha = 0.55f), Offset(size.width * 0.4f, size.height - 20.dp.toPx()), Size(size.width * 0.8f, 60.dp.toPx()))
                     }
                     if (w != Weather.SUN) {
                         val cloud = when (w) { Weather.STORM -> Color(0xFF3E475B); Weather.RAIN -> Color(0xFFC4CFDA); else -> Color.White }
@@ -455,7 +487,8 @@ fun WeatherCalendar(
                         if (grow > 0.01f) {
                             val sz = if (hit) 20.dp else (13f + 11f * sqrt(min(paise, maxDay).toFloat() / maxDay)).dp
                             // 1.9.49: a lightning day's mark sits a little higher, so its amount fits under it
-                            CategoryBadge(icon, if (hit && !gold) HIT else color, sz, Modifier.align(Alignment.Center).offset(x = 4.dp, y = if (hit) (-2).dp else 5.dp).scale(grow).graphicsLayer { rotationZ = -10f })
+                            if (garden) Plant(sz + 4.dp, Modifier.align(Alignment.BottomEnd).padding(end = 2.dp).graphicsLayer { scaleX = grow; scaleY = grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }.testTag("cal_plant"))
+                            else CategoryBadge(icon, if (hit && !gold) HIT else color, sz, Modifier.align(Alignment.Center).offset(x = 4.dp, y = if (hit) (-2).dp else 5.dp).scale(grow).graphicsLayer { rotationZ = -10f })
                         }
                         if (hit) Text(
                             Money.formatShort(month.strikes[d] ?: 0L),
@@ -510,6 +543,20 @@ fun WeatherCalendar(
                     rotate(flap, Offset(w, h / 2)) { drawOval(wing, Offset(0f, 0f), Size(w, h)) }
                     rotate(-flap, Offset(size.width - w, h / 2)) { drawOval(wing, Offset(size.width - w, 0f), Size(w, h)) }
                 }
+                if (watering && !flying) Canvas(Modifier.offset(x = ox + owl - 8.dp, y = oy + 10.dp).size(30.dp, 30.dp).testTag("owl_watering")) {
+                    // A blue watering can tipped over the day, three drops falling
+                    val u = size.width / 30f
+                    val can = Color(0xFF4A90C2)
+                    rotate(25f, Offset(10 * u, 10 * u)) {
+                        drawRoundRect(can, Offset(2 * u, 4 * u), Size(14 * u, 11 * u), androidx.compose.ui.geometry.CornerRadius(2 * u))
+                        drawLine(can, Offset(15 * u, 7 * u), Offset(25 * u, 2 * u), 2.5f * u, StrokeCap.Round)
+                    }
+                    val t = fall
+                    for (k in 0..2) {
+                        val y = 14 * u + ((t + k * 0.33f) % 1f) * 14 * u
+                        drawCircle(Color(0xFF8DBDE6), 1.4f * u, Offset((21 + k * 2.5f) * u, y))
+                    }
+                }
                 if (arrived && rainy && !flying) Canvas(Modifier.offset(x = ox - 6.dp, y = oy - 20.dp).size(46.dp, 42.dp).testTag("owl_umbrella")) {
                     drawArc(Color(0xFFE5533D), 180f, 180f, true, Offset(0f, 0f), Size(size.width, 48.dp.toPx()))
                     drawLine(Color(0xFF5A3822), Offset(size.width / 2, 22.dp.toPx()), Offset(size.width / 2, 40.dp.toPx()), 2.dp.toPx())
@@ -544,7 +591,7 @@ fun WeatherCalendar(
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                weatherWord(w) + " · " + tr("a mark on each day you spent, bigger for more money") +
+                (if (garden) gardenWord() else weatherWord(w) + " · " + tr("a mark on each day you spent, bigger for more money")) +
                     (if (onPick != null) " · " + tr("tap a day for its payments") else "") + if (still || onPick != null) "" else " · " + tr("tap to walk it again"),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("cal_weather"),
             )

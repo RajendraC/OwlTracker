@@ -551,11 +551,11 @@ fun HomeScreen(vm: AppViewModel) {
                                     // 1.9.40: the month as a calendar under the weather, the owl walking it (was the category's picture)
                                     val limit = budgetOf[id]?.limit
                                     val today = if (dash.isCurrent) vm.today() else dash.period.endExclusive.minusDays(1)
-                                    val wm = remember(id, spending, spent, limit, hist, today) {
+                                    val wm = remember(id, spending, spent, limit, hist, today, cat.isInvestment) {
                                         val group = tree.isGroup(id)
                                         val daily = spending.filter { (if (group) tree.top(it.categoryId) else it.categoryId) == id }
                                             .groupBy { vm.dateOf(it.occurredAt) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
-                                        com.owl.tracker.ui.components.WeatherMonth.of(dash.period, today, daily, spent, limit, hist?.usual(id) ?: 0L)
+                                        com.owl.tracker.ui.components.WeatherMonth.of(dash.period, today, daily, spent, limit, hist?.usual(id) ?: 0L, garden = cat.isInvestment)
                                     }
                                     // 1.9.43: a day with a mark picked shows that day's payments right under the calendar
                                     var calDay by remember(id, dash.period) { androidx.compose.runtime.mutableStateOf<LocalDate?>(null) }

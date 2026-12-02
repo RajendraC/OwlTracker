@@ -452,6 +452,8 @@ fun DrillRingCard(
                     FitText(
                         when {
                             focus != null -> "${(focus.share * 100).toInt()}%" + if (pick != null) tr(" of {0}", pick.name) else tr(" of spending")
+                            // 1.9.52: investing isn't spending, so an investment category says what went in, not its share of spending
+                            pick != null && catMap[pick.id]?.isInvestment == true -> tr("invested")
                             pick != null -> tr("{0}% of ", (pickShare * 100).toInt()) + (if (!inGroup && groupName != null) groupName else "spending")
                             else -> "${trn(slices.size, "{0} category", "{0} categories")}"
                         },

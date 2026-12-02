@@ -282,6 +282,25 @@ class StoreScreenshots {
                 Thread.sleep(800)
             }
 
+            // 1.9.52: Investments opened on Home: the money garden, plants where money went in, the owl watering them
+            section("money_garden") {
+                runCatching { scrollTo(hasTestTag("cat_${Cat.INVESTMENTS}"), below = 220f) }
+                Thread.sleep(600)
+                tapTag("cat_${Cat.INVESTMENTS}")
+                Thread.sleep(1800)
+                runCatching { scrollTo(hasTestTag("category_scene"), below = 150f, both = true) }
+                Thread.sleep(900)
+                shot("13i_home_money_garden")
+                runCatching { compose.onNodeWithTag("cal_owl").performClick() }
+                Thread.sleep(1500)
+                shot("13j_home_money_garden_watering")
+                runCatching { scrollTo(hasTestTag("ring_centre"), below = 40f) }
+                Thread.sleep(600)
+                shot("13k_home_investments_ring")
+                runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+                Thread.sleep(800)
+            }
+
             // Where it went with the months behind it: a row's bars opened, then the 6 months tab (and back)
             section("where_trends") {
                 runCatching { scrollTo(hasTestTag("where_bars_${Cat.SHOPPING}"), below = 220f) }
