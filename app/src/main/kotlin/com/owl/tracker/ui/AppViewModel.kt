@@ -68,6 +68,23 @@ fun badgeEmoji(id: String) = when (id) {
 /** Streaks and badges together. */
 data class Streak(val info: com.owl.tracker.core.StreakInfo, val badges: List<Badge>)
 
+/**
+ * 1.9.48, "Good money moves" on Home: only the good things this budget month. [investMonths]: budget months in a
+ * row with an investment (this one if it has one, else up to last month), oldest to newest in [lastMonths].
+ */
+data class MoneyMoves(
+    val investedPaise: Long,
+    val topInvestments: List<Pair<String, Long>>,
+    val incomePaise: Long,
+    val investMonths: Int,
+    val bestInvestMonths: Int,
+    val lastMonths: List<Pair<com.owl.tracker.core.BudgetPeriod, Boolean>>,
+    val goal: com.owl.tracker.data.Goal?,
+    val noSpendDays: Int,
+) {
+    val any: Boolean get() = investedPaise > 0 || investMonths > 1 || goal != null || noSpendDays > 0
+}
+
 /** A month's recap: the story of cards shown on its first days, built on the phone from that month's payments. */
 data class Recap(
     val month: String, val previousMonth: String, val period: BudgetPeriod, val spent: Long, val budget: Long, val payments: Int,
@@ -488,6 +505,39 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     // ---------------- Streaks, badges and no-spend days ----------------
+
+    /** "Good money moves" this budget month (see [MoneyMoves]); works with or without a budget. */
+    val moneyMoves: StateFlow<MoneyMoves?> by lazy {
+        combine(streakTxns, categories, settings, goals, firstPaymentDay) { txns, cats, s, gs, first ->
+            if (s == null) return@combine null
+            val catMap = cats.associateBy { it.id }
+            val today = today()
+            val period = BudgetMath.periodFor(today, s.budgetStartDay)
+            fun inP(t: Txn, p: com.owl.tracker.core.BudgetPeriod) = dateOf(t.occurredAt).let { !it.isBefore(p.start) && it.isBefore(p.endExclusive) }
+            val parts = txns.flatMap { it.portions() }
+            val invested = parts.filter { it.isInvested(catMap[it.categoryId]) }
+            val now = invested.filter { inP(it, period) }
+            val top = now.groupBy { it.merchantName.ifBlank { tr("Investments") } }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
+                .entries.sortedByDescending { it.value }.take(2).map { it.key to it.value }
+            val income = parts.filter { it.isIncome(catMap[it.categoryId]) && inP(it, period) }.sumOf { it.amountPaise }
+            val periods = generateSequence(period) { it.previous(s.budgetStartDay) }.take(13).toList()
+            val has = periods.map { p -> invested.any { inP(it, p) } }
+            var run = 0
+            for (i in (if (has[0]) 0 else 1) until has.size) { if (has[i]) run++ else break }
+            var best = 0; var r = 0
+            for (h in has.reversed()) { if (h) { r++; best = maxOf(best, r) } else r = 0 }
+            val everyday = parts.filter { counts(it, catMap) && it.categoryId !in FIXED_CATEGORIES && catMap[it.categoryId]?.isInvestment != true }
+                .groupBy { dateOf(it.occurredAt) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
+            val noSpend = generateSequence(maxOf(period.start, first ?: today)) { it.plusDays(1) }
+                .takeWhile { it.isBefore(today) && it.isBefore(period.endExclusive) }.count { (everyday[it] ?: 0L) == 0L }
+            MoneyMoves(
+                now.sumOf { it.amountPaise }, top, income, run, maxOf(best, run),
+                periods.take(5).reversed().zip(has.take(5).reversed()),
+                gs.filter { it.savedPaise > 0 && !it.done }.maxByOrNull { it.fraction },
+                if (first == null) 0 else noSpend,
+            )
+        }.catch { emit(null) }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }
 
     /** The first day with a recorded payment: days before it are neither no-spend days nor streak days. */
     val firstPaymentDay: StateFlow<LocalDate?> = repo.observeStorage()

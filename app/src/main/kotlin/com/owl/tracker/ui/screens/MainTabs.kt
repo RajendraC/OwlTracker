@@ -406,6 +406,8 @@ fun HomeScreen(vm: AppViewModel) {
             }
             // Under the calendar: days in a row within the share, and the badges
             streak?.takeIf { showStreak }?.let { st -> item(key = "streak") { StreakCard(st, { vm.go(Screen.STREAKS) }, side) } }
+            // 1.9.48: only the good things this month; hidden when there are none
+            item(key = "money_moves") { MoneyMovesCard(vm, side) }
             // Bills due in the next 30 days, and the goals
             if (showBills) item(key = "bills") { BillsCard(vm, dueSoon, side) }
             if (showGoals) item(key = "goals") { GoalsRow(vm, goals, side) }

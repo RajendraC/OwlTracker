@@ -2,6 +2,9 @@ package com.owl.tracker.ui.screens
 
 import com.owl.tracker.i18n.tr
 import androidx.compose.foundation.background
+import com.owl.tracker.ui.Screen
+import com.owl.tracker.i18n.trn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,6 +161,7 @@ fun StreaksScreen(vm: AppViewModel) {
             Stat(tr("Longest streak"), "${s.info.bestDays} ${dayWord(s.info.bestDays)}", null, Modifier.weight(1f))
         }
         Stat(tr("No-spend days this month"), "🌟 ${s.info.noSpendThisMonth}", tr("Days when nothing went out"), Modifier.fillMaxWidth())
+        InvestingStreak(vm)
         Text(tr("Owl badges · {0} of {1}", s.badges.count { it.earned }, s.badges.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
         if (s.badges.any { it.earned }) Text(tr("Tap a badge you've earned to share it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         s.badges.chunked(3).forEach { row ->
@@ -191,5 +195,78 @@ private fun BadgeTile(b: Badge, modifier: Modifier = Modifier, onShare: (() -> U
         ) { com.owl.tracker.ui.components.Glyph(badgeEmoji(b.id), 34.dp) }
         Text(b.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         Text(if (b.earned) b.earnedText else b.howTo, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+
+/** 1.9.48, on Home: this month's good money moves, only what happened; nothing at all when nothing did. */
+@Composable
+fun MoneyMovesCard(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val mm by vm.moneyMoves.collectAsStateWithLifecycle()
+    val m = mm?.takeIf { it.any } ?: return
+    val purple = androidx.compose.ui.graphics.Color(0xFF6B5BD2)
+    val green = androidx.compose.ui.graphics.Color(0xFF2E7D5B)
+    val amber = androidx.compose.ui.graphics.Color(0xFFB26A00)
+    ClaySurface(RoundedCornerShape(30.dp), modifier.fillMaxWidth(), elevation = 12.dp) {
+        Column(Modifier.clickable(onClickLabel = tr("See your streaks and badges")) { vm.go(Screen.STREAKS) }.testTag("money_moves").padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("✨", fontSize = 30.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Good money moves"), style = MaterialTheme.typography.titleLarge)
+                    Text(tr("This month · the owl is proud"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Ic.chevR, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+            @Composable
+            fun Move(tag: String, emoji: String, tint: androidx.compose.ui.graphics.Color, title: String, sub: String?, pill: String? = null) {
+                Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 18.sp) }
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    }
+                    if (pill != null) Text(pill, style = MaterialTheme.typography.labelMedium, color = tint,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+            }
+            if (m.investedPaise > 0) Move(
+                "moves_invested", "📈", purple, tr("Invested {0}", Money.formatInr(m.investedPaise)),
+                m.topInvestments.joinToString(" · ") { (n, p) -> n + " " + Money.formatInr(p) },
+                if (m.incomePaise > 0) tr("{0}% of income", (m.investedPaise * 100 / m.incomePaise).toInt()) else null,
+            )
+            if (m.investMonths > 1) Move(
+                "moves_invest_streak", "🔥", purple, tr("Investing {0} months in a row", m.investMonths),
+                if (m.investMonths >= m.bestInvestMonths) tr("Your best run so far") else tr("Best: {0} months", m.bestInvestMonths),
+            )
+            m.goal?.let { g -> Move("moves_goal", g.emoji.ifBlank { "🐷" }, green, tr("Saving for {0}", g.name), tr("{0}% of the way there", (g.fraction * 100).toInt())) }
+            if (m.noSpendDays > 0) Move("moves_no_spend", "🌙", amber, trn(m.noSpendDays, "{0} no-spend day", "{0} no-spend days"), tr("Investing doesn't count as spending"))
+        }
+    }
+}
+
+/** 1.9.48, on Streaks: budget months in a row with an investment, and the last five months. */
+@Composable
+fun InvestingStreak(vm: AppViewModel) {
+    val mm by vm.moneyMoves.collectAsStateWithLifecycle()
+    val m = mm ?: return
+    if (m.lastMonths.none { it.second }) return
+    val purple = androidx.compose.ui.graphics.Color(0xFF6B5BD2)
+    ClaySurface(RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), elevation = 8.dp) {
+        Column(Modifier.padding(16.dp).testTag("invest_streak"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Investing streak"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(tr("Best: {0} months", m.bestInvestMonths), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(trn(m.investMonths, "{0} month", "{0} months"), style = MaterialTheme.typography.headlineMedium)
+            Text(tr("A month counts when anything goes into investments"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                m.lastMonths.forEach { (p, on) ->
+                    Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) purple else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Text(p.start.month.getDisplayName(java.time.format.TextStyle.SHORT, com.owl.tracker.i18n.I18n.locale), style = MaterialTheme.typography.labelSmall,
+                            color = if (on) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }

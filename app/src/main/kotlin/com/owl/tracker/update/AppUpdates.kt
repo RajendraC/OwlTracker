@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "1.9.48" to listOf(
+            Item(tr("Investing is a good money move"), tr("Investments no longer break your streak, a no-spend day or a day's share: they show in purple on the calendar but aren't spending. A new Good money moves card on Home cheers what went well this month, and Streaks has an investing streak.")),
+        ),
         "1.9.47" to listOf(
             Item(tr("Household updates, phone to phone"), tr("In a shared household, send your update with Quick Share or Bluetooth straight from Owl Tracker, with no internet. Each person's last update shows at a glance, and on Sunday evening the owl reminds you if you haven't sent yours.")),
         ),
