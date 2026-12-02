@@ -229,10 +229,11 @@ fun MoneyMovesCard(vm: AppViewModel, modifier: Modifier = Modifier) {
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
+            // The share of income goes on the line under, so the title has the whole width with the biggest text
             if (m.investedPaise > 0) Move(
                 "moves_invested", "📈", purple, tr("Invested {0}", Money.formatInr(m.investedPaise)),
-                m.topInvestments.joinToString(" · ") { (n, p) -> n + " " + Money.formatInr(p) },
-                if (m.incomePaise > 0) tr("{0}% of income", (m.investedPaise * 100 / m.incomePaise).toInt()) else null,
+                (listOfNotNull(if (m.incomePaise > 0) tr("{0}% of income", (m.investedPaise * 100 / m.incomePaise).toInt()) else null) +
+                    m.topInvestments.map { (n, p) -> n + " " + Money.formatInr(p) }).joinToString(" · "),
             )
             if (m.investMonths > 1) Move(
                 "moves_invest_streak", "🔥", purple, tr("Investing {0} months in a row", m.investMonths),
