@@ -407,6 +407,7 @@
  "Each coin is {0} · dashed line is the budget": "ಪ್ರತಿ ನಾಣ್ಯ {0} · ಚುಕ್ಕೆ ಗೆರೆ ಬಜೆಟ್",
  "Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.": "ಪ್ರತಿ ದಿನ ಸಾಮಾನ್ಯ {0} ದಿನಕ್ಕೆ ಹೋಲಿಸಿ ತುಂಬುತ್ತದೆ, EMI ಮತ್ತು ಬಾಡಿಗೆ ಹೊರತುಪಡಿಸಿ. ಕೆಂಪು ಮೊತ್ತಗಳು ಮೀರಿದವು.",
  "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.": "ಪ್ರತಿ ದಿನ ತನ್ನ ಖರ್ಚಿನಿಂದ ದಿನಕ್ಕೆ {0}ಗೆ ಹೋಲಿಸಿ ತುಂಬುತ್ತದೆ, ಇದು EMI ಮತ್ತು ಬಾಡಿಗೆಯ ನಂತರದ ಬಜೆಟ್. ಹೂಡಿಕೆಗಳೂ ನೇರಳೆ ಬಣ್ಣದಲ್ಲಿ ಲೆಕ್ಕ. ಕೆಂಪು ಮೊತ್ತಗಳು ಮೀರಿದವು.",
+ "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.": "ಪ್ರತಿ ದಿನ ಅದರ ಖರ್ಚಿನಿಂದ ತುಂಬುತ್ತದೆ, ದಿನಕ್ಕೆ {0} ರಂತೆ, ಅಂದರೆ EMI ಮತ್ತು ಬಾಡಿಗೆಯ ನಂತರದ ಬಜೆಟ್. ಹೂಡಿಕೆಗಳು ನೇರಳೆ ಬಣ್ಣದಲ್ಲಿ ಕಾಣುತ್ತವೆ ಆದರೆ ಖರ್ಚಾಗಿ ಎಣಿಸಲಾಗುವುದಿಲ್ಲ. ಕೆಂಪು ಮೊತ್ತಗಳು ಪಾಲನ್ನು ಮೀರಿವೆ.",
  "Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week": "ಪ್ರತಿ ದಿನ ತನ್ನ ಖರ್ಚಿನಿಂದ ತುಂಬುತ್ತದೆ · ಹಣ ಎಲ್ಲಿ ಹೋಯಿತು ನೋಡಲು ಒಂದು ದಿನ ತಟ್ಟಿ · ವಾರ ತೆರೆಯಲು ಅದರ ಒಟ್ಟು ತಟ್ಟಿ",
  "Each day's spending, EMIs and rent left out, against a usual {0} day": "ಪ್ರತಿ ದಿನದ ಖರ್ಚು, EMI ಮತ್ತು ಬಾಡಿಗೆ ಹೊರತುಪಡಿಸಿ, ಸಾಮಾನ್ಯ {0} ದಿನಕ್ಕೆ ಹೋಲಿಸಿ",
  "Each day's spending, EMIs and rent left out, against its {0} share of the budget": "ಪ್ರತಿ ದಿನದ ಖರ್ಚು, EMI ಮತ್ತು ಬಾಡಿಗೆ ಹೊರತುಪಡಿಸಿ, ಬಜೆಟ್‌ನಲ್ಲಿ ಅದರ {0} ಪಾಲಿಗೆ ಹೋಲಿಸಿ",

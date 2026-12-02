@@ -15,9 +15,14 @@ data class DaySpend(val date: LocalDate, val paise: Long, val fixed: Boolean, va
  */
 enum class DayLevel { FUTURE, NONE, LIGHT, WITHIN, HEAVY, VERY_HEAVY }
 
-/** [investedPaise]: the part that went into investments. It counts like any spending, and is shown in purple. */
+/**
+ * [investedPaise]: the part that went into investments, shown in purple. Since 1.9.48 it isn't spending: it never
+ * takes a day over its share ([level] and [spentPaise] leave it out).
+ */
 data class DayTotal(val date: LocalDate, val paise: Long, val fixedPaise: Long, val level: DayLevel, val investedPaise: Long = 0) {
     val everydayPaise: Long get() = paise - fixedPaise
+    /** Everyday spending without investments: what's measured against the day's share. */
+    val spentPaise: Long get() = everydayPaise - investedPaise
 }
 
 /** One week of a budget month in the calendar: Sunday to Saturday, null for days outside the month. */
@@ -74,7 +79,7 @@ object Weeks {
             val paise = list.sumOf { it.paise }
             val fixed = list.filter { it.fixed }.sumOf { it.paise }
             val invested = list.filter { it.invested && !it.fixed }.sumOf { it.paise }
-            DayTotal(d, paise, fixed, if (d.isAfter(today)) DayLevel.FUTURE else level(paise - fixed, share(d)), invested)
+            DayTotal(d, paise, fixed, if (d.isAfter(today)) DayLevel.FUTURE else level(paise - fixed - invested, share(d)), invested)
         }
     }
 

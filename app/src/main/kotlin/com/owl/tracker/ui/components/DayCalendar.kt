@@ -178,13 +178,14 @@ fun fullColor(full: Float): Color = when {
  * whole share, more went over and the ball is full and red). The same gloss and shadow as [DayCircle].
  */
 @Composable
-fun GlassDay(date: LocalDate, full: Float, fixed: Boolean, today: Boolean, future: Boolean, size: Dp, modifier: Modifier = Modifier, investedShare: Float = 0f, picked: Boolean = false, noSpend: Boolean = false) {
+fun GlassDay(date: LocalDate, full: Float, fixed: Boolean, today: Boolean, future: Boolean, size: Dp, modifier: Modifier = Modifier, investedShare: Float = 0f, picked: Boolean = false, noSpend: Boolean = false, colorFull: Float = full) {
     val brand = LocalBrand.current
     val glass = brand.clay.pressed
     val surface = brand.clay.surface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val level = full.coerceIn(0f, 1f)
-    val color = fullColor(full)
+    // 1.9.48: the colour follows spending only ([colorFull]); investments add purple, never red
+    val color = fullColor(colorFull)
     Box(
         modifier.size(size + 8.dp).drawBehind {
             val r = size.toPx() / 2f
@@ -304,7 +305,7 @@ fun FillLegend(share: DayShare, modifier: Modifier = Modifier, noSpendDays: Int 
             when {
                 share.paise <= 0 && share.fromBudget -> tr("EMIs and rent take the whole budget, so there's no everyday share left")
                 share.paise <= 0 -> tr("Set a monthly budget and each day fills against its share of it")
-                share.fromBudget -> tr("Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.", Money.formatInr(share.paise))
+                share.fromBudget -> tr("Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.", Money.formatInr(share.paise))
                 else -> tr("Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.", Money.formatInr(share.paise))
             },
             style = MaterialTheme.typography.bodySmall, color = muted,
@@ -443,13 +444,17 @@ fun MonthCalendarCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         if (d != null) {
-                            val full = com.owl.tracker.core.Weeks.fullness(d.everydayPaise, share.paise)
-                            val noSpend = com.owl.tracker.core.Streaks.isNoSpend(date, d.paise, firstDay, today)
-                            GlassDay(date, full, d.fixedPaise > 0, date == today, future, 32.dp,
-                                investedShare = if (d.everydayPaise > 0) d.investedPaise.toFloat() / d.everydayPaise else 0f, picked = date == picked, noSpend = noSpend)
-                            // What went that day, under the ball; red when it went over its share, purple ₹0 on a no-spend day
+                            // 1.9.48: investing isn't spending: the ball's colour and the red amount follow spending alone,
+                            // and the purple on top shows what went into investments (filling up to the brim at most)
+                            val full = com.owl.tracker.core.Weeks.fullness(d.spentPaise, share.paise)
+                            val withInvested = com.owl.tracker.core.Weeks.fullness(d.everydayPaise, share.paise)
+                            val noSpend = com.owl.tracker.core.Streaks.isNoSpend(date, d.paise - d.investedPaise, firstDay, today)
+                            GlassDay(date, if (full > 1f) full else withInvested.coerceAtMost(1f), d.fixedPaise > 0, date == today, future, 32.dp,
+                                investedShare = if (d.everydayPaise > 0) d.investedPaise.toFloat() / d.everydayPaise else 0f, picked = date == picked, noSpend = noSpend,
+                                colorFull = full)
+                            // What was spent that day, under the ball; red when it went over its share, purple ₹0 on a no-spend day
                             if (!future) FitText(
-                                if (d.everydayPaise > 0) Money.formatShort(d.everydayPaise) else if (noSpend) "₹0" else "–",
+                                if (d.spentPaise > 0) Money.formatShort(d.spentPaise) else if (noSpend) "₹0" else "–",
                                 Modifier.padding(horizontal = 1.dp).testTag("cal_amount_$date"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
                                 color = if (full > 1f) VERY_HEAVY else if (noSpend) INVESTED else muted, textAlign = TextAlign.Center, minScale = 0.6f,

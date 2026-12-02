@@ -417,7 +417,7 @@
  "Each category's picture now has the owl acting it out: eating noodles, pushing a trolley, driving, filling up, swinging a bat and more. Its face shows how the budget is going.": "",
  "Each coin is {0} · dashed line is the budget": "",
  "Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.": "",
- "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.": "",
+ "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.": "",
  "Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week": "",
  "Each day in Home's calendar now fills like a glass with what you spent against your daily share, with the amount underneath (red if you went over). Tap a day to see its payments. The daily share now leaves out what EMIs and rent take.": "",
  "Each day's spending, EMIs and rent left out, against a usual {0} day": "",

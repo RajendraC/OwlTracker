@@ -407,6 +407,7 @@
  "Each coin is {0} · dashed line is the budget": "ప్రతి నాణెం {0} · చుక్కల గీత బడ్జెట్",
  "Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.": "ప్రతి రోజు మామూలు {0} రోజుతో పోలిస్తే నిండుతుంది, EMI మరియు అద్దె మినహా. ఎరుపు మొత్తాలు దాటినవి.",
  "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.": "ప్రతి రోజు దాని ఖర్చుతో రోజుకు {0}తో పోలిస్తే నిండుతుంది, ఇది EMI మరియు అద్దె తర్వాతి బడ్జెట్. పెట్టుబడులు కూడా ఊదా రంగులో లెక్కిస్తారు. ఎరుపు మొత్తాలు దాటినవి.",
+ "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.": "ప్రతి రోజు దాని ఖర్చుతో నిండుతుంది, రోజుకు {0} చొప్పున, అంటే EMI, అద్దె తర్వాతి బడ్జెట్. పెట్టుబడులు ఊదా రంగులో కనిపిస్తాయి కానీ ఖర్చుగా లెక్కించబడవు. ఎరుపు మొత్తాలు వాటా దాటాయి.",
  "Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week": "ప్రతి రోజు దాని ఖర్చుతో నిండుతుంది · డబ్బు ఎక్కడికి వెళ్లిందో చూడటానికి ఒక రోజును తట్టండి · వారం తెరవడానికి దాని మొత్తాన్ని తట్టండి",
  "Each day's spending, EMIs and rent left out, against a usual {0} day": "ప్రతి రోజు ఖర్చు, EMI మరియు అద్దె మినహా, మామూలు {0} రోజుతో పోలిస్తే",
  "Each day's spending, EMIs and rent left out, against its {0} share of the budget": "ప్రతి రోజు ఖర్చు, EMI మరియు అద్దె మినహా, బడ్జెట్‌లో దాని {0} వాటాతో పోలిస్తే",

@@ -8,7 +8,7 @@ import java.time.temporal.TemporalAdjusters
 enum class DayMark { WITHIN, OVER, NO_SPEND, TODAY, BEFORE }
 
 /**
- * Streaks, worked out from what went out each day (everyday spending: EMIs and rent left out, investments in):
+ * Streaks, worked out from what went out each day (everyday spending: EMIs, rent and investments left out):
  * days in a row within the day's share, weeks in a row within seven days' share, and no-spend days. Days before
  * the first recorded payment don't count either way; today counts once it's over, so the streak ends yesterday.
  */

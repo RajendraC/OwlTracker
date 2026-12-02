@@ -514,7 +514,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val inMonth = counted.filter { val d = dateOf(it.occurredAt); !d.isBefore(period.start) && d.isBefore(period.endExclusive) }
         val everydayBudget = com.owl.tracker.core.Weeks.everydayBudget(overall, FIXED_CATEGORIES.sumOf { b[it] ?: 0L }, inMonth.filter { it.categoryId in FIXED_CATEGORIES }.sumOf { it.amountPaise })
         val share = com.owl.tracker.core.Weeks.dailyShare(everydayBudget, period.days)
-        val everyday = counted.filter { it.categoryId !in FIXED_CATEGORIES }.groupBy { dateOf(it.occurredAt) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
+        // 1.9.48: investing is good money management, not spending: it never breaks a streak or a no-spend day
+        val everyday = counted.filter { it.categoryId !in FIXED_CATEGORIES && catMap[it.categoryId]?.isInvestment != true }.groupBy { dateOf(it.occurredAt) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
         val months = generateSequence(period.previous(s.budgetStartDay)) { it.previous(s.budgetStartDay) }.take(12)
             .takeWhile { first != null && it.endExclusive.isAfter(first) }.toList()
         val info = com.owl.tracker.core.Streaks.compute(everyday, share, first, today, period, months)
@@ -2163,11 +2164,11 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         if (msg == null) say(plain) else messages.tryEmit(msg)
     }
 
-    /** Today's everyday spending so far (EMIs and rent left out, investments in). */
+    /** Today's everyday spending so far (EMIs, rent and, since 1.9.48, investments left out), for the owl's reaction. */
     private suspend fun everydayToday(): Long {
         val catMap = categories.value.associateBy { it.id }
         return repo.transactions(startMs(today()), startMs(today().plusDays(1))).flatMap { it.portions() }
-            .filter { counts(it, catMap) && it.categoryId !in FIXED_CATEGORIES }.sumOf { it.amountPaise }
+            .filter { counts(it, catMap) && it.categoryId !in FIXED_CATEGORIES && catMap[it.categoryId]?.isInvestment != true }.sumOf { it.amountPaise }
     }
 
     /** Today's share of the budget after EMIs and rent are set aside, as Home's calendar works it out; 0 without a budget. */

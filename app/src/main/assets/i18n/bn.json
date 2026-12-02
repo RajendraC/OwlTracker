@@ -407,6 +407,7 @@
  "Each coin is {0} · dashed line is the budget": "প্রতিটি কয়েন {0} · ড্যাশ রেখাটি বাজেট",
  "Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.": "প্রতিটি দিন একটি স্বাভাবিক {0}-এর দিনের তুলনায় ভরে, EMI আর ভাড়া বাদে। লাল অঙ্ক ছাড়িয়েছে।",
  "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.": "প্রতিটি দিন তার খরচে ভরে, দৈনিক {0}-এর তুলনায়, অর্থাৎ EMI আর ভাড়ার পরের বাজেট। বিনিয়োগও গোনা হয়, বেগুনি রঙে। লাল অঙ্ক ছাড়িয়েছে।",
+ "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.": "প্রতিটি দিন তার খরচে ভরে, দিনে {0} হিসেবে, মানে EMI আর ভাড়ার পরের বাজেট। বিনিয়োগ বেগুনি রঙে দেখায় কিন্তু খরচ ধরা হয় না। লাল অঙ্ক ভাগের বেশি গেছে।",
  "Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week": "প্রতিটি দিন খরচ অনুযায়ী ভরে · টাকা কোথায় গেল দেখতে দিনে ট্যাপ করুন · সপ্তাহ খুলতে সপ্তাহের মোটে ট্যাপ করুন",
  "Each day's spending, EMIs and rent left out, against a usual {0} day": "প্রতিদিনের খরচ, EMI আর ভাড়া বাদে, একটি স্বাভাবিক {0}-এর দিনের তুলনায়",
  "Each day's spending, EMIs and rent left out, against its {0} share of the budget": "প্রতিদিনের খরচ, EMI আর ভাড়া বাদে, বাজেটে তার {0}-এর ভাগের তুলনায়",

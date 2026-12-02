@@ -407,6 +407,7 @@
  "Each coin is {0} · dashed line is the budget": "प्रत्येक नाणे {0} · तुटक रेषा म्हणजे बजेट",
  "Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.": "प्रत्येक दिवस नेहमीच्या {0} च्या दिवसाच्या तुलनेत भरतो, EMI आणि भाडे वगळून. लाल रक्कम ओलांडली.",
  "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.": "प्रत्येक दिवस आपल्या खर्चाने भरतो, दररोज {0} च्या तुलनेत, म्हणजे EMI आणि भाड्यानंतरचे बजेट. गुंतवणूकही मोजली जाते, जांभळ्या रंगात. लाल रक्कम ओलांडली.",
+ "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.": "प्रत्येक दिवस त्याच्या खर्चाने भरतो, रोज {0} च्या हिशोबाने, म्हणजे EMI आणि भाड्यानंतरचे बजेट. गुंतवणूक जांभळ्या रंगात दिसते पण खर्च म्हणून मोजली जात नाही. लाल रक्कम वाट्यापेक्षा जास्त गेली.",
  "Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week": "प्रत्येक दिवस खर्चाइतका भरतो · पैसा कुठे गेला ते पाहण्यासाठी दिवसावर टॅप करा · आठवडा उघडण्यासाठी आठवड्याच्या बेरजेवर टॅप करा",
  "Each day's spending, EMIs and rent left out, against a usual {0} day": "प्रत्येक दिवसाचा खर्च, EMI आणि भाडे वगळून, नेहमीच्या {0} च्या दिवसाच्या तुलनेत",
  "Each day's spending, EMIs and rent left out, against its {0} share of the budget": "प्रत्येक दिवसाचा खर्च, EMI आणि भाडे वगळून, बजेटच्या त्याच्या {0} वाट्याच्या तुलनेत",

@@ -407,6 +407,7 @@
  "Each coin is {0} · dashed line is the budget": "हर सिक्का {0} · बिंदु-रेखा बजट है",
  "Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.": "हर दिन एक सामान्य {0} वाले दिन के हिसाब से भरता है, EMI और किराए को छोड़कर। लाल रकम ज़्यादा गई।",
  "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments count too, in purple. Red amounts went over.": "हर दिन अपने ख़र्च से भरता है, रोज़ {0} के हिसाब से, यानी EMI और किराए के बाद का बजट। निवेश भी गिना जाता है, बैंगनी रंग में। लाल रकम हिस्से से ज़्यादा गई।",
+ "Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.": "हर दिन अपने ख़र्च से भरता है, रोज़ {0} के हिसाब से, यानी EMI और किराए के बाद का बजट। निवेश बैंगनी रंग में दिखता है पर ख़र्च नहीं गिना जाता। लाल रकम हिस्से से ज़्यादा गई।",
  "Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week": "हर दिन उतना भरता है जितना ख़र्च हुआ · कोई दिन टैप करें तो दिखेगा कहाँ गया · हफ़्ते का जोड़ टैप करें तो हफ़्ता खुलेगा",
  "Each day's spending, EMIs and rent left out, against a usual {0} day": "हर दिन का ख़र्च, EMI और किराए को छोड़कर, एक सामान्य {0} वाले दिन के मुक़ाबले",
  "Each day's spending, EMIs and rent left out, against its {0} share of the budget": "हर दिन का ख़र्च, EMI और किराए को छोड़कर, बजट के उसके {0} के हिस्से के मुक़ाबले",
