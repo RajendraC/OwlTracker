@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make_widget_owl.py: do not edit by hand. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="true">
+    <item android:drawable="@drawable/wowl_hop_00" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_01" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_02" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_03" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_04" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_05" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_06" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_07" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_08" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_09" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_10" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_11" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_12" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_13" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_14" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_15" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_16" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_17" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_18" android:duration="75" />
+    <item android:drawable="@drawable/wowl_hop_19" android:duration="75" />
+    <item android:drawable="@drawable/wowl_rest" android:duration="100" />
+</animation-list>

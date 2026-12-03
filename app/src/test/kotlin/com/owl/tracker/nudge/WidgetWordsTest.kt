@@ -34,4 +34,33 @@ class WidgetWordsTest {
         assertTrue(WidgetWords.today(snap(40_000, 500), show = true).contains("₹"))
         assertEquals("Over budget", WidgetWords.month(snap(104_000)).bigHidden)
     }
+
+    @Test
+    fun theCardsPastTheMonthKeepAmountsHiddenAndSkipWhenEmpty() {
+        val s = snap(40_000, 500)
+        val x = WidgetExtras(listOf(Triple("Rent", today.plusDays(2), 1_800_000L), Triple("Netflix", today.plusDays(4), 64_900L)), 6, 1_000_000L)
+        val hide: (String) -> String = { OwlWidgets.mask(it) }
+        val c = CardWords.coming(s, x, show = false, m = hide)
+        assertEquals("Rent in 2 days", c.big)
+        assertEquals("Then Netflix", c.say)
+        assertFalse(c.sub, c.sub.any { it.isDigit() && c.sub.indexOf(it) > c.sub.indexOf('₹') && c.sub.indexOf(it) < c.sub.indexOf(" on") })
+        assertEquals("Then Netflix ₹649", CardWords.coming(s, x, show = true, m = { it }).say)
+        val m = CardWords.moves(x, hide)
+        assertEquals("6 days in a row", m.big)
+        assertFalse(m.say.contains("₹"))
+        assertFalse(CardWords.today(s, show = false, m = hide).big.any { it.isDigit() })
+        // Nothing coming up, no streak and nothing invested: those cards are skipped
+        val empty = WidgetExtras(emptyList(), 0, 0)
+        assertFalse(WidgetCards.has(WidgetCard.COMING, s, empty))
+        assertFalse(WidgetCards.has(WidgetCard.MOVES, s, empty))
+        assertTrue(WidgetCards.has(WidgetCard.MONTH, null, null))
+    }
+
+    @Test
+    fun theOwlDozesThroughTheDay() {
+        assertTrue(WidgetOwl.asleep(today.atTime(9, 0)))
+        assertFalse(WidgetOwl.asleep(today.atTime(19, 30)))
+        assertFalse(WidgetOwl.asleep(today.atTime(2, 0)))
+        assertTrue(WidgetOwl.justWoke(today.atTime(18, 20)))
+    }
 }

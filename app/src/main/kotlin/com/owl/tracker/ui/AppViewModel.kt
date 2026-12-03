@@ -2176,6 +2176,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val at = if (daysAgo == 0) now() else day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
         val todayBefore = if (daysAgo == 0) everydayToday() else 0L
         val id = repo.addManual(ImportEngine.manual(amountPaise, merchant, categoryId, at))
+        // 1.9.53: the owl on the month widget hops and waves when you're back on the home screen
+        runCatching { com.owl.tracker.nudge.WidgetOwl.cheer(c.context) }
         closeSheet()
         val name = categories.value.firstOrNull { it.id == categoryId }?.name ?: ""
         val plain = tr("Added {0} to {1}", Money.formatInr(amountPaise), name) + when (daysAgo) {

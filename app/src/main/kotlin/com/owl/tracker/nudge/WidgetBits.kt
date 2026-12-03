@@ -27,6 +27,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.unit.dp
 import com.owl.tracker.R
 import com.owl.tracker.core.Money
@@ -93,9 +95,16 @@ object WidgetWords {
  * pick on 2 Dec). Drawn on a 150 x 150 grid, scaled to [size].
  */
 object WidgetScene {
-    private var owl: Bitmap? = null
+    private var bitmap: Bitmap? = null
 
-    fun draw(context: Context, size: Int, sky: WidgetSky, used: Double): Bitmap {
+    /** A small picture in the ring's lower left, for the cards past the month (1.9.53). */
+    enum class Badge { NONE, CALENDAR, SPROUT }
+
+    /**
+     * [owl] false (1.9.53): the ring and umbrella only, the owl is drawn over it by the home screen (it moves).
+     * [ringColor] for the cards past the month; [day] is the calendar badge's date.
+     */
+    fun draw(context: Context, size: Int, sky: WidgetSky, used: Double, owl: Boolean = true, ringColor: Int? = null, badge: Badge = Badge.NONE, day: Int = 0): Bitmap {
         val n = size.coerceAtLeast(1)
         val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
@@ -106,13 +115,14 @@ object WidgetScene {
         c.drawArc(box, 0f, 360f, false, p)
         val f = if (sky == WidgetSky.STORM) 1.0 else used.coerceIn(0.0, 1.0)
         if (f > 0) {
-            p.color = when (sky) { WidgetSky.SUN -> 0xFF4CAF6A.toInt(); WidgetSky.RAIN -> 0xFFEF9F27.toInt(); WidgetSky.STORM -> 0xFFE24B4A.toInt() }
+            p.color = ringColor ?: when (sky) { WidgetSky.SUN -> 0xFF4CAF6A.toInt(); WidgetSky.RAIN -> 0xFFEF9F27.toInt(); WidgetSky.STORM -> 0xFFE24B4A.toInt() }
             c.drawArc(box, -90f, (f * 360).toFloat().coerceAtMost(359.5f), false, p)
         }
-        val bird = owl ?: BitmapFactory.decodeResource(context.resources, R.drawable.owl_mascot).also { owl = it }
+        badge(c, k, badge, day)
+        val bird = bitmap ?: BitmapFactory.decodeResource(context.resources, R.drawable.owl_mascot).also { bitmap = it }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         if (sky == WidgetSky.SUN) {
-            c.drawBitmap(bird, null, RectF(39 * k, 39 * k, 111 * k, 111 * k), fill)
+            if (owl) c.drawBitmap(bird, null, RectF(39 * k, 39 * k, 111 * k, 111 * k), fill)
             return b
         }
         // The umbrella first (the owl's wing is in front of the stick's foot), then the owl
@@ -129,8 +139,46 @@ object WidgetScene {
             close()
         }
         c.drawPath(canopy, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE24B4A.toInt() })
-        c.drawBitmap(bird, Rect(0, 0, bird.width, bird.height), RectF(42 * k, 52 * k, 106 * k, 116 * k), fill)
+        if (owl) c.drawBitmap(bird, Rect(0, 0, bird.width, bird.height), RectF(42 * k, 52 * k, 106 * k, 116 * k), fill)
         return b
+    }
+
+    private fun badge(c: Canvas, k: Float, badge: Badge, day: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (badge) {
+            Badge.NONE -> {}
+            Badge.CALENDAR -> {
+                // A little calendar page: red top, the day it's due
+                p.color = 0xFFFFFFFF.toInt(); c.drawRoundRect(RectF(4 * k, 104 * k, 38 * k, 142 * k), 6 * k, 6 * k, p)
+                p.color = 0xFFE5533D.toInt(); c.drawRoundRect(RectF(4 * k, 104 * k, 38 * k, 115 * k), 6 * k, 6 * k, p)
+                c.drawRect(RectF(4 * k, 110 * k, 38 * k, 115 * k), p)
+                p.color = 0xFF2B1A10.toInt(); p.textSize = 17 * k; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+                c.drawText("$day", 21 * k, 135 * k, p)
+            }
+            Badge.SPROUT -> {
+                // The money garden's plant (1.9.52)
+                p.color = 0xFF3B6D11.toInt(); p.strokeWidth = 3 * k; p.strokeCap = Paint.Cap.ROUND
+                c.drawLine(22 * k, 142 * k, 22 * k, 118 * k, p)
+                p.color = 0xFF639922.toInt(); c.drawOval(RectF(8 * k, 116 * k, 22 * k, 125 * k), p)
+                p.color = 0xFF97C459.toInt(); c.drawOval(RectF(22 * k, 112 * k, 36 * k, 121 * k), p)
+                p.color = 0xFFEF9F27.toInt(); c.drawCircle(22 * k, 111 * k, 3.5f * k, p)
+            }
+        }
+    }
+
+    /**
+     * Where the moving owl goes over this picture, as padding in [sizeDp] (left, top, right, bottom): the frames are
+     * x 150..1100, y -26..1044 in the owl's units, its 870 box (x 190..1060, y 174..1044) on the ring's owl spot.
+     */
+    fun owlPadding(sky: WidgetSky, sizeDp: Float): FloatArray {
+        val k = sizeDp / 150f
+        val (x0, y0, side) = if (sky == WidgetSky.SUN) Triple(39f, 39f, 72f) else Triple(42f, 52f, 64f)
+        val u = side * k / 870f
+        val left = x0 * k - 40f * u
+        val top = y0 * k - 200f * u
+        val w = 950f * u
+        val h = 1070f * u
+        return floatArrayOf(left, top, sizeDp - left - w, sizeDp - top - h)
     }
 }
 
@@ -160,11 +208,14 @@ object WidgetPrivacy {
 /** The eye on a widget: peek at its amounts, or hide them again (also sent by the alarm after 10 seconds). */
 class WidgetPeekReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // 1.9.53: the owl's hours changed, or a hop is over: draw the widgets again
+        if (intent.action == REFRESH) { OwlWidgets.refreshAsync(context, goAsync()); return }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID || !OwlWidgets.isOurs(context, id)) return
         when (intent.action) {
             PEEK -> WidgetPrivacy.peek(context, id)
             HIDE -> WidgetPrivacy.hide(context, id)
+            NEXT -> WidgetCards.next(context, id)
             else -> return
         }
         OwlWidgets.refreshAsync(context, goAsync())
@@ -173,6 +224,8 @@ class WidgetPeekReceiver : BroadcastReceiver() {
     companion object {
         const val PEEK = "com.owl.tracker.widget.PEEK"
         const val HIDE = "com.owl.tracker.widget.HIDE"
+        const val NEXT = "com.owl.tracker.widget.NEXT"
+        const val REFRESH = "com.owl.tracker.widget.REFRESH"
     }
 }
 
@@ -186,8 +239,12 @@ class WidgetSetupActivity : ComponentActivity() {
         val id = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID) ?: AppWidgetManager.INVALID_APPWIDGET_ID
         setResult(RESULT_CANCELED)
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID || !OwlWidgets.isOurs(this, id)) { finish(); return }
+        // 1.9.53: the month widget's cards, all four unless the person unticks some
+        val month = runCatching { AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.className == BudgetWidget::class.java.name }.getOrDefault(false)
+        val picked = androidx.compose.runtime.mutableStateListOf<WidgetCard>().apply { addAll(WidgetCards.chosen(this@WidgetSetupActivity, id)) }
         fun done(show: Boolean) {
             WidgetPrivacy.setAlwaysShow(this, id, show)
+            if (month) WidgetCards.choose(this, id, picked)
             OwlWidgets.refreshAsync(this)
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
             finish()
@@ -199,8 +256,25 @@ class WidgetSetupActivity : ComponentActivity() {
                     icon = { com.owl.tracker.ui.components.OwlMark(44.dp) },
                     title = { Text(tr("Show amounts on this widget?")) },
                     text = {
-                        Text(tr("Anyone who sees your home screen sees this widget. Hidden amounts show as dots; tap the eye to see them for a few seconds. The owl still says how it's going."),
-                            style = MaterialTheme.typography.bodyMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("Anyone who sees your home screen sees this widget. Hidden amounts show as dots; tap the eye to see them for a few seconds. The owl still says how it's going."),
+                                style = MaterialTheme.typography.bodyMedium)
+                            if (month) {
+                                Text(tr("Cards on this widget"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
+                                for ((c, label) in listOf(WidgetCard.MONTH to tr("The month"), WidgetCard.TODAY to tr("Today"), WidgetCard.COMING to tr("Coming up"), WidgetCard.MOVES to tr("Good money moves"))) {
+                                    val on = c in picked
+                                    androidx.compose.foundation.layout.Row(
+                                        Modifier.fillMaxWidth().toggleable(value = on, enabled = c != WidgetCard.MONTH, role = androidx.compose.ui.semantics.Role.Checkbox) {
+                                            if (it) picked.add(c) else picked.remove(c)
+                                        }.testTag("widget_card_${c.key}"),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    ) {
+                                        androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null, enabled = c != WidgetCard.MONTH)
+                                        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+                                    }
+                                }
+                            }
+                        }
                     },
                     confirmButton = {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

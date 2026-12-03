@@ -673,6 +673,21 @@ class StoreScreenshots {
                     render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sn, 0), 360, 160, "99w_widget_month_${sky}_shown")
                     render(com.owl.tracker.nudge.OwlWidgets.todayViews(app, sn, 0), 170, 160, "99w_widget_today_${sky}_shown")
                 }
+                // 1.9.53: each card of the month widget, and the owl asleep (its first frame; the home screen moves it)
+                val x = com.owl.tracker.nudge.WidgetExtras(
+                    listOf(Triple("Rent", today.plusDays(2), 1_800_000L), Triple("Netflix", today.plusDays(4), 64_900L), Triple("Groww SIP", today.plusDays(6), 1_000_000L)),
+                    6, 1_000_000L,
+                )
+                val sun = states.first().second
+                for (shown in listOf(false, true)) {
+                    com.owl.tracker.nudge.WidgetPrivacy.setAlwaysShow(app, 0, shown)
+                    val how = if (shown) "shown" else "hidden"
+                    for (c in com.owl.tracker.nudge.WidgetCard.entries) {
+                        render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sun, 0, x, c), 360, 160, "99w_widget_card_${c.key}_$how")
+                    }
+                }
+                render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sun, 0, x, com.owl.tracker.nudge.WidgetCard.MONTH, com.owl.tracker.nudge.WidgetOwl.Mode.SLEEP, java.time.LocalDate.now().atTime(9, 0)), 360, 160, "99w_widget_owl_asleep")
+                render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, states[1].second, 0, x, com.owl.tracker.nudge.WidgetCard.MONTH, com.owl.tracker.nudge.WidgetOwl.Mode.BLINK, java.time.LocalDate.now().atTime(19, 0)), 360, 160, "99w_widget_owl_evening_rain")
                 com.owl.tracker.nudge.WidgetPrivacy.forget(app, intArrayOf(0))
             }
             section("streaks") {

@@ -1,14 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 1.9.51, the month widget (4x2): the month's weather as the sky, the owl in the budget ring (holding its
-     umbrella when it rains), what's left, today's share and a line from the owl; an eye to peek at hidden amounts. -->
+     umbrella when it rains), what's left, today's share and a line from the owl; an eye to peek at hidden amounts.
+     1.9.53: cards one at a time (the arrow goes to the next, dots say which), the owl alive (the home screen plays
+     the app's own owl frames: a blink, asleep by day, a hop after adding, waking in the evening), rain that falls. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/widget_sky_sun">
+    <ProgressBar android:id="@+id/widget_rain" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_rain"
+        android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="2000dp" android:maxHeight="2000dp"
+        android:visibility="gone" android:importantForAccessibility="no" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp">
-        <ImageView android:id="@+id/widget_scene" android:layout_width="132dp" android:layout_height="132dp"
-            android:contentDescription="@null" android:scaleType="fitCenter" />
+        <FrameLayout android:layout_width="132dp" android:layout_height="132dp">
+            <ImageView android:id="@+id/widget_scene" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:contentDescription="@null" android:scaleType="fitCenter" />
+            <FrameLayout android:id="@+id/widget_owl_box" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:importantForAccessibility="noHideDescendants">
+                <ProgressBar android:id="@+id/widget_owl_blink" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_blink"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" />
+                <ProgressBar android:id="@+id/widget_owl_sleep" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_sleep"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_hop" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_hop"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_wake" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_wake"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+            </FrameLayout>
+        </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:layout_marginStart="8dp" android:layout_marginEnd="40dp" android:orientation="vertical">
             <TextView android:id="@+id/widget_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -24,9 +47,16 @@
                 android:textColor="#FF5A2F14" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" />
         </LinearLayout>
     </LinearLayout>
-    <ImageView android:id="@+id/widget_eye" android:layout_width="36dp" android:layout_height="36dp"
-        android:layout_gravity="top|end" android:layout_margin="8dp" android:padding="8dp"
-        android:background="@drawable/widget_eye_bg" android:src="@drawable/ic_widget_eye" android:contentDescription="Show amounts" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|end" android:layout_marginTop="8dp" android:layout_marginEnd="9dp" android:orientation="vertical">
+        <ImageView android:id="@+id/widget_next" android:layout_width="34dp" android:layout_height="34dp" android:layout_marginBottom="6dp"
+            android:padding="9dp" android:background="@drawable/widget_eye_bg" android:src="@drawable/ic_widget_next" android:contentDescription="Next card" />
+        <ImageView android:id="@+id/widget_eye" android:layout_width="34dp" android:layout_height="34dp"
+            android:padding="8dp" android:background="@drawable/widget_eye_bg" android:src="@drawable/ic_widget_eye" android:contentDescription="Show amounts" />
+    </LinearLayout>
+    <ImageView android:id="@+id/widget_dots" android:layout_width="60dp" android:layout_height="8dp"
+        android:layout_gravity="bottom|start" android:layout_marginStart="44dp" android:layout_marginBottom="6dp"
+        android:contentDescription="@null" android:scaleType="fitStart" />
     <TextView android:id="@+id/widget_add" android:layout_width="34dp" android:layout_height="34dp"
         android:layout_gravity="bottom|end" android:layout_margin="9dp"
         android:background="@drawable/widget_add" android:gravity="center"

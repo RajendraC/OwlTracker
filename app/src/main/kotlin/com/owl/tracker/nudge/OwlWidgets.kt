@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 /** The big widget: the budget ring, what went out this month, what's left, and today. */
 class BudgetWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = OwlWidgets.refreshAsync(context, goAsync())
-    override fun onDeleted(context: Context, ids: IntArray) = WidgetPrivacy.forget(context, ids)
+    override fun onDeleted(context: Context, ids: IntArray) { WidgetPrivacy.forget(context, ids); WidgetCards.forget(context, ids) }
 }
 
 /** The small widget: today against its share, and a button to add cash. */
@@ -62,8 +62,14 @@ object OwlWidgets {
         val settings = app.container.repo.settings()
         val snapshot = if (settings.onboarded) MonthSnapshot.load(app.container.repo, app.container.clock) else null
         val manager = AppWidgetManager.getInstance(context)
+        val budgetIds = ids(context, BudgetWidget::class.java)
+        val extras = if (snapshot != null && budgetIds.isNotEmpty()) runCatching { WidgetExtras.load(app, snapshot) }.getOrNull() else null
+        // 1.9.53: what the owl does this time (once for all widgets), and when to draw them again
+        val now = java.time.LocalDateTime.now(app.container.clock)
+        val owl = if (budgetIds.isEmpty()) WidgetOwl.Mode.BLINK else WidgetOwl.mode(context, now)
+        if (budgetIds.isNotEmpty()) WidgetOwl.schedule(context, now, owl)
         // 1.9.51: each widget has its own privacy (and its own peek), so each is drawn on its own
-        for (id in ids(context, BudgetWidget::class.java)) manager.updateAppWidget(id, budgetViews(context, snapshot, id))
+        for (id in budgetIds) manager.updateAppWidget(id, budgetViews(context, snapshot, id, extras, owl = owl, now = now))
         for (id in ids(context, TodayWidget::class.java)) manager.updateAppWidget(id, todayViews(context, snapshot, id))
     }
 
@@ -96,23 +102,91 @@ object OwlWidgets {
         return showing
     }
 
-    fun budgetViews(context: Context, s: MonthSnapshot?, id: Int = 0): RemoteViews {
+    /** The next card's arrow. */
+    private fun nextCard(context: Context, id: Int): PendingIntent {
+        val i = Intent(context, WidgetPeekReceiver::class.java).setAction(WidgetPeekReceiver.NEXT).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        return PendingIntent.getBroadcast(context, 7500 + id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** The dots under the ring: one long dot for the card on show. */
+    private fun dots(context: Context, count: Int, at: Int, ink: Int): Bitmap {
+        val d = context.resources.displayMetrics.density
+        val b = Bitmap.createBitmap((60 * d).toInt().coerceAtLeast(1), (8 * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        var x = 1 * d
+        for (i in 0 until count) {
+            p.color = if (i == at) ink else (ink and 0x00FFFFFF) or 0x55000000
+            val w = if (i == at) 14 * d else 6 * d
+            c.drawRoundRect(RectF(x, 1 * d, x + w, 7 * d), 3 * d, 3 * d, p)
+            x += w + 5 * d
+        }
+        return b
+    }
+
+    /**
+     * The month widget. 1.9.53: [card] the one to draw (else this widget's page), [x] what the cards past the month
+     * need, [owl] what the owl does, [now] for the owl's hours.
+     */
+    fun budgetViews(
+        context: Context, s: MonthSnapshot?, id: Int = 0, x: WidgetExtras? = null, card: WidgetCard? = null,
+        owl: WidgetOwl.Mode = WidgetOwl.Mode.BLINK, now: java.time.LocalDateTime? = null,
+    ): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_budget)
         v.setOnClickPendingIntent(R.id.widget_root, open(context, Nudges.OPEN_HOME, 7101))
         v.setOnClickPendingIntent(R.id.widget_add, open(context, Nudges.OPEN_ADD, 7104))
         val show = v.privacy(context, id, s)
         val dp = context.resources.displayMetrics.density
         val size = (132 * dp).toInt()
+        val cards = WidgetCards.showing(context, id, s, x)
+        val page = if (card != null) cards.indexOf(card).coerceAtLeast(0) else Math.floorMod(WidgetCards.page(context, id), cards.size)
+        val on = card ?: cards[page]
         val sky = if (s == null) WidgetSky.SUN else WidgetWords.sky(s)
-        v.setInt(R.id.widget_root, "setBackgroundResource", when (sky) {
-            WidgetSky.RAIN -> R.drawable.widget_sky_rain
-            WidgetSky.STORM -> R.drawable.widget_sky_storm
+        // The month card wears the month's weather; the others have their own colour (the mock-up of 3 Dec)
+        val cardSky = if (on == WidgetCard.MONTH) sky else WidgetSky.SUN
+        v.setInt(R.id.widget_root, "setBackgroundResource", when {
+            on == WidgetCard.TODAY -> R.drawable.widget_card_today
+            on == WidgetCard.COMING -> R.drawable.widget_card_coming
+            on == WidgetCard.MOVES -> R.drawable.widget_card_moves
+            sky == WidgetSky.RAIN -> R.drawable.widget_sky_rain
+            sky == WidgetSky.STORM -> R.drawable.widget_sky_storm
             else -> R.drawable.widget_sky_sun
         })
-        val light = sky == WidgetSky.STORM
+        val light = on == WidgetCard.MONTH && sky == WidgetSky.STORM
         val ink = if (light) 0xFFFFF4E2.toInt() else 0xFF2B1A10.toInt()
         v.setTextColor(R.id.widget_label, ink); v.setTextColor(R.id.widget_spent, ink); v.setTextColor(R.id.widget_left, ink)
-        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, sky, if (s != null && s.overall > 0) s.used else 0.0))
+        // The rain falls on a rainy or stormy month
+        v.setViewVisibility(R.id.widget_rain, if (on == WidgetCard.MONTH && sky != WidgetSky.SUN) android.view.View.VISIBLE else android.view.View.GONE)
+        // Next card and the dots, when there's more than one
+        val many = cards.size > 1
+        v.setViewVisibility(R.id.widget_next, if (many) android.view.View.VISIBLE else android.view.View.GONE)
+        v.setViewVisibility(R.id.widget_dots, if (many) android.view.View.VISIBLE else android.view.View.GONE)
+        if (many) {
+            v.setOnClickPendingIntent(R.id.widget_next, nextCard(context, id))
+            v.setContentDescription(R.id.widget_next, tr("Next card"))
+            v.setImageViewBitmap(R.id.widget_dots, dots(context, cards.size, page, ink))
+        }
+        // The picture: the ring (its meaning by card) and a badge; the owl moves over it
+        val used = when (on) {
+            WidgetCard.MONTH -> if (s != null && s.overall > 0) s.used else 0.0
+            WidgetCard.TODAY -> if (s != null && s.dayShare > 0) s.todaySpent.toDouble() / s.dayShare else 0.0
+            WidgetCard.COMING -> x?.coming?.firstOrNull()?.let { (_, d, _) -> s?.let { 1.0 - (java.time.temporal.ChronoUnit.DAYS.between(it.today, d).coerceIn(0, 7) / 7.0) } } ?: 0.0
+            WidgetCard.MOVES -> ((x?.streakDays ?: 0).coerceAtMost(7) / 7.0).let { if (it <= 0 && (x?.invested ?: 0) > 0) 1.0 else it }
+        }
+        val ringColor = when (on) {
+            WidgetCard.MONTH -> null
+            WidgetCard.TODAY -> when { used <= 0.8 -> 0xFF4CAF6A.toInt(); used <= 1.0 -> 0xFFEF9F27.toInt(); else -> 0xFFE24B4A.toInt() }
+            WidgetCard.COMING -> 0xFFEF9F27.toInt()
+            WidgetCard.MOVES -> 0xFF4CAF6A.toInt()
+        }
+        val badge = when (on) { WidgetCard.COMING -> WidgetScene.Badge.CALENDAR; WidgetCard.MOVES -> WidgetScene.Badge.SPROUT; else -> WidgetScene.Badge.NONE }
+        val due = x?.coming?.firstOrNull()?.second?.dayOfMonth ?: 0
+        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, cardSky, used, owl = false, ringColor = ringColor, badge = badge, day = due))
+        val pad = WidgetScene.owlPadding(cardSky, 132f)
+        v.setViewPadding(R.id.widget_owl_box, (pad[0] * dp).toInt(), (pad[1] * dp).toInt(), (pad[2] * dp).toInt(), (pad[3] * dp).toInt())
+        for ((view, mode) in listOf(R.id.widget_owl_blink to WidgetOwl.Mode.BLINK, R.id.widget_owl_sleep to WidgetOwl.Mode.SLEEP, R.id.widget_owl_hop to WidgetOwl.Mode.HOP, R.id.widget_owl_wake to WidgetOwl.Mode.WAKE)) {
+            v.setViewVisibility(view, if (mode == owl) android.view.View.VISIBLE else android.view.View.GONE)
+        }
         if (s == null) {
             v.setTextViewText(R.id.widget_label, tr("Owl Tracker"))
             v.setTextViewText(R.id.widget_spent, tr("Set up"))
@@ -120,11 +194,24 @@ object OwlWidgets {
             v.setTextViewText(R.id.widget_say, tr("Hello! I'll keep watch over your month."))
             return v
         }
-        val w = WidgetWords.month(s)
-        v.setTextViewText(R.id.widget_label, w.header)
-        v.setTextViewText(R.id.widget_spent, if (show) w.big else w.bigHidden)
-        v.setTextViewText(R.id.widget_left, if (show) w.sub else mask(w.sub))
-        v.setTextViewText(R.id.widget_say, w.say)
+        val m: (String) -> String = { if (show) it else mask(it) }
+        val words = when {
+            on == WidgetCard.TODAY -> CardWords.today(s, show, m)
+            on == WidgetCard.COMING && x != null -> CardWords.coming(s, x, show, m)
+            on == WidgetCard.MOVES && x != null -> CardWords.moves(x, m)
+            else -> WidgetWords.month(s).let { w -> CardWords.Card(w.header, if (show) w.big else w.bigHidden, m(w.sub), w.say) }
+        }
+        v.setTextViewText(R.id.widget_label, words.header)
+        v.setTextViewText(R.id.widget_spent, words.big)
+        v.setTextViewText(R.id.widget_left, words.sub)
+        v.setViewVisibility(R.id.widget_left, if (words.sub.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+        // The owl's hours: asleep through the day, and a word when it wakes in the evening
+        val say = when {
+            on == WidgetCard.MONTH && now != null && WidgetOwl.asleep(now) && owl == WidgetOwl.Mode.SLEEP -> tr("Owl's dozing. {0}", words.say)
+            on == WidgetCard.MONTH && now != null && WidgetOwl.justWoke(now) -> tr("Evening! Anything to log?")
+            else -> words.say
+        }
+        v.setTextViewText(R.id.widget_say, say)
         return v
     }
 
