@@ -182,7 +182,7 @@ object CardWords {
             show -> tr("Then {0} {1}", then.first, Money.formatInr(then.third))
             else -> tr("Then {0}", then.first)
         }
-        return Card(if (week > 0) tr("Coming up · {0} this week", week) else tr("Coming up"), big, m(tr("{0} on {1}", Money.formatInr(paise), short(due))), say)
+        return Card(if (week > 0) tr("Coming up · {0} this week", week) else tr("Coming up"), big, tr("{0} on {1}", m(Money.formatInr(paise)), short(due)), say)
     }
 
     fun moves(x: WidgetExtras, m: (String) -> String): Card {
