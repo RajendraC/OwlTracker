@@ -119,4 +119,5 @@ jobs:
           gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
             --title "Raw emulator captures ($TAG)" \
             --notes "Raw emulator captures from run $GITHUB_RUN_ID. Made-up demo data. Not an app release." \
-            "${files[@]}"
+            "${files[@]}" \
+            || gh release upload "$TAG" --clobber "${files[@]}"   # the old one couldn't be deleted (3 Dec): replace its files
