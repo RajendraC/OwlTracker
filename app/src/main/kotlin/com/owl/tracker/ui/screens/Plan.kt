@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -362,11 +363,12 @@ fun GoalsTab(vm: AppViewModel) {
         }
         val tiles: List<Goal?> = goals + if (goals.size < Goals.MAX) listOf(null) else emptyList()
         tiles.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { g ->
-                    if (g != null) GoalTile(vm, g, today, Modifier.weight(1f).fillMaxHeight())
+            // 1.9.54: both tiles as tall as the taller one, measured for real (IntrinsicSize cut "+ Put in" off when a name wrapped)
+            EqualHeightPair(pair.map { g ->
+                @Composable { m: Modifier ->
+                    if (g != null) GoalTile(vm, g, today, m)
                     else Box(
-                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 160.dp).clip(RoundedCornerShape(22.dp))
+                        m.heightIn(min = 160.dp).clip(RoundedCornerShape(22.dp))
                             .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
                             .clickable { vm.openSheet(Sheet.GoalEdit(null)) }.testTag("goal_new"),
                         contentAlignment = Alignment.Center,
@@ -377,8 +379,7 @@ fun GoalsTab(vm: AppViewModel) {
                         }
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
+            })
         }
         Text(tr("Goals are kept on your phone (and in your backups). The money stays in your bank; the jar tracks what you set aside."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -439,4 +440,23 @@ fun GoalAddSheet(vm: AppViewModel, id: String, suggest: Long) {
     )
     val p = (amount.toLongOrNull() ?: 0) * 100
     Button(onClick = { vm.addToGoal(id, p) }, enabled = p > 0, modifier = Modifier.fillMaxWidth().testTag("goal_add_save")) { Text(tr("Add to the jar")) }
+}
+
+/**
+ * Two tiles side by side, each half the width, both as tall as the taller one (1.9.54). Measures each tile's real
+ * height first, so wrapped names and big text never push a tile's bottom out of sight.
+ */
+@Composable
+private fun EqualHeightPair(tiles: List<@Composable (Modifier) -> Unit>, gap: androidx.compose.ui.unit.Dp = 10.dp) {
+    androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { c ->
+        val g = gap.roundToPx()
+        val w = ((c.maxWidth - g) / 2).coerceAtLeast(0)
+        val loose = androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w)
+        val h = tiles.mapIndexed { i, t -> subcompose("m$i") { Box(Modifier.clearAndSetSemantics {}) { t(Modifier) } }.maxOfOrNull { it.measure(loose).height } ?: 0 }.maxOrNull() ?: 0
+        val fixed = androidx.compose.ui.unit.Constraints.fixed(w, h)
+        val placed = tiles.mapIndexed { i, t -> subcompose("f$i") { t(Modifier.fillMaxSize()) }.map { it.measure(fixed) } }
+        layout(c.maxWidth, h) {
+            placed.forEachIndexed { i, ps -> ps.forEach { it.placeRelative(i * (w + g), 0) } }
+        }
+    }
 }
