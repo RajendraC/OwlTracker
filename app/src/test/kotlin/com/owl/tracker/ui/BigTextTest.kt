@@ -1,6 +1,7 @@
 package com.owl.tracker.ui
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import com.owl.tracker.TestApp
 import com.owl.tracker.core.SmsMessage
 import com.owl.tracker.sampleInbox
@@ -108,6 +109,18 @@ class BigTextTest {
         back()
         screen("The month's budget") { tapTag("edit_month_budget"); waitForTag("month_slider_end") }
         back()
+        // 1.9.54: a goal whose name wraps; its "+ Put in" must sit inside its tile (it was cut off on the user's phone)
+        screen("Budgets, goals") {
+            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[AppViewModel::class.java]
+            runOnUiThread { vm.saveGoal(null, "Cricket Kit Bag for the weekend", "🏏", 2_500_00, vm.today().plusMonths(3)) }
+            waitUntil(5_000) { vm.goals.value.isNotEmpty() }
+            tapTag("budgets_goals")
+            val id = vm.goals.value.first().id
+            waitForTag("goal_add_$id")
+            val tile = onNodeWithTag("goal_$id").fetchSemanticsNode().boundsInRoot
+            val put = onNodeWithTag("goal_add_$id").fetchSemanticsNode().boundsInRoot
+            if (put.bottom > tile.bottom + 0.5f) found += "Budgets, goals: '+ Put in' runs past the bottom of its tile"
+        }
         screen("More") { tapTag("tab_more"); tapTag("open_tools"); waitForTag("open_rules") }
         screen("Settings") { tapText("Settings"); waitForTag("theme_choice") }
         back()
