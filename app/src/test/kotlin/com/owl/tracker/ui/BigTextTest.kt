@@ -2,6 +2,7 @@ package com.owl.tracker.ui
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import com.owl.tracker.TestApp
 import com.owl.tracker.core.SmsMessage
 import com.owl.tracker.sampleInbox
@@ -111,15 +112,19 @@ class BigTextTest {
         back()
         // 1.9.54: a goal whose name wraps; its "+ Put in" must sit inside its tile (it was cut off on the user's phone)
         screen("Budgets, goals") {
-            val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[AppViewModel::class.java]
-            runOnUiThread { vm.saveGoal(null, "Cricket Kit Bag for the weekend", "🏏", 2_500_00, vm.today().plusMonths(3)) }
-            waitUntil(5_000) { vm.goals.value.isNotEmpty() }
             tapTag("budgets_goals")
-            val id = vm.goals.value.first().id
-            waitForTag("goal_add_$id")
+            tapTag("goal_new")
+            waitForTag("goal_name")
+            onNodeWithTag("goal_name").performTextInput("Cricket Kit Bag for the weekend")
+            onNodeWithTag("goal_target").performTextInput("2500")
+            tapTag("goal_save")
+            val tag = androidx.compose.ui.semantics.SemanticsProperties.TestTag
+            val put = androidx.compose.ui.test.SemanticsMatcher("a goal's Put in") { n -> n.config.getOrNull(tag)?.let { it.startsWith("goal_add_") && it != "goal_add_amount" } == true }
+            waitUntil(10_000) { onAllNodes(put).fetchSemanticsNodes().isNotEmpty() }
+            val button = onAllNodes(put).fetchSemanticsNodes().first()
+            val id = button.config[tag].removePrefix("goal_add_")
             val tile = onNodeWithTag("goal_$id").fetchSemanticsNode().boundsInRoot
-            val put = onNodeWithTag("goal_add_$id").fetchSemanticsNode().boundsInRoot
-            if (put.bottom > tile.bottom + 0.5f) found += "Budgets, goals: '+ Put in' runs past the bottom of its tile"
+            if (button.boundsInRoot.bottom > tile.bottom + 0.5f) found += "Budgets, goals: '+ Put in' runs past the bottom of its tile"
         }
         screen("More") { tapTag("tab_more"); tapTag("open_tools"); waitForTag("open_rules") }
         screen("Settings") { tapText("Settings"); waitForTag("theme_choice") }
