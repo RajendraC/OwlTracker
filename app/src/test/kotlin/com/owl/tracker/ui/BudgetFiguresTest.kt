@@ -34,20 +34,15 @@ class BudgetFiguresTest {
             tapTag("import_continue")
             setMonthlyTotal("10000")
             tapTag("save_budget")
-            waitForTag("figures")
-
-            // Over for the month, no category budget over: the biggest category, never "None"
-            onNodeWithTag("figure_over").assertTextContains("Biggest")
+            // 2.2: spent is the big number; over for the month says so under it
+            waitForTag("figure_spent")
+            onNodeWithTag("budget_line").assertTextContains("Over by", substring = true)
 
             // Spent → this month's money out in Activity
             tapTag("figure_spent")
             waitForTag("search")
             back()
-            waitForTag("figures")
-
-            // The biggest category → opened right there in "Where it went"
-            tapTag("figure_over")
-            waitForTag("ring_up")
+            waitForTag("figure_spent")
 
             // The budget's pencil edits it
             waitForTag("edit_budget")

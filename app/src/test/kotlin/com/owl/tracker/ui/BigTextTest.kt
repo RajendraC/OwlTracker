@@ -74,7 +74,7 @@ class BigTextTest {
         tapTag("save_budget")
         waitForTag("budget_hero")
 
-        screen("Home") { waitForTag("figures") }
+        screen("Home") { waitForTag("figure_spent") }
         screen("Home, over budget") { waitForTag("budget_line") }
         screen("Home, what's changing") {
             // An owl's note (a row that scrolls sideways): tapped by its action; the text check below looks at all of it

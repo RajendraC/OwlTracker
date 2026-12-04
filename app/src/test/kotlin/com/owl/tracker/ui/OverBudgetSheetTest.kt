@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.owl.tracker.TestApp
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.assertTextEquals
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -37,19 +38,19 @@ class OverBudgetSheetTest {
             tapTag("import_continue")
             setMonthlyTotal("10000")
             tapTag("save_budget")
-            waitForTag("figures")
+            waitForTag("figure_spent")
 
             // A ₹1 budget on the two biggest categories: both are over
             val top = waitUntilValue { vm.dashboard.value?.byCategory?.take(2)?.takeIf { it.size == 2 } }
             runOnUiThread { top.forEach { vm.saveBudget(it.category.id, 100L) } }
-            waitForTag("over_line")
-            onAllNodesWithTag("over_banner").assertCountEquals(0)
-            onNodeWithTag("over_line").assertTextContains("${top[0].category.name} and ${top[1].category.name} are over")
-            onNodeWithTag("figure_over").assertTextContains("2 categories")
+            // 2.2: one pill names the category furthest over, "+1" for the other; no row under the card
             waitForTag("figure_badge")
+            onAllNodesWithTag("over_line").assertCountEquals(0)
+            onNodeWithTag("figure_over").assertTextContains(" over", substring = true)
+            onNodeWithTag("figure_badge").assertTextEquals("+1")
 
-            // The line opens the sheet; See where it went goes to that category's payments
-            tapTag("over_line")
+            // The pill opens the sheet; See where it went goes to that category's payments
+            tapTag("figure_over")
             waitForTag("over_sheet")
             waitForTag("over_row_" + top[0].category.id)
             waitForTag("over_row_" + top[1].category.id)
@@ -57,8 +58,8 @@ class OverBudgetSheetTest {
             waitForTag("search")
             compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
-            // The figure opens it too; Adjust budget opens that budget
-            waitForTag("figures")
+            // Again; Adjust budget opens that budget
+            waitForTag("figure_over")
             tapTag("figure_over")
             waitForTag("over_sheet")
             tapTag("over_adjust_" + top[1].category.id)

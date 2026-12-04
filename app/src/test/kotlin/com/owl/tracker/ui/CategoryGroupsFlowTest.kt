@@ -76,7 +76,7 @@ class CategoryGroupsFlowTest {
         setUpWithSms()
         with(compose) {
             fun noRecent() = assertTrue("Recent is shown", runCatching { waitForTag("recent", 1_500) }.isFailure)
-            waitForTag("figures")
+            waitForTag("figure_spent")
             noRecent()
             tapTag("cat_food")
             waitForTag("ring_up")

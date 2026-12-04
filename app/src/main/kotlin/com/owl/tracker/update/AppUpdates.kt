@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.2" to listOf(
+            Item(tr("Spent first, and a shorter card"), tr("The budget card now shows what you've spent as the big number, with what's left and the amount a day on one line. A category over its budget shows as one red label (with +2 or +3 when there are more), and the Over budget and Could save boxes are gone.")),
+        ),
         "2.1" to listOf(
             Item(tr("A calmer budget card"), tr("The budget card now leads with what's left, says the amount a day once, and shows how the month is going and what's set aside for goals as two small labels. Your streak and what you've invested sit at the bottom of the calendar, and each opens its own page.")),
         ),
