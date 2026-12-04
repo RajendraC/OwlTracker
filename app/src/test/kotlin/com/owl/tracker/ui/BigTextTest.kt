@@ -119,7 +119,7 @@ class BigTextTest {
             onNodeWithTag("goal_target").performTextInput("2500")
             tapTag("goal_save")
             val tag = androidx.compose.ui.semantics.SemanticsProperties.TestTag
-            val put = androidx.compose.ui.test.SemanticsMatcher("a goal's Put in") { n -> n.config.getOrNull(tag)?.let { it.startsWith("goal_add_") && it != "goal_add_amount" } == true }
+            val put = androidx.compose.ui.test.SemanticsMatcher("a goal's Put in") { n -> val t: String? = n.config.getOrElseNullable(tag) { null }; t != null && t.startsWith("goal_add_") && t != "goal_add_amount" }
             waitUntil(10_000) { onAllNodes(put).fetchSemanticsNodes().isNotEmpty() }
             val button = onAllNodes(put).fetchSemanticsNodes().first()
             val id = button.config[tag].removePrefix("goal_add_")
