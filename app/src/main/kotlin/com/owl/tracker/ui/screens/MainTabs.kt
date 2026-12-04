@@ -277,7 +277,7 @@ fun HomeScreen(vm: AppViewModel) {
         (if (notes.isNotEmpty()) 1 else 0) + homeEvents.size +
         (if (access is Access.Trial || !access.canEdit) 1 else 0) +
         (if (settings?.sampleData == true) 1 else 0) + (if (settings?.smsEnabled == false && settings?.sampleData != true) 1 else 0) +
-        (if (dash.over.isNotEmpty()) 1 else 0) + (if (calendar != null) 1 else 0) + (if (calendar != null && dash.isCurrent) 1 else 0) +
+        (if (dash.over.isNotEmpty()) 1 else 0) + (if (calendar != null) 1 else 0) +
         (if (pickedTotal != null && weekMode) 1 else 0)
     // The list runs up behind the status bar: once the header has gone, a band of the background colour keeps
     // the status bar readable, and a card scrolled to stops just below it
@@ -406,10 +406,12 @@ fun HomeScreen(vm: AppViewModel) {
             // After the alerts, the month as a calendar, a row a week: tap a day for its payments, a week's total for the week
             if (calendar != null) item(key = "calendar") {
                 // A tap on a day narrows "Where it went" (owl, orbit and list) to that day; tap it again for the month
-                MonthCalendarCard(calendar.title, calendar.rows, calendar.share, picked, today, ::pick, { start -> vm.openWeek(start) }, side, calendar.firstDay, calendar.setAside)
+                // 2.1 (the user's option 1): the streak and what was invested are the calendar's last row, each to its own place
+                val mm by vm.moneyMoves.collectAsStateWithLifecycle()
+                MonthCalendarCard(calendar.title, calendar.rows, calendar.share, picked, today, ::pick, { start -> vm.openWeek(start) }, side, calendar.firstDay, calendar.setAside,
+                    streakDays = streak?.takeIf { showStreak }?.info?.days, invested = if (dash.isCurrent) mm?.investedPaise ?: 0 else 0,
+                    onStreak = { vm.go(Screen.STREAKS) }, onInvested = { openCategory(com.owl.tracker.core.Cat.INVESTMENTS) })
             }
-            // 1.9.55: under the calendar, the streak and good money moves side by side (bills and goals live in their tabs)
-            if (calendar != null && dash.isCurrent) item(key = "chips") { HomeChips(vm, streak?.takeIf { showStreak }, side) }
 
             // One day picked: everything below is about that day
             if (pickedTotal != null && weekMode) item(key = "day_filter") {
@@ -896,111 +898,67 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
             val pace = if (dash.isCurrent && used < 1) dash.dayNumber.toFloat() / dash.period.days else null
             val centre = if (used > 1) String.format(java.util.Locale.ROOT, "%.1f×", used) else "${(used * 100).toInt()}%"
             val centreSub = if (used > 1) tr("the budget") else tr("used")
-            val chips: List<Pair<String, String>> = when {   // text to kind (ok, warn, over, plain)
-                over > 0 && dash.isCurrent -> listOf(tr("Over by {0}", Money.formatInr(over)) to "over")
-                over > 0 -> listOf(tr("Went over by {0}", Money.formatInr(over)) to "over")
-                !dash.isCurrent -> listOf(tr("{0} saved", Money.formatInr(left)) to "ok")
-                else -> listOfNotNull(
-                    tr("{0} left", Money.formatInr(left)) to if (status.state == BudgetState.ON_TRACK) "ok" else "warn",
-                    status.safePerDayPaise.takeIf { it > 0 && daysLeft > 0 }?.let { (it - asidePaise / daysLeft).coerceAtLeast(0) }
-                        ?.let { tr("{0} a day for {1}", Money.formatInr(it), days(daysLeft)) to "plain" },
-                )
+            // 1.9.56 / 2.1 (the user's option A, 4 Dec): one headline, what's left; the a-day figure once; the state
+            // and the goals' set-aside as two small pills; spent and the budget as one quiet line
+            val perDay = status.safePerDayPaise.takeIf { it > 0 && daysLeft > 0 && dash.isCurrent }?.let { (it - asidePaise / daysLeft).coerceAtLeast(0) }
+            val (label, big) = when {
+                over > 0 && dash.isCurrent -> tr("This month") to tr("Over by {0}", Money.formatInr(over))
+                over > 0 -> dash.label to tr("Went over by {0}", Money.formatInr(over))
+                !dash.isCurrent -> dash.label to tr("{0} saved", Money.formatInr(left))
+                else -> tr("Left this month") to Money.formatInr(left)
             }
-            val info: @Composable (Modifier, Alignment.Horizontal) -> Unit = { m, align ->
-                Column(m, horizontalAlignment = align) {
-                    Text(tr("Spent"), style = MaterialTheme.typography.labelLarge, color = muted)
-                    // The biggest number is always what went out; a tap shows those payments
-                    com.owl.tracker.ui.components.FitText(
-                        Money.formatInr(dash.spent), style = MaterialTheme.typography.headlineMedium, minScale = 0.6f,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .clickable(onClickLabel = tr("See this month's payments")) { vm.showActivity(filter = com.owl.tracker.ui.ActivityFilter.SPENT) }
-                            .testTag("figure_spent"),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("budget {0}", Money.formatInr(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted)
-                        IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(40.dp).testTag("edit_budget")) {
-                            Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        chips.forEachIndexed { i, (text, kind) ->
-                            val (bg, fg) = when (kind) {
-                                "ok" -> sc.okBg to sc.okFg
-                                "warn" -> sc.bg(BudgetState.HEADS_UP) to sc.fg(BudgetState.HEADS_UP)
-                                "over" -> sc.overBg to sc.overFg
-                                else -> brand.spentBg to MaterialTheme.colorScheme.onSurface
-                            }
-                            Text(
-                                text, color = fg, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 5.dp)
-                                    .then(if (i == 0) Modifier.testTag("left_total") else Modifier),
-                            )
-                        }
-                    }
-                }
-            }
-            val need = maxOf(
-                com.owl.tracker.ui.components.rememberTextWidth(Money.formatInr(dash.spent), MaterialTheme.typography.headlineMedium) * 0.7f,
-                com.owl.tracker.ui.components.rememberTextWidth(tr("budget {0}", Money.formatInr(dash.overall)), MaterialTheme.typography.bodyMedium) + 40.dp,
-                com.owl.tracker.ui.components.rememberTextWidth(chips.first().first, MaterialTheme.typography.labelLarge) + 24.dp,
-            )
-            val ring: @Composable () -> Unit = {
-                LapRing(used, pace, !dash.isCurrent, centre, centreSub, dash.period.start, Modifier.clickable(onClickLabel = tr("See where it went")) { onOpen(null) })
-            }
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (maxWidth - 132.dp - 14.dp >= need) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ring()
-                        info(Modifier.weight(1f), Alignment.Start)
-                    }
-                } else {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ring()
-                        info(Modifier.fillMaxWidth(), Alignment.CenterHorizontally)
-                    }
-                }
-            }
-            // What the ring's parts mean, quietly
-            Text(
-                if (used > 1) tr("Outer ring: the budget, once round · inner: what went past it")
-                else if (pace != null) tr("The small mark is where an even pace would be by today") else tr("The ring is the budget, once round"),
-                style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            val overRows = dash.categoryRows.filter { it.status.state == BudgetState.OVER }
-            val overNames = when (overRows.size) {
-                0 -> null
-                1 -> tr("{0} went over", overRows[0].category.name)
-                2 -> tr("{0} and {1} went over", overRows[0].category.name, overRows[1].category.name)
-                else -> "${overRows[0].category.name}, ${overRows[1].category.name} and ${overRows.size - 2} more went over"
-            }
-            val top2 = dash.byCategory.take(2).map { it.category.name }
-            val line: Pair<String, BudgetState>? = when {
-                over > 0 && dash.isCurrent -> tr("{0} left · {1}", days(daysLeft), overNames ?: tr("no room left in the budget this month")) to BudgetState.OVER
-                over > 0 -> tr("{0} went over", dash.label) + (if (top2.isNotEmpty()) tr(". {0} were most of it", top2.joinToString(tr(" and "))) else "") to BudgetState.OVER
-                !dash.isCurrent -> tr("{0} came in {1} under budget", dash.label, Money.formatInr(left)) to BudgetState.ON_TRACK
-                status.state == BudgetState.HEADS_UP && status.projectedPaise > dash.overall && status.safePerDayPaise > 0 ->
-                    tr("Faster than usual: keep to {0} a day to finish within budget", Money.formatInr(status.safePerDayPaise)) to BudgetState.HEADS_UP
-                status.state == BudgetState.HEADS_UP -> tr("Nearly there: {0} left for the last {1}", Money.formatInr(left), days(daysLeft)) to BudgetState.HEADS_UP
+            val underBig = when {
+                perDay != null -> tr("{0} a day · {1} to go", Money.formatInr(perDay), days(daysLeft))
+                dash.isCurrent && daysLeft > 0 -> tr("{0} to go", days(daysLeft))
                 else -> null
             }
-            if (line != null) Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(sc.bg(line.second))
-                    .then(if (overRows.isNotEmpty() && line.second == BudgetState.OVER) Modifier.clickable(onClickLabel = tr("See the budgets that are over")) { vm.openSheet(Sheet.OverBudget) } else Modifier)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(if (line.second == BudgetState.ON_TRACK) Ic.check else Ic.alert, contentDescription = null, tint = sc.fg(line.second), modifier = Modifier.size(18.dp))
-                Text(line.first, color = sc.fg(line.second), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).testTag("budget_line"))
+            val overRows = dash.categoryRows.filter { it.status.state == BudgetState.OVER }
+            // The state, in a few words (the ring takes its colour too)
+            val state: Pair<String, BudgetState>? = when {
+                over > 0 && dash.isCurrent -> tr("Over budget") to BudgetState.OVER
+                over > 0 -> tr("Went over") to BudgetState.OVER
+                !dash.isCurrent -> tr("Within budget") to BudgetState.ON_TRACK
+                status.state == BudgetState.HEADS_UP && status.projectedPaise > dash.overall && status.safePerDayPaise > 0 -> tr("Faster than usual") to BudgetState.HEADS_UP
+                status.state == BudgetState.HEADS_UP -> tr("Nearly there") to BudgetState.HEADS_UP
+                else -> null
             }
-            if (dash.setAside > 0 && dash.overall > 0) Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(com.owl.tracker.ui.components.INVESTED.copy(alpha = 0.12f))
-                    .clickable(onClickLabel = tr("See your goals")) { vm.openGoals() }
-                    .padding(horizontal = 12.dp, vertical = 10.dp).testTag("goal_set_aside"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.size(14.dp).clip(CircleShape).background(com.owl.tracker.ui.components.INVESTED))
-                Text(tr("Set aside for goals"), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                Text(Money.formatInr(dash.setAside), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold), color = com.owl.tracker.ui.components.INVESTED)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LapRing(used, pace, !dash.isCurrent, centre, centreSub, dash.period.start, Modifier.clickable(onClickLabel = tr("See where it went")) { onOpen(null) },
+                    aside = if (dash.overall > 0) dash.setAside.toDouble() / dash.overall else 0.0, warn = state?.second == BudgetState.HEADS_UP)
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = muted)
+                    com.owl.tracker.ui.components.FitText(
+                        big, style = MaterialTheme.typography.headlineMedium, minScale = 0.55f, maxLines = 2,
+                        color = if (over > 0) sc.overFg else MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("left_total"),
+                    )
+                    if (underBig != null) Text(underBig, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.testTag("per_day"))
+                }
+            }
+            if (state != null || dash.setAside > 0) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (state != null) Text(
+                    state.first, color = sc.fg(state.second), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(sc.bg(state.second))
+                        .then(if (overRows.isNotEmpty() && state.second == BudgetState.OVER) Modifier.clickable(onClickLabel = tr("See the budgets that are over")) { vm.openSheet(Sheet.OverBudget) } else Modifier)
+                        .padding(horizontal = 12.dp, vertical = 6.dp).testTag("budget_line"),
+                )
+                if (dash.setAside > 0) Text(
+                    tr("{0} set aside for goals", Money.formatInr(dash.setAside)), color = com.owl.tracker.ui.components.INVESTED,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(com.owl.tracker.ui.components.INVESTED.copy(alpha = 0.12f))
+                        .clickable(onClickLabel = tr("See your goals")) { vm.openGoals() }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("goal_set_aside"),
+                )
+            }
+            // Spent and the budget: one quiet line; a tap on spent shows those payments, the pencil changes the budget
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    tr("Spent {0} of {1}", Money.formatInr(dash.spent), Money.formatInr(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted,
+                    modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = tr("See this month's payments")) { vm.showActivity(filter = com.owl.tracker.ui.ActivityFilter.SPENT) }
+                        .padding(vertical = 4.dp).testTag("figure_spent"),
+                )
+                IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(40.dp).testTag("edit_budget")) {
+                    Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                }
             }
             if (asidePaise > 0 && dash.overall > 0) Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(sc.bg(BudgetState.HEADS_UP))
@@ -1056,7 +1014,7 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
  * twice. [pace] puts a tick where an even pace would be by today.
  */
 @Composable
-private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: String, centreSub: String, period: LocalDate, modifier: Modifier = Modifier) {
+private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: String, centreSub: String, period: LocalDate, modifier: Modifier = Modifier, aside: Double = 0.0, warn: Boolean = false) {
     val sc = LocalStatusColors.current
     val track = sc.track
     // Deep enough to show on light cards in every palette
@@ -1066,7 +1024,7 @@ private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: Strin
     val redLight = Color(0xFFFF6B6B)
     val tick = MaterialTheme.colorScheme.onSurface
     val grow = com.owl.tracker.ui.components.growIn(period, 1100)
-    val outerColor = if (used < 0.8 || (finished && used <= 1)) green else mango
+    val outerColor = if ((used < 0.8 && !warn) || (finished && used <= 1)) green else mango
     Box(
         modifier.size(132.dp).clip(CircleShape).testTag("budget_ring").semantics {
             contentDescription = if (used > 1) tr("Spent {0} the budget", centre) else tr("{0} of the budget used", centre)
@@ -1078,6 +1036,11 @@ private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: Strin
             drawArc(track, 0f, 360f, false, tl, sz, style = Stroke(ow))
             val outer = (used.coerceIn(0.0, 1.0) * 360 * grow).toFloat()
             if (outer > 0f) drawArc(outerColor, -90f, outer, false, tl, sz, style = Stroke(ow, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            // 2.1: the goals' set-aside, the last part of what's used, in purple
+            if (aside > 0 && used <= 1.0 && outer > 0f) {
+                val a = (aside.coerceAtMost(used) * 360 * grow).toFloat()
+                drawArc(com.owl.tracker.ui.components.INVESTED, -90f + outer - a, a, false, tl, sz, style = Stroke(ow))
+            }
             if (used > 1) {
                 val iw = 11.dp.toPx()
                 val ir = r - ow / 2f - iw / 2f - 3.dp.toPx()

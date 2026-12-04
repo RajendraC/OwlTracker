@@ -693,14 +693,14 @@ class StoreScreenshots {
             section("streaks") {
                 nav(com.owl.tracker.ui.Screen.HOME)
                 Thread.sleep(800)
-                scrollTo(hasTestTag("streak_card"), below = 40f)
+                scrollTo(hasTestTag("cal_streak"), below = 40f)
                 Thread.sleep(800)
                 shot("94_home_streak")
                 // 1.9.48: Good money moves, under the streak card
-                runCatching { scrollTo(hasTestTag("money_moves"), below = 40f); Thread.sleep(800); shot("94b_home_money_moves") }
-                scrollTo(hasTestTag("streak_card"), below = 40f)
+                runCatching { scrollTo(hasTestTag("cal_streak"), below = 40f); Thread.sleep(800); shot("94b_home_money_moves") }
+                scrollTo(hasTestTag("cal_streak"), below = 40f)
                 Thread.sleep(500)
-                onNode(hasTestTag("streak_card")).performClick()
+                onNode(hasTestTag("cal_streak")).performClick()
                 waitForTag("streaks_screen", 20_000)
                 Thread.sleep(1000)
                 shot("95_streaks")

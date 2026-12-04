@@ -404,6 +404,8 @@ fun MonthCalendarCard(
     onPick: (LocalDate) -> Unit, onWeek: (LocalDate) -> Unit, modifier: Modifier = Modifier, firstDay: LocalDate? = null,
     /** 1.9.55: money put into goals, by day (set aside from the budget, shown in purple like investing). */
     setAside: Map<LocalDate, Long> = emptyMap(),
+    /** 2.1: the calendar's last row: days in a row (null: no streak row) and what was invested this month. */
+    streakDays: Int? = null, invested: Long = 0, onStreak: () -> Unit = {}, onInvested: () -> Unit = {},
 ) {
     // Days from the first payment on that had nothing go out: stars
     val noSpendDays = rows.flatMap { it.days }.filterNotNull().count { com.owl.tracker.core.Streaks.isNoSpend(it.date, it.paise, firstDay, today) }
@@ -417,7 +419,8 @@ fun MonthCalendarCard(
     val shown = if (showAll) rows else rows - toCome.toSet()
     Panel(modifier = modifier.testTag("month_calendar").animateContentSize(), padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("{0}, week by week", title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
+            // 2.1: just the month, so it fits on one line ("week by week" is in the key behind "i")
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
             IconButton(onClick = { key = true }, modifier = Modifier.testTag("cal_info")) {
                 Icon(Ic.info, contentDescription = tr("How to read the calendar"), tint = muted, modifier = Modifier.size(20.dp))
             }
@@ -469,7 +472,7 @@ fun MonthCalendarCard(
                             )
                             val aside = setAside[date] ?: 0L
                             if (!future && aside > 0) FitText(
-                                Money.formatShort(aside) + tr(" set aside"),
+                                Money.formatShort(aside) + tr(" goal"),
                                 Modifier.padding(horizontal = 1.dp).testTag("cal_set_aside_$date"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 9.sp),
                                 color = INVESTED, textAlign = TextAlign.Center, minScale = 0.5f,
@@ -525,14 +528,27 @@ fun MonthCalendarCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (showAll) tr("The whole month") else tr("{0} – {1} · {2} to come", first.format(fmt), last.format(fmt), if (toCome.size == 1) tr("1 week") else tr("{0} weeks", toCome.size)),
-                    style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f),
+                    if (showAll) tr("The whole month") else if (toCome.size == 1) tr("1 week to come") else tr("{0} weeks to come", toCome.size),
+                    style = MaterialTheme.typography.labelLarge, color = muted, maxLines = 1, modifier = Modifier.weight(1f).semantics { contentDescription = tr("{0} to {1}", first.format(fmt), last.format(fmt)) },
                 )
                 Text(if (showAll) tr("Hide") else tr("Show"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary)
                 Icon(if (showAll) Ic.chevDown else Ic.chevR, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
             }
         }
-        if (noSpendDays > 0) {
+        // 2.1 (the user's option 1): the streak and what was invested as the calendar's last row, each opening its own place
+        if (streakDays != null || invested > 0) {
+            Gap(10.dp)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                if (streakDays != null) FootCell(
+                    tr("Streak"), if (streakDays > 0) com.owl.tracker.i18n.trn(streakDays, "{0} day in a row", "{0} days in a row") else tr("Start a streak today"),
+                    if (noSpendDays > 0) com.owl.tracker.i18n.trn(noSpendDays, "{0} no-spend day", "{0} no-spend days") else tr("within today's share"),
+                    Color(0xFF993C1D), "cal_streak", tr("See your streaks and badges"), Modifier.weight(1f), onStreak,
+                )
+                if (streakDays != null && invested > 0) Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+                if (invested > 0) FootCell(tr("Invested"), Money.formatInr(invested), tr("this month"), Color(0xFF27500A), "cal_invested", tr("See your investments"), Modifier.weight(1f), onInvested)
+            }
+        } else if (noSpendDays > 0) {
             Gap(8.dp)
             NoSpendCount(noSpendDays, Modifier.padding(horizontal = 4.dp))
         }
@@ -548,6 +564,22 @@ fun MonthCalendarCard(
             }
         },
     )
+}
+
+/** One half of the calendar's last row: a small coloured title with an arrow, the figure, a line under it. */
+@Composable
+private fun FootCell(title: String, big: String, sub: String, tint: Color, tag: String, label: String, modifier: Modifier, onOpen: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = label, onClick = onOpen).testTag(tag).padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = tint)
+            Icon(Ic.chevR, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+        }
+        FitText(big, style = MaterialTheme.typography.titleSmall, minScale = 0.7f)
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
 }
 
 /** "3 no-spend days this month", under the calendar. */

@@ -41,7 +41,7 @@ class WeekCalendarFlowTest {
         setUpWithSms()
         with(compose) {
             waitForTag("month_calendar")
-            waitForText("October, week by week")
+            waitForTag("month_calendar")
             // Thursday the 15th: one ₹3,499 Amazon order, well over the day's share, so its amount is shown (in red)
             waitForTag("cal_amount_2026-10-15")
             onNodeWithTag("cal_amount_2026-10-15", useUnmergedTree = true).assertTextEquals("₹3.5k")

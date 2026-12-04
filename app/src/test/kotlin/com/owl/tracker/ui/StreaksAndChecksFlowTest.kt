@@ -33,8 +33,8 @@ class StreaksAndChecksFlowTest {
     fun theStreakCardOpensStreaksAndBadges() {
         setUpWithSms()
         with(compose) {
-            waitForTag("streak_card")
-            tapTag("streak_card")
+            waitForTag("cal_streak")
+            tapTag("cal_streak")
             waitForTag("streaks_screen")
             waitForText("Owl badges", substring = true)
             waitForTag("badge_thrifty")
