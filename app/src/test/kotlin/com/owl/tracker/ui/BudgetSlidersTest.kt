@@ -19,7 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
@@ -244,8 +244,9 @@ class BudgetSlidersTest {
             waitForTag("change_bars_${Cat.FOOD}")
             waitForText("Usual month now ₹5,000. No budget on it yet.")
             // 1.9.55: the card is one of the owl's notes (a row that scrolls sideways): bring its button up the list first
-            onNodeWithTag("home").performScrollToNode(hasTestTag("change_budget_${Cat.FOOD}"))
-            tapTag("change_budget_${Cat.FOOD}")
+            // (tapped by its action: Robolectric's small screen can't show the whole opened card; captures check the look)
+            onNodeWithTag("change_budget_${Cat.FOOD}").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            waitForIdle()
             waitForTag("budget_slider_${Cat.FOOD}")
             waitForText("Save · ₹5,000 a month")
             tapTag("save_budget_sheet")
