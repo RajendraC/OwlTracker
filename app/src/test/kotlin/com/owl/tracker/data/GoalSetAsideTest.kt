@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
+@org.junit.runner.RunWith(androidx.test.ext.junit.runners.AndroidJUnit4::class)
+@org.robolectric.annotation.Config(application = com.owl.tracker.TestApp::class)
 /** 1.9.55: put-ins are dated, so a month's set-aside comes off that month's budget, and each goal knows its share. */
 class GoalSetAsideTest {
     private val dec1 = LocalDate.of(2026, 12, 1)

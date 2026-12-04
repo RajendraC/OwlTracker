@@ -45,7 +45,10 @@ class WeekCalendarFlowTest {
             // Thursday the 15th: one ₹3,499 Amazon order, well over the day's share, so its amount is shown (in red)
             waitForTag("cal_amount_2026-10-15")
             onNodeWithTag("cal_amount_2026-10-15", useUnmergedTree = true).assertTextEquals("₹3.5k")
+            // 1.9.55: the key and the explanation sit behind "i"
+            tapTag("cal_info")
             waitForText("the budget after EMIs and rent", substring = true)
+            tapTag("cal_info_close")
             // Home stays: no card under the calendar, "Where it went" narrows to the day with a chip
             tapTag("cal_day_2026-10-15")
             waitForTag("where_day")

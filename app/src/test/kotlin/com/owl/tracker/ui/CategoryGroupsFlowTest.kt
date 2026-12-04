@@ -17,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.hasText
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -80,7 +81,8 @@ class CategoryGroupsFlowTest {
             tapTag("cat_food")
             waitForTag("ring_up")
             noRecent()
-            waitForText("Income & expenses, ways to save")
+            // 1.9.55: Reports is the icon in the header now, not a row at the end of Home
+            assertTrue(onAllNodes(hasText("Income & expenses, ways to save", substring = true)).fetchSemanticsNodes().isEmpty())
         }
     }
 

@@ -5,14 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -54,25 +52,40 @@ class OwlNote(val key: String, val draw: @Composable (Modifier) -> Unit)
 @Composable
 fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
     if (notes.isEmpty()) return
-    val state = rememberPagerState { notes.size }
-    Column(modifier.fillMaxWidth().testTag("owl_notes"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Owl's notes"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).semantics { heading() })
-            if (notes.size > 1) {
-                Text(tr("{0} of {1}", state.currentPage + 1, notes.size), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp).testTag("owl_notes_count"))
-                repeat(notes.size) { i ->
-                    val on = i == state.currentPage
-                    Box(Modifier.padding(horizontal = 2.dp).size(width = if (on) 14.dp else 6.dp, height = 6.dp)
-                        .clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
-                }
+    // A row that scrolls sideways and settles on a note: every note stays laid out (no lazy pages), and the row is as
+    // tall as its tallest note, so a note that opens up (what's changing) is never cut off
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().testTag("owl_notes")) {
+        val gap = 10.dp
+        val page = maxWidth - 32.dp
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val step = with(density) { (page + gap).toPx() }.coerceAtLeast(1f)
+        val at = ((scroll.value + step / 2) / step).toInt().coerceIn(0, notes.size - 1)
+        // Let go between two notes: it settles on the nearer one
+        androidx.compose.runtime.LaunchedEffect(scroll.isScrollInProgress, step) {
+            if (!scroll.isScrollInProgress) {
+                val target = (Math.round(scroll.value / step) * step).toInt().coerceIn(0, scroll.maxValue)
+                if (target != scroll.value) scroll.animateScrollTo(target)
             }
         }
-        HorizontalPager(
-            state, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 10.dp,
-            beyondViewportPageCount = notes.size, verticalAlignment = Alignment.Top, key = { notes[it].key },
-        ) { i -> notes[i].draw(Modifier.fillMaxWidth()) }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Owl's notes"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).semantics { heading() })
+                if (notes.size > 1) {
+                    Text(tr("{0} of {1}", at + 1, notes.size), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp).testTag("owl_notes_count"))
+                    repeat(notes.size) { i ->
+                        val on = i == at
+                        Box(Modifier.padding(horizontal = 2.dp).size(width = if (on) 14.dp else 6.dp, height = 6.dp)
+                            .clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top) {
+                notes.forEach { n -> androidx.compose.runtime.key(n.key) { Box(Modifier.width(page)) { n.draw(Modifier.fillMaxWidth()) } } }
+            }
+        }
     }
 }
 
