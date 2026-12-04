@@ -117,7 +117,8 @@ class ReportsAndBackupFlowTest {
             waitForTag("cal_owl")
             waitForTag("cal_weather")
             // 1.9.43: a day with a mark lists that day's payments under the calendar; the cross gives the month back
-            val markedDay = androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.SemanticsMatcher("a calendar day") {
+            // (a day of the category's own calendar, not of the month's calendar further up Home)
+            val markedDay = androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("category_scene")) and androidx.compose.ui.test.SemanticsMatcher("a calendar day") {
                 it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("cal_day_") == true
             }
             waitUntil(10_000) { onAllNodes(markedDay).fetchSemanticsNodes().isNotEmpty() }

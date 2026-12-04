@@ -2,6 +2,7 @@ package com.owl.tracker.ui
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.owl.tracker.TestApp
 import com.owl.tracker.core.SmsMessage
@@ -75,7 +76,10 @@ class BigTextTest {
 
         screen("Home") { waitForTag("figures") }
         screen("Home, over budget") { waitForTag("budget_line") }
-        screen("Home, what's changing") { waitForTag("whats_changing"); tapTag("change_food"); waitForTag("change_bars_food") }
+        screen("Home, what's changing") {
+            // An owl's note (a row that scrolls sideways): tapped by its action; the text check below looks at all of it
+            waitForTag("whats_changing"); onNodeWithTag("change_food").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); waitForTag("change_bars_food")
+        }
         screen("Home, calendar") { waitForTag("month_calendar") }
         screen("Home, where it went") { waitForText("Where it went") }
         screen("Home, a row's months") { tapTag("where_bars_food"); waitForTag("where_bars_open_food") }
