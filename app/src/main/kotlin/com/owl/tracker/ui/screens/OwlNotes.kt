@@ -61,11 +61,22 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val step = with(density) { (page + gap).toPx() }.coerceAtLeast(1f)
         val at = ((scroll.value + step / 2) / step).toInt().coerceIn(0, notes.size - 1)
-        // Let go between two notes: it settles on the nearer one
-        androidx.compose.runtime.LaunchedEffect(scroll.isScrollInProgress, step) {
-            if (!scroll.isScrollInProgress) {
-                val target = (Math.round(scroll.value / step) * step).toInt().coerceIn(0, scroll.maxValue)
-                if (target != scroll.value) scroll.animateScrollTo(target)
+        // Let go of a swipe: it settles on a note (the next one with a quick flick). Only a finger's swipe snaps, so a
+        // note scrolled to on purpose (TalkBack, tests) stays where it was brought
+        val fling = androidx.compose.runtime.remember(scroll, step) {
+            object : androidx.compose.foundation.gestures.FlingBehavior {
+                override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
+                    val here = scroll.value / step
+                    val page = when {
+                        initialVelocity > 600f -> kotlin.math.floor(here) + 1
+                        initialVelocity < -600f -> kotlin.math.ceil(here) - 1
+                        else -> Math.round(here).toFloat()
+                    }.coerceIn(0f, (notes.size - 1).toFloat())
+                    val delta = (page * step).coerceAtMost(scroll.maxValue.toFloat()) - scroll.value
+                    var done = 0f
+                    androidx.compose.animation.core.animate(0f, delta, initialVelocity) { v, _ -> scrollBy(v - done); done = v }
+                    return 0f
+                }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -82,7 +93,7 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(scroll, flingBehavior = fling).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top) {
                 notes.forEach { n -> androidx.compose.runtime.key(n.key) { Box(Modifier.width(page)) { n.draw(Modifier.fillMaxWidth()) } } }
             }
         }
