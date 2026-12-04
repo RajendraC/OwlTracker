@@ -905,17 +905,20 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                     aside = if (dash.overall > 0) dash.setAside.toDouble() / dash.overall else 0.0, warn = state?.second == BudgetState.HEADS_UP)
                 Column(Modifier.weight(1f)) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = muted)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // A row that wraps: at large text "of ₹x" and the pencil go under the amount, never cutting it off
+                    androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                         com.owl.tracker.ui.components.FitText(
                             Money.formatInr(dash.spent), style = MaterialTheme.typography.headlineMedium, minScale = 0.55f,
-                            modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
                                 .clickable(onClickLabel = tr("See this month's payments")) { vm.showActivity(filter = com.owl.tracker.ui.ActivityFilter.SPENT) }
                                 .testTag("figure_spent"),
                         )
-                        if (dash.overall > 0) Text(tr("of {0}", Money.formatShort(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted,
-                            maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-                        IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(36.dp).testTag("edit_budget")) {
-                            Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (dash.overall > 0) Text(tr("of {0}", Money.formatShort(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted,
+                                maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                            IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(36.dp).testTag("edit_budget")) {
+                                Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                     if (dash.overall > 0) Text(under, style = MaterialTheme.typography.bodyMedium, color = if (over > 0) sc.overFg else muted, maxLines = 2,
