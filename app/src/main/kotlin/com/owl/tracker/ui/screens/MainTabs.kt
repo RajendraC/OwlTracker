@@ -209,8 +209,6 @@ fun HomeScreen(vm: AppViewModel) {
     val billsPic by vm.billsPicture.collectAsStateWithLifecycle()
     val dueSoon = remember(billsPic, today) { billsPic.dueBetween(today, today.plusDays(31)) }
     val goals by vm.goals.collectAsStateWithLifecycle()
-    val showBills = calendar != null && dash.isCurrent && dueSoon.any { it.counted }
-    val showGoals = calendar != null && dash.isCurrent && goals.isNotEmpty()
     androidx.compose.runtime.LaunchedEffect(goals.size, settings?.budgetStartDay) { if (goals.isNotEmpty()) vm.loadLeftover() }
     var leftoverTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var reportTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -240,13 +238,47 @@ fun HomeScreen(vm: AppViewModel) {
         val ok = cats.filter { it.countsAsSpend && !it.archived && it.parent == null }.map { it.id }.toSet()
         changes != null && com.owl.tracker.core.Trends.biggestMoves(changes.byCategory.filterKeys { it in ok }).isNotEmpty()
     }
+    // 1.9.55: the small things in one card you swipe through, the most urgent first
+    val notes = buildList {
+        if (dash.isCurrent) dueSoon.filter { it.date == today || it.date == today.plusDays(1) }.take(2).forEach { b ->
+            add(OwlNote("bill_${b.id}") { m -> BillDueNote(vm, b, today, m) })
+        }
+        if (dash.isCurrent) goals.filter { it.onTrack(dash.period.start, dash.period.endExclusive) == false }.take(2).forEach { g ->
+            val still = g.stillThisMonth(dash.period.start, dash.period.endExclusive)
+            if (still > 0) add(OwlNote("goal_${g.id}") { m -> GoalBehindNote(vm, g, still, m) })
+        }
+        // Salary day: put some aside, and start budget months then
+        salary?.let { o -> add(OwlNote("salary") { m -> SalaryCard(vm, o, settings?.budgetStartDay ?: 1, m) }) }
+        // Last month's leftover, offered to the first goal not yet full (once)
+        leftover?.let { (p, left) ->
+            val goal = goals.first { !it.done }
+            add(OwlNote("leftover") { m ->
+                LeftoverCard(com.owl.tracker.nudge.Nudges.monthName(p), left, goal, {
+                    vm.dismissLeftover(p); leftoverTick++
+                    vm.openSheet(Sheet.GoalAdd(goal.id, minOf(left, goal.targetPaise - goal.savedPaise)))
+                }, { vm.dismissLeftover(p); leftoverTick++ }, m)
+            })
+        }
+        // Android 13+: ask once whether the owl may nudge
+        if (askNudges) add(OwlNote("nudge_ask") { m -> NudgeAskCard({ vm.nudgeAskDone(); askNudges = false }, m) })
+        eventWrap?.let { w -> add(OwlNote("event_wrap") { m -> EventWrapCard(vm, w, m) }) }
+        festival?.let { f -> add(OwlNote("festival") { m -> FestivalOfferCard(vm, f, m) }) }
+        house?.let { v -> add(OwlNote("house") { m -> HouseHomeCard(vm, v, m) }) }
+        // Nothing went out yesterday: a little celebration (once)
+        noSpendYesterday?.let { d -> add(OwlNote("no_spend_yesterday") { m -> NoSpendCard(streak?.info?.noSpendThisMonth ?: 1, { vm.dismissNoSpend(d); noSpendTick++ }, m) }) }
+        // The month just ended, in a few cards (its first week only); from the 2nd, last month's report
+        recapOffer?.let { p -> add(OwlNote("recap_offer") { m -> RecapOfferCard(com.owl.tracker.nudge.Nudges.monthName(p), { vm.openRecap(p); recapTick++ }, { vm.dismissRecapOffer(p); recapTick++ }, m) }) }
+        reportOffer?.let { month -> add(OwlNote("report_offer") { m -> ReportOfferCard(vm, month, { vm.shareMonthly(); reportTick++ }, { vm.reportOfferDone(); reportTick++ }, m) }) }
+        // The categories that moved most over the last months
+        if (showChanges && changes != null) add(OwlNote("changes") { m -> WhatsChangingCard(changes, cats, budgetMap, vm, m) })
+    }
     // Where "Where it went" sits in the list, to scroll to it from the budget circle
-    val whereIndex = 1 + (if (calendar != null) 1 else 0) + (if (pickedTotal != null && weekMode) 1 else 0) +
+    val whereIndex = 1 + (if (appUpdate != com.owl.tracker.update.UpdateUi.None) 1 else 0) + (if (whatsNew != null) 1 else 0) +
+        (if (notes.isNotEmpty()) 1 else 0) + homeEvents.size +
         (if (access is Access.Trial || !access.canEdit) 1 else 0) +
         (if (settings?.sampleData == true) 1 else 0) + (if (settings?.smsEnabled == false && settings?.sampleData != true) 1 else 0) +
-        (if (dash.over.isNotEmpty()) 1 else 0) + (if (showChanges) 1 else 0) + (if (recapOffer != null) 1 else 0) + (if (askNudges) 1 else 0) +
-        (if (noSpendYesterday != null) 1 else 0) + (if (showStreak) 1 else 0) + (if (showBills) 1 else 0) + (if (showGoals) 1 else 0) + (if (leftover != null) 1 else 0) + (if (reportOffer != null) 1 else 0) + (if (salary != null) 1 else 0) +
-        homeEvents.size + (if (eventWrap != null) 1 else 0) + (if (festival != null) 1 else 0) + (if (house != null) 1 else 0)
+        (if (dash.over.isNotEmpty()) 1 else 0) + (if (calendar != null) 1 else 0) + (if (calendar != null && dash.isCurrent) 1 else 0) +
+        (if (pickedTotal != null && weekMode) 1 else 0)
     // The list runs up behind the status bar: once the header has gone, a band of the background colour keeps
     // the status bar readable, and a card scrolled to stops just below it
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -316,28 +348,8 @@ fun HomeScreen(vm: AppViewModel) {
                 UpdateCard(appUpdate, vm::updateNow, vm::updateLater, vm::restartToUpdate, side, onOpenPlay = vm::finishUpdateInPlay)
             }
             whatsNew?.let { v -> item(key = "whats_new") { WhatsNewCard(v, vm::closeWhatsNew, side) } }
-            // The month just ended, in a few cards (its first week only)
-            recapOffer?.let { p -> item(key = "recap_offer") { RecapOfferCard(com.owl.tracker.nudge.Nudges.monthName(p), { vm.openRecap(p); recapTick++ }, { vm.dismissRecapOffer(p); recapTick++ }, side) } }
-            // From the 2nd: last month's report, ready to share with the family
-            reportOffer?.let { month -> item(key = "report_offer") { ReportOfferCard(vm, month, { vm.shareMonthly(); reportTick++ }, { vm.reportOfferDone(); reportTick++ }, side) } }
-            // Salary day: put some aside, and start budget months then
-            salary?.let { o -> item(key = "salary") { SalaryCard(vm, o, settings?.budgetStartDay ?: 1, side) } }
+            if (notes.isNotEmpty()) item(key = "owl_notes") { OwlNotes(notes) }
             homeEvents.forEach { st -> item(key = "event_${st.event.id}") { EventHomeCard(vm, st, side) } }
-            eventWrap?.let { w -> item(key = "event_wrap") { EventWrapCard(vm, w, side) } }
-            festival?.let { f -> item(key = "festival") { FestivalOfferCard(vm, f, side) } }
-            house?.let { v -> item(key = "house") { HouseHomeCard(vm, v, side) } }
-            // Last month's leftover, offered to the first goal not yet full (once)
-            leftover?.let { (p, left) ->
-                val goal = goals.first { !it.done }
-                item(key = "leftover") {
-                    LeftoverCard(com.owl.tracker.nudge.Nudges.monthName(p), left, goal, {
-                        vm.dismissLeftover(p); leftoverTick++
-                        vm.openSheet(Sheet.GoalAdd(goal.id, minOf(left, goal.targetPaise - goal.savedPaise)))
-                    }, { vm.dismissLeftover(p); leftoverTick++ }, side)
-                }
-            }
-            // Android 13+: ask once whether the owl may nudge
-            if (askNudges) item(key = "nudge_ask") { NudgeAskCard({ vm.nudgeAskDone(); askNudges = false }, side) }
 
             when (val a = access) {
                 is Access.Trial -> item { Box(side) { TrialBanner(a.daysLeft, store.price ?: UnlockStore.FALLBACK_PRICE, store.lifetimePrice ?: UnlockStore.FALLBACK_LIFETIME_PRICE) { vm.openUnlock() } } }
@@ -391,26 +403,13 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
 
-            // Nothing went out yesterday: a little celebration (once)
-            noSpendYesterday?.let { d -> item(key = "no_spend_yesterday") { NoSpendCard(streak?.info?.noSpendThisMonth ?: 1, { vm.dismissNoSpend(d); noSpendTick++ }, side) } }
-
-            // Under the budget and its alerts: the categories that moved most over the last months
-            if (showChanges && changes != null) item(key = "changes") {
-                WhatsChangingCard(changes, cats, budgetMap, vm, side)
-            }
-
             // After the alerts, the month as a calendar, a row a week: tap a day for its payments, a week's total for the week
             if (calendar != null) item(key = "calendar") {
                 // A tap on a day narrows "Where it went" (owl, orbit and list) to that day; tap it again for the month
-                MonthCalendarCard(calendar.title, calendar.rows, calendar.share, picked, today, ::pick, { start -> vm.openWeek(start) }, side, calendar.firstDay)
+                MonthCalendarCard(calendar.title, calendar.rows, calendar.share, picked, today, ::pick, { start -> vm.openWeek(start) }, side, calendar.firstDay, calendar.setAside)
             }
-            // Under the calendar: days in a row within the share, and the badges
-            streak?.takeIf { showStreak }?.let { st -> item(key = "streak") { StreakCard(st, { vm.go(Screen.STREAKS) }, side) } }
-            // 1.9.48: only the good things this month; hidden when there are none
-            item(key = "money_moves") { MoneyMovesCard(vm, side) }
-            // Bills due in the next 30 days, and the goals
-            if (showBills) item(key = "bills") { BillsCard(vm, dueSoon, side) }
-            if (showGoals) item(key = "goals") { GoalsRow(vm, goals, side) }
+            // 1.9.55: under the calendar, the streak and good money moves side by side (bills and goals live in their tabs)
+            if (calendar != null && dash.isCurrent) item(key = "chips") { HomeChips(vm, streak?.takeIf { showStreak }, side) }
 
             // One day picked: everything below is about that day
             if (pickedTotal != null && weekMode) item(key = "day_filter") {
@@ -588,7 +587,6 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
 
-            if (wholeMonth) plan?.takeIf { dash.isCurrent && it.monthlyPaise > 0 && !vm.tipsHidden(settings) }?.let { p -> item(key = "saving_nudge") { Box(side) { SavingNudge(vm, p) } } }
 
             // No Recent list on Home any more (the user, 20 Nov): every payment is in Activity. A week or a day still
             // lists its payments, as that view is about them.
@@ -627,11 +625,6 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
 
-            item {
-                Panel(modifier = side, padding = 4.dp) {
-                    NavRow(Ic.chart, tr("Reports"), tr("Income & expenses, ways to save, trends and more"), iconTint = MaterialTheme.colorScheme.onPrimaryContainer, iconBg = MaterialTheme.colorScheme.primaryContainer) { vm.go(Screen.INSIGHTS) }
-                }
-            }
         }
         val covered by remember(headerPx, topInset) {
             androidx.compose.runtime.derivedStateOf {
@@ -895,8 +888,10 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 if (!dash.isCurrent) emptyList() else billsPic.dueBetween(vm.today(), dash.period.endExclusive).filter { it.big && it.counted }
             }
             val asidePaise = aside.sumOf { it.paise }
-            val used = if (dash.overall > 0) dash.spent.toDouble() / dash.overall else 0.0
-            val over = dash.spent - dash.overall
+            // 1.9.55: what went into goals this month is used up from the budget too (it isn't spending)
+            val usedUp = dash.spent + dash.setAside
+            val used = if (dash.overall > 0) usedUp.toDouble() / dash.overall else 0.0
+            val over = usedUp - dash.overall
             val left = -over
             val pace = if (dash.isCurrent && used < 1) dash.dayNumber.toFloat() / dash.period.days else null
             val centre = if (used > 1) String.format(java.util.Locale.ROOT, "%.1f×", used) else "${(used * 100).toInt()}%"
@@ -996,6 +991,16 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
             ) {
                 Icon(if (line.second == BudgetState.ON_TRACK) Ic.check else Ic.alert, contentDescription = null, tint = sc.fg(line.second), modifier = Modifier.size(18.dp))
                 Text(line.first, color = sc.fg(line.second), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).testTag("budget_line"))
+            }
+            if (dash.setAside > 0 && dash.overall > 0) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(com.owl.tracker.ui.components.INVESTED.copy(alpha = 0.12f))
+                    .clickable(onClickLabel = tr("See your goals")) { vm.openGoals() }
+                    .padding(horizontal = 12.dp, vertical = 10.dp).testTag("goal_set_aside"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(14.dp).clip(CircleShape).background(com.owl.tracker.ui.components.INVESTED))
+                Text(tr("Set aside for goals"), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                Text(Money.formatInr(dash.setAside), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold), color = com.owl.tracker.ui.components.INVESTED)
             }
             if (asidePaise > 0 && dash.overall > 0) Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(sc.bg(BudgetState.HEADS_UP))

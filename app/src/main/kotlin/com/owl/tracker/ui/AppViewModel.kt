@@ -190,6 +190,8 @@ data class Dashboard(
      * sorted yet (an Amazon order). Groups only; categories on their own aren't here.
      */
     val children: Map<String, List<CategorySpend>> = emptyMap(),
+    /** 1.9.55: put into goals this month: not spending, but set aside from the budget (lowers what's left). */
+    val setAside: Long = 0,
 )
 
 /**
@@ -372,8 +374,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val dashboard: StateFlow<Dashboard?> = combine(periodTxns, categories, budgets, period) { t, cats, b, p -> buildDashboard(t, cats, b, p) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val dashboard: StateFlow<Dashboard?> by lazy {
+        combine(periodTxns, categories, budgets, period, goals) { t, cats, b, p, g -> buildDashboard(t, cats, b, p, com.owl.tracker.data.Goals.setAside(g, p.start, p.endExclusive)) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }
 
     // ---------------- Home: a month or a week ----------------
 
@@ -497,11 +501,13 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val p = dash.period
         val spends = spendsOf(txns, catMap)
         // EMIs and rent are left out of the days, so their part of the budget is set aside before sharing it out
-        val everyday = w.everydayBudget(dash.overall, FIXED_CATEGORIES.sumOf { budgets.value[it] ?: 0L }, spends.filter { it.fixed }.sumOf { it.paise })
+        // 1.9.55: money set aside for goals comes off the budget before it's shared out
+        val everyday = w.everydayBudget(dash.overall - dash.setAside, FIXED_CATEGORIES.sumOf { budgets.value[it] ?: 0L }, spends.filter { it.fixed }.sumOf { it.paise })
         val share = if (dash.overall > 0) DayShare(w.dailyShare(everyday, p.days), true)
         else DayShare(w.usualDay(spends, p.start, earlier(p.endExclusive, today.plusDays(1))), false)
         val title = if (p.start.dayOfMonth == 1) p.start.format(DateTimeFormatter.ofPattern("MMMM", com.owl.tracker.i18n.I18n.locale)) else dash.label
-        return MonthCalendar(w.calendar(p.start, p.endExclusive, spends, today) { share.paise }, share, title, firstPaymentDay.value)
+        return MonthCalendar(w.calendar(p.start, p.endExclusive, spends, today) { share.paise }, share, title, firstPaymentDay.value,
+            com.owl.tracker.data.Goals.setAsideByDay(goals.value, p.start, p.endExclusive))
     }
 
     // ---------------- Streaks, badges and no-spend days ----------------
@@ -720,12 +726,14 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun addToGoal(id: String, paise: Long) {
         if (paise <= 0) return
         val g = goals.value.firstOrNull { it.id == id } ?: return
-        saveGoals { list -> list.map { if (it.id == id) it.copy(savedPaise = it.savedPaise + paise) else it } }
+        // 1.9.55: dated, so it comes off this budget month's money
+        val day = today()
+        saveGoals { list -> list.map { if (it.id == id) it.copy(savedPaise = it.savedPaise + paise, puts = (it.puts.filter { p -> p.first.isAfter(day.minusDays(400)) } + (day to paise)).takeLast(com.owl.tracker.data.Goals.MAX_PUTS)) else it } }
         _sheet.value = null
         val total = g.savedPaise + paise
         if (total >= g.targetPaise && !g.done && settings.value?.owlReacts != "off") {
             celebration.value = Celebration(tr("{0}: done!", g.name), tr("You've set aside all {0}. Treat yourself.", Money.formatInr(g.targetPaise)), tr("Goal reached"), g.emoji, SharePicture.GoalReached(g.name, g.emoji))
-        } else say(if (total >= g.targetPaise) tr("🎉 {0} is fully saved!", g.name) else tr("Added {0} to {1}", Money.formatInr(paise), g.name))
+        } else say(if (total >= g.targetPaise) tr("🎉 {0} is fully saved!", g.name) else tr("{0} set aside for {1}", Money.formatInr(paise), g.name))
     }
 
     fun deleteGoal(id: String) {
@@ -2232,7 +2240,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val fixedSpent = repo.transactions(startMs(p.start), startMs(p.endExclusive)).flatMap { it.portions() }
             .filter { counts(it, catMap) && it.categoryId in FIXED_CATEGORIES }.sumOf { it.amountPaise }
         val w = com.owl.tracker.core.Weeks
-        return w.dailyShare(w.everydayBudget(overall, FIXED_CATEGORIES.sumOf { budgets.value[it] ?: 0L }, fixedSpent), p.days)
+        val aside = com.owl.tracker.data.Goals.setAside(goals.value, p.start, p.endExclusive)
+        return w.dailyShare(w.everydayBudget(overall - aside, FIXED_CATEGORIES.sumOf { budgets.value[it] ?: 0L }, fixedSpent), p.days)
     }
 
     /**
@@ -2496,7 +2505,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     /** Money out that counts as spending. Money in never does (see [Txn.isSpending]). */
     fun counts(t: Txn, cats: Map<String, Category>): Boolean = t.isSpending(cats[t.categoryId])
 
-    private fun buildDashboard(txns: List<Txn>, cats: List<Category>, budgets: Map<String, Long>, p: BudgetPeriod): Dashboard {
+    private fun buildDashboard(txns: List<Txn>, cats: List<Category>, budgets: Map<String, Long>, p: BudgetPeriod, setAside: Long = 0): Dashboard {
         val catMap = cats.associateBy { it.id }
         val today = today()
         val isCurrent = p.contains(today)
@@ -2508,7 +2517,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val (byCategory, children) = rollUp(counted, cats)
         val byCat = byCategory.associate { it.category.id to it.paise }
         val overall = budgets[Schema.OVERALL] ?: 0L
-        val status = if (overall > 0) BudgetMath.status(spent, overall, dayNumber, p.days) else null
+        // Money set aside for goals is used up from the budget, though it isn't spending
+        val status = if (overall > 0) BudgetMath.status(spent + setAside, overall, dayNumber, p.days) else null
         val rows = budgets.filterKeys { it != Schema.OVERALL }.mapNotNull { (id, lim) ->
             val cat = catMap[id]?.takeIf { !it.archived && it.parent == null } ?: return@mapNotNull null
             val sp = byCat[id] ?: 0L
@@ -2526,7 +2536,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             }
         }
         return Dashboard(
-            period = p, label = periodLabel(p), isCurrent = isCurrent, dayNumber = dayNumber, spent = spent, overall = overall, status = status,
+            period = p, label = periodLabel(p), isCurrent = isCurrent, dayNumber = dayNumber, spent = spent, overall = overall, status = status, setAside = setAside,
             byCategory = byCategory, recent = txns.take(5), reviewCount = txns.count { it.needsReview }, over = over,
             categoryRows = rows, unbudgeted = unbudgeted, children = children,
         )

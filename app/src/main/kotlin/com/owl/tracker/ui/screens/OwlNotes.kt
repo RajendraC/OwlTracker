@@ -1,0 +1,158 @@
+package com.owl.tracker.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.owl.tracker.core.Money
+import com.owl.tracker.data.Goal
+import com.owl.tracker.i18n.tr
+import com.owl.tracker.ui.AppViewModel
+import com.owl.tracker.ui.DueItem
+import com.owl.tracker.ui.Screen
+import com.owl.tracker.ui.components.OwlMark
+import com.owl.tracker.ui.theme.ClaySurface
+import com.owl.tracker.ui.theme.Ic
+import java.time.LocalDate
+
+/** One page of the owl's notes: its key (for the pager) and how to draw it. */
+class OwlNote(val key: String, val draw: @Composable (Modifier) -> Unit)
+
+/**
+ * 1.9.55 (the tidy Home the user chose, 4 Dec): the small things on Home in one card you swipe through, the most
+ * urgent first: a bill due today or tomorrow, a goal behind for the month, the salary and leftover offers, the
+ * reminders, a no-spend day, what's changing. Every page stays laid out, so a note is never more than a swipe away.
+ */
+@Composable
+fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
+    if (notes.isEmpty()) return
+    val state = rememberPagerState { notes.size }
+    Column(modifier.fillMaxWidth().testTag("owl_notes"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Owl's notes"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).semantics { heading() })
+            if (notes.size > 1) {
+                Text(tr("{0} of {1}", state.currentPage + 1, notes.size), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp).testTag("owl_notes_count"))
+                repeat(notes.size) { i ->
+                    val on = i == state.currentPage
+                    Box(Modifier.padding(horizontal = 2.dp).size(width = if (on) 14.dp else 6.dp, height = 6.dp)
+                        .clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                }
+            }
+        }
+        HorizontalPager(
+            state, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 10.dp,
+            beyondViewportPageCount = notes.size, verticalAlignment = Alignment.Top, key = { notes[it].key },
+        ) { i -> notes[i].draw(Modifier.fillMaxWidth()) }
+    }
+}
+
+/** A note's card: the owl, a small title, the big line, a line under it, and its buttons. */
+@Composable
+private fun NoteCard(tag: String, title: String, big: String, sub: String?, tint: Color, modifier: Modifier, actions: @Composable () -> Unit) {
+    ClaySurface(RoundedCornerShape(28.dp), modifier.fillMaxWidth().testTag(tag), elevation = 10.dp) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OwlMark(46.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = tint)
+                Text(big, style = MaterialTheme.typography.titleMedium)
+                if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                actions()
+            }
+        }
+    }
+}
+
+/** A bill or plan due today or tomorrow (the list itself lives on the Bills tab). */
+@Composable
+fun BillDueNote(vm: AppViewModel, item: DueItem, today: LocalDate, modifier: Modifier = Modifier) {
+    val title = if (item.date == today) tr("Due today") else tr("Due tomorrow")
+    NoteCard("note_bill_${item.id}", title, "${item.name} · ${Money.formatInr(item.paise)}", tr("From your Bills"), Color(0xFFB26A00), modifier) {
+        Text(tr("Open Bills"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.openBillsTab(0) }.padding(vertical = 6.dp).testTag("note_open_bills"))
+    }
+}
+
+/** A goal behind this month: its share for the month, put in with one tap (1.9.55). */
+@Composable
+fun GoalBehindNote(vm: AppViewModel, g: Goal, still: Long, modifier: Modifier = Modifier) {
+    NoteCard("note_goal_${g.id}", tr("Goal · behind this month"), tr("{0} needs {1}", g.name, Money.formatInr(still)),
+        g.by?.let { tr("To stay on track for {0}. It comes off this month's budget.", it.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale))) },
+        Color(0xFF2E7D5B), modifier) {
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { vm.addToGoal(g.id, still) }, modifier = Modifier.testTag("note_goal_put_${g.id}")) { Text(tr("Put in {0}", Money.formatInr(still)), maxLines = 1) }
+            OutlinedButton(onClick = { vm.openSheet(com.owl.tracker.ui.Sheet.GoalAdd(g.id)) }, modifier = Modifier.testTag("note_goal_other_${g.id}")) { Text(tr("Other"), maxLines = 1) }
+        }
+    }
+}
+
+/** Streak and good money moves side by side under the calendar (1.9.55, in place of two big cards). */
+@Composable
+fun HomeChips(vm: AppViewModel, st: com.owl.tracker.ui.Streak?, modifier: Modifier = Modifier) {
+    val mm by vm.moneyMoves.collectAsStateWithLifecycle()
+    val m = mm?.takeIf { it.any }
+    if (st == null && m == null) return
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (st != null) Chip(
+            "streak_card", tr("Streak"), if (st.info.days > 0) trnDays(st.info.days) else tr("Start a streak today"),
+            tr("within today's share"), Color(0xFFFDECDE), Color(0xFF993C1D), Modifier.weight(1f), { com.owl.tracker.ui.components.FeatherFlame(30.dp, lively = st.info.days > 0) },
+        ) { vm.go(Screen.STREAKS) }
+        if (m != null) {
+            val (big, sub) = when {
+                m.investedPaise > 0 -> tr("{0} invested", Money.formatInr(m.investedPaise)) to tr("this month")
+                m.noSpendDays > 0 -> com.owl.tracker.i18n.trn(m.noSpendDays, "{0} no-spend day", "{0} no-spend days") to tr("this month")
+                m.goal != null -> tr("Saving for {0}", m.goal.name) to tr("{0}% of the way there", (m.goal.fraction * 100).toInt())
+                else -> tr("Investing {0} months in a row", m.investMonths) to null
+            }
+            Chip("money_moves", tr("Good money moves"), big, sub, Color(0xFFEAF3DE), Color(0xFF27500A), Modifier.weight(1f), { com.owl.tracker.ui.components.NestEgg(30.dp) }) { vm.go(Screen.STREAKS) }
+        }
+    }
+}
+
+private fun trnDays(n: Int) = com.owl.tracker.i18n.trn(n, "{0} day in a row", "{0} days in a row")
+
+@Composable
+private fun Chip(tag: String, title: String, big: String, sub: String?, bg: Color, ink: Color, modifier: Modifier, icon: @Composable () -> Unit, onOpen: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(24.dp)).background(bg).clickable(onClickLabel = tr("See your streaks and badges"), onClick = onOpen)
+            .testTag(tag).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            icon()
+            Text(title, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = ink, modifier = Modifier.weight(1f))
+            Icon(Ic.chevR, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
+        }
+        Text(big, style = MaterialTheme.typography.titleSmall, modifier = if (tag == "streak_card") Modifier.testTag("streak_days") else Modifier)
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

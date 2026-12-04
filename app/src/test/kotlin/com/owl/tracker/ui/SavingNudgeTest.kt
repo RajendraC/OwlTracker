@@ -55,10 +55,8 @@ class SavingNudgeTest {
             tapTag("save_budget")
             waitForTag("budget_hero")
 
-            // Netflix (₹649) and Spotify (₹119) each in two months: dropping the cheaper saves ₹119 a month
-            waitForTag("saving_nudge")
-            waitForText("Save about ₹119 a month")
-            waitForText("2 subscriptions cost ₹768 a month")
+            // 1.9.55: the tip card left Home (the tidy Home); "Could save" under the budget is the way in
+            onAllNodesWithTag("saving_nudge").assertCountEquals(0)
 
             // "Could save" under the budget opens the same list in Reports
             tapTag("figure_save")
@@ -66,18 +64,10 @@ class SavingNudgeTest {
             activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             waitForTag("budget_hero")
 
-            tapTag("saving_more")
+            // Reports lists every way to save
+            tapTag("figure_save")
             waitForTag("ways_to_save")
-            waitForText("You could save about ₹119 a month")
             waitForText("That's ₹1,428 a year.")
-            // The header has scrolled away with the list, so go back as a phone's back gesture does
-            activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-
-            // Hidden until next month
-            tapTag("saving_hide")
-            waitForText("Saving tips hidden until next month")
-            waitForTag("budget_hero")
-            onAllNodesWithTag("saving_nudge").assertCountEquals(0)
         }
     }
 }

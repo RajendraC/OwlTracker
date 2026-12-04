@@ -314,15 +314,25 @@ private fun GoalTile(vm: AppViewModel, g: Goal, today: LocalDate, modifier: Modi
             Jar(g.fraction, 92.dp)
             Text("${g.emoji} ${g.name}", style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 2)
             Text(tr("{0} of {1}", Money.formatShort(g.savedPaise), Money.formatShort(g.targetPaise)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val per = g.perMonth(today)
+            // 1.9.55: this budget month's share, and whether it's in
+            val p = com.owl.tracker.core.BudgetMath.periodFor(today, vm.settings.value?.budgetStartDay ?: 1)
+            val need = g.needThisMonth(p.start, p.endExclusive)
+            val track = g.onTrack(p.start, p.endExclusive)
+            if (need != null && !g.done) Text(
+                tr("This month {0} of {1}", Money.formatShort(g.putIn(p.start, p.endExclusive)), Money.formatShort(need)),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
             Text(
                 when {
                     g.done -> tr("Done! 🎉")
-                    per != null -> tr("{0} a month", Money.formatShort(per))
+                    track == true -> tr("On track")
+                    track == false -> tr("Behind this month")
                     else -> tr("No date")
                 },
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                color = if (g.done) sc.okFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when { g.done || track == true -> sc.okFg; track == false -> sc.fg(com.owl.tracker.core.BudgetState.HEADS_UP); else -> MaterialTheme.colorScheme.onSurfaceVariant },
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(when { g.done || track == true -> sc.okBg; track == false -> sc.bg(com.owl.tracker.core.BudgetState.HEADS_UP); else -> Color.Transparent })
+                    .padding(horizontal = 8.dp, vertical = 2.dp).testTag("goal_track_${g.id}"),
             )
             if (!g.done) Button(
                 onClick = { vm.openSheet(Sheet.GoalAdd(g.id)) }, modifier = Modifier.fillMaxWidth().testTag("goal_add_${g.id}"),
@@ -439,6 +449,9 @@ fun GoalAddSheet(vm: AppViewModel, id: String, suggest: Long) {
         textStyle = MaterialTheme.typography.headlineSmall,
     )
     val p = (amount.toLongOrNull() ?: 0) * 100
+    // 1.9.55: the user's option 2: what goes in comes off this month's budget (it isn't spending)
+    Text(tr("It comes off this month's budget, so what's left and today's share go down. It isn't spending: it won't show in Where it went or break a streak."),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = { vm.addToGoal(id, p) }, enabled = p > 0, modifier = Modifier.fillMaxWidth().testTag("goal_add_save")) { Text(tr("Add to the jar")) }
 }
 

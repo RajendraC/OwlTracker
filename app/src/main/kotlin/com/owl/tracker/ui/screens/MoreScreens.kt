@@ -600,6 +600,7 @@ private fun NudgeSettings(inHousehold: Boolean = false) {
             Triple(com.owl.tracker.nudge.Nudges.CHECK, tr("New payments: was it right?"), tr("Confirm or change a new payment's category from the nudge")),
             Triple(com.owl.tracker.nudge.Nudges.REPORT, tr("Monthly report"), tr("On the 2nd: last month's report, to look through on a computer")),
             Triple(com.owl.tracker.nudge.Nudges.SALARY, tr("Salary day"), tr("When your salary comes in: a nudge to set some aside")),
+            Triple(com.owl.tracker.nudge.Nudges.GOALS, tr("Goals"), tr("On the 20th, if a goal is behind this month")),
         ) + listOfNotNull(
             // Only for someone in a household (the user's rule)
             Triple(com.owl.tracker.nudge.Nudges.HOUSE, tr("Household: send your update"), tr("Sunday evening, if you haven't sent one this week")).takeIf { inHousehold },

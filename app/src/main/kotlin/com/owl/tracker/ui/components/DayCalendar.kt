@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -289,10 +290,7 @@ fun GlassDay(date: LocalDate, full: Float, fixed: Boolean, today: Boolean, futur
 fun FillLegend(share: DayShare, modifier: Modifier = Modifier, noSpendDays: Int = 0) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (noSpendDays > 0) Text(
-            tr("🌟 {0} no-spend {1} this month", noSpendDays, if (noSpendDays == 1) tr("day") else tr("days")),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = INVESTED, modifier = Modifier.testTag("no_spend_count"),
-        )
+        if (noSpendDays > 0) NoSpendCount(noSpendDays)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(LIGHT to tr("Up to half the day's share"), WITHIN to tr("Most of it"), VERY_HEAVY to tr("Over"), INVESTED to tr("Invested"), FIXED_DOT to tr("EMI or rent"), Color(0xFFFFC21A) to tr("No-spend day")).forEach { (c, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -305,7 +303,7 @@ fun FillLegend(share: DayShare, modifier: Modifier = Modifier, noSpendDays: Int 
             when {
                 share.paise <= 0 && share.fromBudget -> tr("EMIs and rent take the whole budget, so there's no everyday share left")
                 share.paise <= 0 -> tr("Set a monthly budget and each day fills against its share of it")
-                share.fromBudget -> tr("Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple but aren't spending. Red amounts went over.", Money.formatInr(share.paise))
+                share.fromBudget -> tr("Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments and money set aside for goals show in purple but aren't spending. Red amounts went over.", Money.formatInr(share.paise))
                 else -> tr("Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.", Money.formatInr(share.paise))
             },
             style = MaterialTheme.typography.bodySmall, color = muted,
@@ -402,19 +400,27 @@ fun LevelLegend(share: DayShare, modifier: Modifier = Modifier) {
 fun MonthCalendarCard(
     title: String, rows: List<CalendarRow>, share: DayShare, picked: LocalDate?, today: LocalDate,
     onPick: (LocalDate) -> Unit, onWeek: (LocalDate) -> Unit, modifier: Modifier = Modifier, firstDay: LocalDate? = null,
+    /** 1.9.55: money put into goals, by day (set aside from the budget, shown in purple like investing). */
+    setAside: Map<LocalDate, Long> = emptyMap(),
 ) {
     // Days from the first payment on that had nothing go out: stars
     val noSpendDays = rows.flatMap { it.days }.filterNotNull().count { com.owl.tracker.core.Streaks.isNoSpend(it.date, it.paise, firstDay, today) }
     val brand = LocalBrand.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val thisWeek = com.owl.tracker.core.Weeks.startOf(today)
-    Panel(modifier = modifier.testTag("month_calendar"), padding = 12.dp) {
-        Text(tr("{0}, week by week", title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
-        Text(
-            tr("Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week"), style = MaterialTheme.typography.bodySmall, color = muted,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
-        Gap(10.dp)
+    // 1.9.55 (the user's option A, 4 Dec): weeks that haven't started fold into one line; the key sits behind "i"
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var key by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val toCome = rows.filter { it.weekStart.isAfter(thisWeek) }
+    val shown = if (showAll) rows else rows - toCome.toSet()
+    Panel(modifier = modifier.testTag("month_calendar").animateContentSize(), padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("{0}, week by week", title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
+            IconButton(onClick = { key = true }, modifier = Modifier.testTag("cal_info")) {
+                Icon(Ic.info, contentDescription = tr("How to read the calendar"), tint = muted, modifier = Modifier.size(20.dp))
+            }
+        }
+        Gap(4.dp)
         // A grid of fixed circles: with big text its numbers and totals grow only a little, then get smaller to fit
         CapFontScale(1.2f) { Column {
         Row(Modifier.fillMaxWidth()) {
@@ -424,13 +430,13 @@ fun MonthCalendarCard(
             }
             FitText(tr("Week"), Modifier.width(WEEK_COL).padding(end = 6.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = muted)
         }
-        rows.forEach { row ->
+        shown.forEach { row ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 row.days.forEachIndexed { i, d ->
                     val date = row.weekStart.plusDays(i.toLong())
                     val future = d == null || d.level == DayLevel.FUTURE
                     Column(
-                        Modifier.weight(1f).height(if (row.days.any { (it?.investedPaise ?: 0) > 0 }) 76.dp else 62.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.weight(1f).height(if (row.days.any { (it?.investedPaise ?: 0) > 0 } || row.days.any { it != null && (setAside[it.date] ?: 0) > 0 }) 76.dp else 62.dp).clip(RoundedCornerShape(12.dp))
                             .then(
                                 if (d == null) Modifier
                                 else (if (future) Modifier else Modifier.clickable(onClickLabel = if (date == picked) tr("Show the whole month") else tr("See where this day went")) { onPick(date) })
@@ -458,6 +464,13 @@ fun MonthCalendarCard(
                                 Modifier.padding(horizontal = 1.dp).testTag("cal_amount_$date"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
                                 color = if (full > 1f) VERY_HEAVY else if (noSpend) INVESTED else muted, textAlign = TextAlign.Center, minScale = 0.6f,
+                            )
+                            val aside = setAside[date] ?: 0L
+                            if (!future && aside > 0) FitText(
+                                Money.formatShort(aside) + tr(" set aside"),
+                                Modifier.padding(horizontal = 1.dp).testTag("cal_set_aside_$date"),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 9.sp),
+                                color = INVESTED, textAlign = TextAlign.Center, minScale = 0.5f,
                             )
                             if (!future && d.investedPaise > 0) FitText(
                                 Money.formatShort(d.investedPaise) + tr(" inv."),
@@ -498,10 +511,49 @@ fun MonthCalendarCard(
             }
         }
         } }
-        Gap(8.dp)
-        FillLegend(share, Modifier.padding(horizontal = 4.dp), noSpendDays)
+        if (toCome.isNotEmpty()) {
+            val first = toCome.first().days.firstOrNull { it != null }?.date ?: toCome.first().weekStart
+            val last = toCome.last().days.lastOrNull { it != null }?.date ?: toCome.last().weekStart.plusDays(6)
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale)
+            Gap(6.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .clickable(onClickLabel = if (showAll) tr("Hide the weeks to come") else tr("Show the whole month")) { showAll = !showAll }
+                    .testTag("cal_fold").padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (showAll) tr("The whole month") else tr("{0} – {1} · {2} to come", first.format(fmt), last.format(fmt), if (toCome.size == 1) tr("1 week") else tr("{0} weeks", toCome.size)),
+                    style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f),
+                )
+                Text(if (showAll) tr("Hide") else tr("Show"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary)
+                Icon(if (showAll) Ic.chevDown else Ic.chevR, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+            }
+        }
+        if (noSpendDays > 0) {
+            Gap(8.dp)
+            NoSpendCount(noSpendDays, Modifier.padding(horizontal = 4.dp))
+        }
     }
+    if (key) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { key = false },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { key = false }, modifier = Modifier.testTag("cal_info_close")) { Text(tr("Got it")) } },
+        title = { Text(tr("Reading the calendar")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("cal_key")) {
+                Text(tr("Each day fills with what it spent · tap a day to see where it went · tap a week's total to open the week"), style = MaterialTheme.typography.bodySmall, color = muted)
+                FillLegend(share)
+            }
+        },
+    )
 }
+
+/** "3 no-spend days this month", under the calendar. */
+@Composable
+private fun NoSpendCount(days: Int, modifier: Modifier = Modifier) = Text(
+    tr("🌟 {0} no-spend {1} this month", days, if (days == 1) tr("day") else tr("days")),
+    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = INVESTED, modifier = modifier.testTag("no_spend_count"),
+)
 
 /** Shown while one day is picked: the day, what went out, and the way back to every day. */
 @Composable

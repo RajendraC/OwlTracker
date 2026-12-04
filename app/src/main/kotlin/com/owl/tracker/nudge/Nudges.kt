@@ -48,7 +48,12 @@ object Nudges {
     const val SALARY = "salary"
     /** 1.9.47: Sunday evening, "send your household update", only to people in a household (the user's rule). */
     const val HOUSE = "house"
-    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, CHECK, REPORT, SALARY, HOUSE)
+    /** 1.9.55: a goal behind this month: with the salary, and on the 20th if it's still behind. */
+    const val GOALS = "goals"
+    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, CHECK, REPORT, SALARY, HOUSE, GOALS)
+
+    /** A goal behind this budget month: its name, what's still to put in, and its date. */
+    data class GoalBehind(val name: String, val stillPaise: Long, val by: LocalDate?)
 
     /** The monthly report's kind: an interactive page for any browser, or an Excel workbook. */
     fun reportExcel(context: Context): Boolean = prefs(context).getBoolean("report_excel", false)
@@ -90,6 +95,7 @@ object Nudges {
             NotificationChannel(REPORT, "Monthly report", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(SALARY, "Salary day", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(HOUSE, "Household: send your update", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(GOALS, "Goals: this month's share", NotificationManager.IMPORTANCE_DEFAULT),
         ).forEach { nm.createNotificationChannel(it) }
     }
 
@@ -106,6 +112,7 @@ object Nudges {
         planned: List<Pair<com.owl.tracker.core.PlannedPay, LocalDate>> = emptyList(),
         mandates: List<com.owl.tracker.core.MandateState> = emptyList(),
         house: com.owl.tracker.data.Household? = null,
+        goalsBehind: List<GoalBehind> = emptyList(),
     ): List<Nudge> = buildList {
         houseNudge(house, now)?.let(::add)
         addAll(plannedNudges(planned, now.toLocalDate(), now.hour))
@@ -113,8 +120,18 @@ object Nudges {
         // Salary day: the morning it lands (or the day after), a nudge to set some aside before the month takes it
         if (salary != null && !salary.date.isAfter(now.toLocalDate()) && !salary.date.isBefore(now.toLocalDate().minusDays(1)) && now.hour >= 9) {
             val part = Money.formatInr(com.owl.tracker.core.Salary.setAside(salary.paise))
-            add(Nudge(SALARY, "salary_${salary.date}", tr("Salary's in 💰 {0}", Money.formatInr(salary.paise)),
+            val behind = goalsBehind.firstOrNull()
+            // 1.9.55: a goal behind this month: its share, the amount that keeps it on track
+            if (behind != null) add(Nudge(SALARY, "salary_${salary.date}", tr("Salary's in. {0} for {1}?", Money.formatInr(behind.stillPaise), behind.name),
+                behind.by?.let { tr("That keeps it on track for {0}. It comes off this month's budget.", it.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale))) }
+                    ?: tr("It comes off this month's budget."), OPEN_GOALS))
+            else add(Nudge(SALARY, "salary_${salary.date}", tr("Salary's in 💰 {0}", Money.formatInr(salary.paise)),
                 if (goalName != null) tr("A good moment to put {0} into {1}.", part, goalName) else tr("A good moment to set some aside before the month starts."), OPEN_GOALS))
+        }
+        // 1.9.55: on the 20th of the budget month (to the 22nd), once, if a goal is still behind
+        goalsBehind.firstOrNull()?.takeIf { s.dayNumber in 20..22 && now.hour >= 9 }?.let { g ->
+            add(Nudge(GOALS, "goal_${g.name.hashCode()}_${s.period.start}", tr("{0} is behind this month", g.name),
+                tr("{0} keeps it on track. Put it in from Goals.", Money.formatInr(g.stillPaise)), OPEN_GOALS))
         }
         // The month's report, to look through on a computer, from the 2nd (the recap comes on the 1st)
         if (previous != null && previous.spent > 0 && s.dayNumber in 2..4 && now.hour >= 9) {
@@ -284,10 +301,13 @@ object Nudges {
                 .maxByOrNull { it.occurredAt }
                 ?.let { com.owl.tracker.core.SalarySeen(java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise) }
         }.getOrNull()
-        val goalName = com.owl.tracker.data.Goals.fromJson(settings.goals).firstOrNull { !it.done }?.name
+        val allGoals = com.owl.tracker.data.Goals.fromJson(settings.goals)
+        val goalName = allGoals.firstOrNull { !it.done }?.name
+        val behind = allGoals.filter { it.onTrack(s.period.start, s.period.endExclusive) == false }
+            .map { GoalBehind(it.name, it.stillThisMonth(s.period.start, s.period.endExclusive), it.by) }.filter { it.stillPaise > 0 }
         val todo = due(s, now, previous, bills, reportExcel(context), salary.takeUnless { settings.sampleData }, goalName, planned,
             runCatching { com.owl.tracker.core.MandateState.fold(com.owl.tracker.data.MandateStore.fromJson(settings.mandates), now.toLocalDate()) }.getOrDefault(emptyList()),
-            com.owl.tracker.data.Households.fromJson(settings.household).takeUnless { settings.sampleData }).filter { isOn(context, it.kind) && !p.getBoolean("shown_${it.key}", false) }
+            com.owl.tracker.data.Households.fromJson(settings.household).takeUnless { settings.sampleData }, behind.takeUnless { settings.sampleData }.orEmpty()).filter { isOn(context, it.kind) && !p.getBoolean("shown_${it.key}", false) }
         if (todo.isEmpty() || !allowed(context)) return
         channels(context)
         val nm = NotificationManagerCompat.from(context)
@@ -348,6 +368,7 @@ object Nudges {
         ALERTS -> tr("A budget alert")
         WEEKLY -> tr("Your week")
         HOUSE -> tr("Your household")
+        GOALS -> tr("Your goals")
         else -> tr("Your month's recap is ready")
     }
 

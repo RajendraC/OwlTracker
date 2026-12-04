@@ -130,4 +130,18 @@ class NudgesTest {
         assertTrue(Nudges.houseNudge(h, sunday.minusDays(1)) == null)
         assertTrue(Nudges.houseNudge(h, sunday.withHour(17)) == null)
     }
+
+    @Test
+    fun aGoalBehindGetsItsShareWithTheSalaryAndOnTheTwentieth() {
+        val pay = com.owl.tracker.core.SalarySeen(LocalDate.of(2026, 11, 27), rs(120000))
+        val behind = listOf(Nudges.GoalBehind("Cricket Kit Bag", rs(833), LocalDate.of(2027, 2, 28)))
+        val n = Nudges.due(snap(rs(20000)), LocalDateTime.of(2026, 11, 27, 10, 0), null, salary = pay, goalName = "Cricket Kit Bag", goalsBehind = behind).single { it.kind == Nudges.SALARY }
+        assertEquals("Salary's in. ₹833 for Cricket Kit Bag?", n.title)
+        assertEquals("That keeps it on track for 28 Feb. It comes off this month's budget.", n.text)
+        // The 20th of the budget month, from 9 am, once a month
+        val twentieth = Nudges.due(snap(rs(20000), at = LocalDate.of(2026, 11, 20)), LocalDateTime.of(2026, 11, 20, 10, 0), null, goalsBehind = behind).single { it.kind == Nudges.GOALS }
+        assertEquals("Cricket Kit Bag is behind this month", twentieth.title)
+        assertTrue(Nudges.due(snap(rs(20000), at = LocalDate.of(2026, 11, 12)), LocalDateTime.of(2026, 11, 12, 10, 0), null, goalsBehind = behind).none { it.kind == Nudges.GOALS })
+        assertTrue(Nudges.due(snap(rs(20000), at = LocalDate.of(2026, 11, 20)), LocalDateTime.of(2026, 11, 20, 10, 0), null).none { it.kind == Nudges.GOALS })
+    }
 }

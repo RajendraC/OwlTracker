@@ -47,4 +47,4 @@ data class WeekView(
 
 /** The budget month on Home as a calendar, one row a week. */
 /** [firstDay]: the first recorded payment; days from then that had nothing go out are no-spend days (stars). */
-data class MonthCalendar(val rows: List<CalendarRow>, val share: DayShare, val title: String, val firstDay: LocalDate? = null)
+data class MonthCalendar(val rows: List<CalendarRow>, val share: DayShare, val title: String, val firstDay: LocalDate? = null, val setAside: Map<LocalDate, Long> = emptyMap())

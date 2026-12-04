@@ -32,9 +32,11 @@ data class MonthSnapshot(
     val overCategories: List<Triple<String, Long, Long>>,
     val biggestCategory: String?,
     val appLock: Boolean,
+    /** 1.9.55: put into goals this month: used up from the budget, though not spending. */
+    val setAside: Long = 0,
 ) {
-    val left: Long get() = overall - spent
-    val used: Double get() = if (overall > 0) spent.toDouble() / overall else 0.0
+    val left: Long get() = overall - spent - setAside
+    val used: Double get() = if (overall > 0) (spent + setAside).toDouble() / overall else 0.0
     val dayNumber: Int get() = period.dayNumber(today)
     val daysLeft: Int get() = period.days - dayNumber
 
@@ -51,11 +53,13 @@ data class MonthSnapshot(
             val txns = repo.transactions(ms(from, zone), ms(maxOf(period.endExclusive, at.plusDays(1)), zone))
             val cats = repo.categories()
             val budgets = repo.budgets()
-            return compute(txns, cats, budgets, period, at, zone, settings.appLock)
+            val aside = com.owl.tracker.data.Goals.setAside(com.owl.tracker.data.Goals.fromJson(settings.goals), period.start, period.endExclusive)
+            return compute(txns, cats, budgets, period, at, zone, settings.appLock, aside)
         }
 
         fun compute(
             txns: List<Txn>, cats: List<Category>, budgets: Map<String, Long>, period: BudgetPeriod, at: LocalDate, zone: ZoneId, appLock: Boolean,
+            setAside: Long = 0,
         ): MonthSnapshot {
             val catMap = cats.associateBy { it.id }
             val counted = txns.flatMap { it.portions() }.filter { it.isSpending(catMap[it.categoryId]) }
@@ -64,7 +68,7 @@ data class MonthSnapshot(
             val spent = inMonth.sumOf { it.amountPaise }
             val overall = budgets[Schema.OVERALL] ?: 0L
             val fixedSpent = inMonth.filter { it.categoryId in FIXED_CATEGORIES }.sumOf { it.amountPaise }
-            val everyday = Weeks.everydayBudget(overall, FIXED_CATEGORIES.sumOf { budgets[it] ?: 0L }, fixedSpent)
+            val everyday = Weeks.everydayBudget(overall - setAside, FIXED_CATEGORIES.sumOf { budgets[it] ?: 0L }, fixedSpent)
             val share = Weeks.dailyShare(everyday, period.days)
             val todaySpent = counted.filter { day(it) == at && it.categoryId !in FIXED_CATEGORIES }.sumOf { it.amountPaise }
             val weekStart = at.minusDays((at.dayOfWeek.value - 1).toLong())
@@ -79,7 +83,7 @@ data class MonthSnapshot(
                 if (limit > 0 && sp > limit) Triple(name, sp, limit) else null
             }.sortedByDescending { it.second - it.third }
             val biggest = byTop.maxByOrNull { it.value }?.key?.let { catMap[it]?.name }
-            return MonthSnapshot(period, at, spent, overall, todaySpent, share, week, lastWeek, over, biggest, appLock)
+            return MonthSnapshot(period, at, spent, overall, todaySpent, share, week, lastWeek, over, biggest, appLock, setAside)
         }
 
         private fun ms(d: LocalDate, zone: ZoneId) = d.atStartOfDay(zone).toInstant().toEpochMilli()
