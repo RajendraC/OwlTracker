@@ -240,6 +240,10 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        // 2.0 (4 Dec): the tidy Home and goals that keep you on track, the same build as 1.9.55, named as a major release
+        "2.0" to listOf(
+            Item(tr("A tidier Home, and goals that keep you on track"), tr("Home now has one card of owl's notes you swipe through, the calendar folds the weeks to come, and the streak and good money moves sit side by side. Bills and goals live in their own tabs. Each goal shows this month's share and whether it's on track; what you put in comes off this month's budget, and the owl reminds you after salary day and on the 20th if a goal is behind.")),
+        ),
         "1.9.55" to listOf(
             Item(tr("A tidier Home, and goals that keep you on track"), tr("Home now has one card of owl's notes you swipe through, the calendar folds the weeks to come, and the streak and good money moves sit side by side. Bills and goals live in their own tabs. Each goal shows this month's share and whether it's on track; what you put in comes off this month's budget, and the owl reminds you after salary day and on the 20th if a goal is behind.")),
         ),
