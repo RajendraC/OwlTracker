@@ -914,7 +914,7 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                                 .testTag("figure_spent"),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (dash.overall > 0) Text(tr("of {0}", Money.formatShort(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted,
+                            if (dash.overall > 0) Text(tr("of {0}", Money.formatInr(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted,
                                 maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                             IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(36.dp).testTag("edit_budget")) {
                                 Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
