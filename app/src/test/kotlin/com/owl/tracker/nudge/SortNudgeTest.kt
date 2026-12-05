@@ -51,11 +51,16 @@ class SortNudgeTest {
         runBlocking { PaymentChecks.run(app) } // the first run only notes where it's up to
         inbox += card(99_001, "KUMAR TRADERS", 640)
         inbox += card(99_002, "SWIGGY", 320)
-        runBlocking { app.container.importEngine.syncNew(); PaymentChecks.run(app) }
+        val before = runBlocking { app.container.repo.maxTransactionId() }
+        val added = runBlocking { app.container.importEngine.syncNew() }
+        val after = runBlocking { app.container.repo.maxTransactionId() }
+        val fresh = runBlocking { app.container.repo.transactionsAfter(before).map { "${it.merchantName}/${it.categoryId}/${it.source}" } }
+        runBlocking { PaymentChecks.run(app) }
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
         val titles = nm.allNotifications.map { it.extras.getCharSequence("android.title").toString() }
-        assertTrue(titles.toString(), titles.any { it.startsWith("KUMAR TRADERS") && it.endsWith("which category?") })
-        assertTrue(titles.toString(), titles.none { it.startsWith("SWIGGY") && it.endsWith("which category?") })
+        val why = "added=$added ids $before→$after fresh=$fresh allowed=${Nudges.allowed(app)} sort=${Nudges.isOn(app, Nudges.SORT)} titles=$titles"
+        assertTrue(why, titles.any { it.startsWith("KUMAR TRADERS") && it.endsWith("which category?") })
+        assertTrue(why, titles.none { it.startsWith("SWIGGY") && it.endsWith("which category?") })
         val ask = nm.allNotifications.first { it.extras.getCharSequence("android.title").toString().startsWith("KUMAR TRADERS") }
         // Two likely categories and More…
         assertEquals(3, ask.actions.size)
