@@ -37,13 +37,9 @@ class ImportEngine(
     private val repo: Repository,
     private val clock: Clock,
     /** The installed app of a bank (by sender id), if any: a card bill payment shows that bank's icon. */
-    private val bankApp: (String?) -> String? = {
-    private companion object {
-        /** 2.5: one sync at a time (a new SMS, the 6-hourly sync and opening the app can all start one). */
-        val SYNC = kotlinx.coroutines.sync.Mutex()
-    }
- null },
+    private val bankApp: (String?) -> String? = { null },
 ) {
+
     private val zone: ZoneId get() = clock.zone
 
     data class Candidate(
@@ -497,6 +493,9 @@ class ImportEngine(
     }
 
     companion object {
+        /** 2.5: one sync at a time (a new SMS, the 6-hourly sync and opening the app can all start one). */
+        private val SYNC = kotlinx.coroutines.sync.Mutex()
+
         const val MAX_MONTHS = 12
 
         /** See [AppSettings.categoriesVersion]: 2 since Holiday, 3 since groups (1.8), 4 since more Kids categories (1.9.12), 5 since Metro (1.9.13), 6 since Cabs & Bike Taxis (1.9.15), 7 since investments are read better (1.9.42). */
