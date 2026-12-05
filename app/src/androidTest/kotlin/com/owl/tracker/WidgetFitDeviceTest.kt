@@ -53,7 +53,9 @@ class WidgetFitDeviceTest {
             }
         }
         WidgetPrivacy.forget(app, intArrayOf(0))
-        assertTrue("Cut off on a widget:\n" + cut.distinct().take(40).joinToString("\n"), cut.isEmpty())
+        // One line, so the whole list shows in the CI log (Gradle prints only an assertion's first lines)
+        cut.distinct().forEach { android.util.Log.e("WidgetFit", it) }
+        assertTrue("Cut off on a widget (${cut.distinct().size}): " + cut.distinct().take(60).joinToString(" | "), cut.isEmpty())
     }
 
     private fun check(views: RemoteViews, wDp: Int, hDp: Int, what: String, cut: MutableList<String>) {

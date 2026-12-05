@@ -83,8 +83,9 @@ fun HomeOwl(
 ) {
     val context = LocalContext.current
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f || !com.owl.tracker.ui.AppViewModel.greetingsOn }
-    var spot by rememberSaveable { mutableStateOf(if (hasInvest) start else OwlSpot.SPENT) }
-    if (!hasInvest && spot == OwlSpot.INVEST) spot = OwlSpot.SPENT
+    // Where the month says the owl should stand, until a tap picks the other ring
+    var picked by rememberSaveable { mutableStateOf<OwlSpot?>(null) }
+    val spot = (picked ?: start).let { if (!hasInvest) OwlSpot.SPENT else it }
     val scope = rememberCoroutineScope()
     BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 74.dp)) {
         val owlW = 60.dp
@@ -102,7 +103,7 @@ fun HomeOwl(
             } else x.snapTo(xOf(spot))
             walking = false
         }
-        LaunchedEffect(maxWidth) { if (!walking && hopFrom == null) x.snapTo(xOf(spot)) }
+        LaunchedEffect(maxWidth, spot) { if (!walking && hopFrom == null) x.snapTo(xOf(spot)) }
         val target = xOf(spot)
         // Up and down: a little bob while walking, an arc while hopping
         val lift = when {
@@ -122,9 +123,10 @@ fun HomeOwl(
             modifier = Modifier.align(Alignment.BottomStart).offset(x = x.value.dp, y = (-lift).dp).size(owlW, owlH)
                 .clickable(enabled = hasInvest && !walking, onClickLabel = tr("Ask the owl about the other ring")) {
                     val from = x.value
-                    spot = if (spot == OwlSpot.SPENT) OwlSpot.INVEST else OwlSpot.SPENT
+                    val next = if (spot == OwlSpot.SPENT) OwlSpot.INVEST else OwlSpot.SPENT
+                    picked = next
                     hopFrom = from
-                    scope.launch { x.animateTo(xOf(spot), tween(if (still) 0 else 700)); hopFrom = null }
+                    scope.launch { x.animateTo(xOf(next), tween(if (still) 0 else 700)); hopFrom = null }
                 }
                 .semantics { contentDescription = tr("The owl: {0}", line) }
                 .testTag("home_owl"),
