@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make_widget_owl.py: do not edit by hand. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/wowl_worried_00" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_01" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_02" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_03" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_04" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_05" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_06" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_07" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_08" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_09" android:duration="1080" />
+    <item android:drawable="@drawable/wowl_worried_18" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_19" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_20" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_21" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_22" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_23" android:duration="120" />
+    <item android:drawable="@drawable/wowl_worried_24" android:duration="120" />
+</animation-list>

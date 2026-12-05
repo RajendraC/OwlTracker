@@ -102,48 +102,43 @@ data class WidgetExtras(
 }
 
 /**
- * The owl on the month widget, alive (1.9.53): it blinks now and then, dozes through the day and wakes in the
- * evening (owls are night birds), and hops and waves after you add an expense. The frames are the app's own owl
- * (tools/make_widget_owl.py); the home screen plays them, so the app needn't run.
+ * The owl on the month widget, alive. 2.4: it acts out its mood ([WidgetMood]) in a loop, and hops and waves after
+ * you add an expense (1.9.53). The frames are the app's own owl (tools/make_widget_owl.py); the home screen plays
+ * them, so the app needn't run. The sky follows the clock ([WidgetTime]).
  */
 object WidgetOwl {
-    enum class Mode { BLINK, SLEEP, HOP, WAKE }
+    enum class Mode { MOOD, HOP }
 
-    private const val WAKE_HOUR = 18
-    private const val SLEEP_HOUR = 7
     private fun prefs(context: Context) = context.getSharedPreferences("widgets", Context.MODE_PRIVATE)
 
     /** An expense was just added: the next drawing of the widgets has the owl hop. */
     fun cheer(context: Context) = prefs(context).edit().putBoolean("cheer", true).apply()
 
-    fun asleep(now: LocalDateTime) = now.hour in SLEEP_HOUR until WAKE_HOUR
-
-    /** What the owl does on this drawing; a hop or a wake-up plays once. */
-    fun mode(context: Context, now: LocalDateTime): Mode {
+    /** What the owl does on this drawing; a hop plays once. */
+    fun mode(context: Context): Mode {
         val p = prefs(context)
         // The hop waits until the app is in the background, so it plays when the home screen shows
         val away = runCatching { !androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }.getOrDefault(true)
         if (away && p.getBoolean("cheer", false)) { p.edit().remove("cheer").apply(); return Mode.HOP }
-        if (asleep(now)) return Mode.SLEEP
-        val day = now.toLocalDate().let { if (now.hour < SLEEP_HOUR) it.minusDays(1) else it }.toString()
-        if (p.getString("woke", null) != day) { p.edit().putString("woke", day).apply(); return Mode.WAKE }
-        return Mode.BLINK
+        return Mode.MOOD
     }
 
-    /** The evening's first line from the owl, while it's just woken. */
-    fun justWoke(now: LocalDateTime) = now.hour in WAKE_HOUR until WAKE_HOUR + 2
+    /** The next time the sky changes after [now]. */
+    fun nextChange(now: LocalDateTime): LocalDateTime {
+        val day = now.toLocalDate()
+        return (WidgetTime.CHANGES.map { day.atStartOfDay().plusMinutes(it.toLong()) } + day.plusDays(1).atStartOfDay().plusMinutes(WidgetTime.CHANGES[0].toLong()))
+            .first { it.isAfter(now) }
+    }
 
     /**
-     * Draws the widgets again when the owl's hours change (7 am, 6 pm), and a minute after a hop or a wake-up, so the
-     * owl goes back to blinking. Inexact: Android may run it a little late.
+     * Draws the widgets again when the sky changes (6:00, 10:00, 17:00, 19:30), and a minute after a hop, so the owl
+     * goes back to its mood. Inexact: Android may run it a little late.
      */
     fun schedule(context: Context, now: LocalDateTime, mode: Mode) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val zone = java.time.ZoneId.systemDefault()
-        val next = listOf(now.toLocalDate().atTime(SLEEP_HOUR, 0), now.toLocalDate().atTime(WAKE_HOUR, 0), now.toLocalDate().plusDays(1).atTime(SLEEP_HOUR, 0))
-            .first { it.isAfter(now) }
-        val soon = if (mode == Mode.HOP || mode == Mode.WAKE) now.plusSeconds(60) else null
-        val at = listOfNotNull(next, soon).minOrNull() ?: next
+        val next = nextChange(now)
+        val at = if (mode == Mode.HOP) minOf(next, now.plusSeconds(60)) else next
         val i = Intent(context, WidgetPeekReceiver::class.java).setAction(WidgetPeekReceiver.REFRESH)
         val pi = PendingIntent.getBroadcast(context, 7390, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         runCatching { am.set(AlarmManager.RTC, at.atZone(zone).toInstant().toEpochMilli(), pi) }

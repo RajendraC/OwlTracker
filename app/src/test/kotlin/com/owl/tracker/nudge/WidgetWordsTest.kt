@@ -14,18 +14,23 @@ class WidgetWordsTest {
     private fun snap(spent: Long, todaySpent: Long = 0, overall: Long = 100_000) =
         MonthSnapshot(period, today, spent * 100, overall * 100, todaySpent * 100, 2_000L * 100, 0, 0, emptyList(), null, false)
 
+    /** 2.4: the owl's mood follows the month (15 Dec: about 48% of the month gone). */
     @Test
-    fun skyFollowsTheMonth() {
-        assertEquals(WidgetSky.SUN, WidgetWords.sky(snap(40_000)))   // half the month gone, 40% spent
-        assertEquals(WidgetSky.RAIN, WidgetWords.sky(snap(70_000)))  // 70% spent at half way
-        assertEquals(WidgetSky.STORM, WidgetWords.sky(snap(104_000)))
-        assertEquals(WidgetSky.SUN, WidgetWords.sky(snap(5_000, overall = 0))) // no budget
+    fun theOwlsMoodFollowsTheMonth() {
+        assertEquals(WidgetMood.PROUD, WidgetWords.mood(snap(25_000)))
+        assertEquals(WidgetMood.HAPPY, WidgetWords.mood(snap(40_000)))
+        assertEquals(WidgetMood.CALM, WidgetWords.mood(snap(48_000)))
+        assertEquals(WidgetMood.ANXIOUS, WidgetWords.mood(snap(70_000)))
+        assertEquals(WidgetMood.WORRIED, WidgetWords.mood(snap(93_000)))
+        assertEquals(WidgetMood.SAD, WidgetWords.mood(snap(110_000)))
+        assertEquals(WidgetMood.ANGRY, WidgetWords.mood(snap(140_000)))
+        assertEquals(WidgetMood.CALM, WidgetWords.mood(snap(5_000, overall = 0))) // no budget
     }
 
     @Test
     fun hiddenAmountsAreDotsAndTheOwlNeverSaysOne() {
         assertEquals("₹••,••• left", OwlWidgets.mask("₹49,760 left"))
-        for (s in listOf(snap(40_000, 500), snap(70_000, 1_900), snap(104_000, 3_000), snap(5_000, 800, overall = 0))) {
+        for (s in listOf(snap(25_000), snap(40_000, 500), snap(48_000), snap(70_000, 1_900), snap(93_000), snap(104_000, 3_000), snap(140_000), snap(5_000, 800, overall = 0))) {
             val w = WidgetWords.month(s)
             assertFalse(w.say, w.say.any { it.isDigit() } && w.say.contains("₹"))
             assertFalse(w.bigHidden, w.bigHidden.any { it.isDigit() })
@@ -56,11 +61,17 @@ class WidgetWordsTest {
         assertTrue(WidgetCards.has(WidgetCard.MONTH, null, null))
     }
 
+    /** 2.4: the sky follows the clock, and the widgets are drawn again when it changes. */
     @Test
-    fun theOwlDozesThroughTheDay() {
-        assertTrue(WidgetOwl.asleep(today.atTime(9, 0)))
-        assertFalse(WidgetOwl.asleep(today.atTime(19, 30)))
-        assertFalse(WidgetOwl.asleep(today.atTime(2, 0)))
-        assertTrue(WidgetOwl.justWoke(today.atTime(18, 20)))
+    fun theSkyFollowsTheClock() {
+        assertEquals(WidgetTime.NIGHT, WidgetTime.of(today.atTime(5, 59)))
+        assertEquals(WidgetTime.MORNING, WidgetTime.of(today.atTime(6, 0)))
+        assertEquals(WidgetTime.DAY, WidgetTime.of(today.atTime(13, 0)))
+        assertEquals(WidgetTime.EVENING, WidgetTime.of(today.atTime(19, 29)))
+        assertEquals(WidgetTime.NIGHT, WidgetTime.of(today.atTime(19, 30)))
+        assertTrue(WidgetTime.NIGHT.dark && !WidgetTime.DAY.dark)
+        assertEquals(today.atTime(10, 0), WidgetOwl.nextChange(today.atTime(9, 15)))
+        assertEquals(today.atTime(19, 30), WidgetOwl.nextChange(today.atTime(17, 0)))
+        assertEquals(today.plusDays(1).atTime(6, 0), WidgetOwl.nextChange(today.atTime(23, 0)))
     }
 }

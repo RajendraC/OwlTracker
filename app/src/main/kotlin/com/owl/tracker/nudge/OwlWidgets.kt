@@ -66,11 +66,11 @@ object OwlWidgets {
         val extras = if (snapshot != null && budgetIds.isNotEmpty()) runCatching { WidgetExtras.load(app, snapshot) }.getOrNull() else null
         // 1.9.53: what the owl does this time (once for all widgets), and when to draw them again
         val now = java.time.LocalDateTime.now(app.container.clock)
-        val owl = if (budgetIds.isEmpty()) WidgetOwl.Mode.BLINK else WidgetOwl.mode(context, now)
-        if (budgetIds.isNotEmpty()) WidgetOwl.schedule(context, now, owl)
+        val owl = if (budgetIds.isEmpty()) WidgetOwl.Mode.MOOD else WidgetOwl.mode(context)
+        WidgetOwl.schedule(context, now, owl)
         // 1.9.51: each widget has its own privacy (and its own peek), so each is drawn on its own
         for (id in budgetIds) manager.updateAppWidget(id, budgetViews(context, snapshot, id, extras, owl = owl, now = now))
-        for (id in ids(context, TodayWidget::class.java)) manager.updateAppWidget(id, todayViews(context, snapshot, id))
+        for (id in ids(context, TodayWidget::class.java)) manager.updateAppWidget(id, todayViews(context, snapshot, id, now, owl))
     }
 
     private fun open(context: Context, what: String, code: Int): PendingIntent {
@@ -130,7 +130,7 @@ object OwlWidgets {
      */
     fun budgetViews(
         context: Context, s: MonthSnapshot?, id: Int = 0, x: WidgetExtras? = null, card: WidgetCard? = null,
-        owl: WidgetOwl.Mode = WidgetOwl.Mode.BLINK, now: java.time.LocalDateTime? = null,
+        owl: WidgetOwl.Mode = WidgetOwl.Mode.MOOD, now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
     ): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_budget)
         v.setOnClickPendingIntent(R.id.widget_root, open(context, Nudges.OPEN_HOME, 7101))
@@ -141,22 +141,21 @@ object OwlWidgets {
         val cards = WidgetCards.showing(context, id, s, x)
         val page = if (card != null) cards.indexOf(card).coerceAtLeast(0) else Math.floorMod(WidgetCards.page(context, id), cards.size)
         val on = card ?: cards[page]
-        val sky = if (s == null) WidgetSky.SUN else WidgetWords.sky(s)
-        // The month card wears the month's weather; the others have their own colour (the mock-up of 3 Dec)
-        val cardSky = if (on == WidgetCard.MONTH) sky else WidgetSky.SUN
-        v.setInt(R.id.widget_root, "setBackgroundResource", when {
-            on == WidgetCard.TODAY -> R.drawable.widget_card_today
-            on == WidgetCard.COMING -> R.drawable.widget_card_coming
-            on == WidgetCard.MOVES -> R.drawable.widget_card_moves
-            sky == WidgetSky.RAIN -> R.drawable.widget_sky_rain
-            sky == WidgetSky.STORM -> R.drawable.widget_sky_storm
-            else -> R.drawable.widget_sky_sun
-        })
-        val light = on == WidgetCard.MONTH && sky == WidgetSky.STORM
-        val ink = if (light) 0xFFFFF4E2.toInt() else 0xFF2B1A10.toInt()
-        v.setTextColor(R.id.widget_label, ink); v.setTextColor(R.id.widget_spent, ink); v.setTextColor(R.id.widget_left, ink)
-        // The rain falls on a rainy or stormy month
-        v.setViewVisibility(R.id.widget_rain, if (on == WidgetCard.MONTH && sky != WidgetSky.SUN) android.view.View.VISIBLE else android.view.View.GONE)
+        // 2.4: the sky follows the clock on every card; the owl's face (and the ring) say how the month is going
+        val time = WidgetTime.of(now)
+        val mood = if (s == null) WidgetMood.CALM else WidgetWords.mood(s)
+        v.setInt(R.id.widget_root, "setBackgroundResource", time.background)
+        val light = time.dark
+        val ink = if (light) 0xFFFFF6E8.toInt() else 0xFF2B1A10.toInt()
+        val soft = if (light) 0xFFD6D2E6.toInt() else 0xFF3A1C0C.toInt()
+        v.setTextColor(R.id.widget_label, soft); v.setTextColor(R.id.widget_spent, ink); v.setTextColor(R.id.widget_left, soft)
+        v.setTextColor(R.id.widget_invest, if (light) 0xFFAA91FF.toInt() else 0xFF5B3FB8.toInt())
+        v.setInt(R.id.widget_say, "setBackgroundResource", if (light) R.drawable.widget_bubble_night else R.drawable.widget_bubble)
+        v.setTextColor(R.id.widget_say, if (light) 0xFFFFF6E8.toInt() else 0xFF5A2F14.toInt())
+        for (b in listOf(R.id.widget_next, R.id.widget_eye)) {
+            v.setInt(b, "setBackgroundResource", if (light) R.drawable.widget_eye_bg_night else R.drawable.widget_eye_bg)
+            v.setInt(b, "setColorFilter", if (light) 0xFFFFF6E8.toInt() else 0xFF2B1A10.toInt())
+        }
         // Next card and the dots, when there's more than one
         val many = cards.size > 1
         v.setViewVisibility(R.id.widget_next, if (many) android.view.View.VISIBLE else android.view.View.GONE)
@@ -174,7 +173,7 @@ object OwlWidgets {
             WidgetCard.MOVES -> ((x?.streakDays ?: 0).coerceAtMost(7) / 7.0).let { if (it <= 0 && (x?.invested ?: 0) > 0) 1.0 else it }
         }
         val ringColor = when (on) {
-            WidgetCard.MONTH -> null
+            WidgetCard.MONTH -> mood.ring
             WidgetCard.TODAY -> when { used <= 0.8 -> 0xFF4CAF6A.toInt(); used <= 1.0 -> 0xFFEF9F27.toInt(); else -> 0xFFE24B4A.toInt() }
             WidgetCard.COMING -> 0xFFEF9F27.toInt()
             WidgetCard.MOVES -> 0xFF4CAF6A.toInt()
@@ -183,12 +182,16 @@ object OwlWidgets {
         val due = x?.coming?.firstOrNull()?.second?.dayOfMonth ?: 0
         // 2.3: on the month card, the invest ring inside the spending one (only with an invest goal)
         val invest = if (on == WidgetCard.MONTH) s?.investRing else null
-        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, cardSky, used, owl = false, ringColor = ringColor, badge = badge, day = due, invest = invest))
-        val pad = WidgetScene.owlPadding(cardSky, 132f)
+        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, if (on == WidgetCard.MONTH && s != null && s.left < 0) 1.0 else used, owl = false,
+            ringColor = ringColor, badge = badge, day = due, invest = invest, dark = light))
+        val pad = WidgetScene.owlPadding(132f)
         v.setViewPadding(R.id.widget_owl_box, (pad[0] * dp).toInt(), (pad[1] * dp).toInt(), (pad[2] * dp).toInt(), (pad[3] * dp).toInt())
-        for ((view, mode) in listOf(R.id.widget_owl_blink to WidgetOwl.Mode.BLINK, R.id.widget_owl_sleep to WidgetOwl.Mode.SLEEP, R.id.widget_owl_hop to WidgetOwl.Mode.HOP, R.id.widget_owl_wake to WidgetOwl.Mode.WAKE)) {
-            v.setViewVisibility(view, if (mode == owl) android.view.View.VISIBLE else android.view.View.GONE)
+        // The owl: its mood on the month card (and the cards past it), or a hop after adding
+        val showing = if (owl == WidgetOwl.Mode.HOP) R.id.widget_owl_hop else mood.view
+        for (view in WidgetMood.entries.map { it.view } + R.id.widget_owl_hop) {
+            v.setViewVisibility(view, if (view == showing) android.view.View.VISIBLE else android.view.View.GONE)
         }
+        v.setContentDescription(R.id.widget_scene, tr("The owl feels {0}", moodWord(mood)))
         if (s == null) {
             v.setTextViewText(R.id.widget_label, tr("Owl Tracker"))
             v.setTextViewText(R.id.widget_spent, tr("Set up"))
@@ -214,18 +217,26 @@ object OwlWidgets {
         } else null
         v.setTextViewText(R.id.widget_invest, investLine ?: "")
         v.setViewVisibility(R.id.widget_invest, if (investLine == null) android.view.View.GONE else android.view.View.VISIBLE)
-        // The owl's hours: asleep through the day, and a word when it wakes in the evening
-        val say = when {
-            on == WidgetCard.MONTH && now != null && WidgetOwl.asleep(now) && owl == WidgetOwl.Mode.SLEEP -> tr("Owl's dozing. {0}", words.say)
-            on == WidgetCard.MONTH && now != null && WidgetOwl.justWoke(now) -> tr("Evening! Anything to log?")
-            else -> words.say
-        }
-        v.setTextViewText(R.id.widget_say, say)
+        v.setTextViewText(R.id.widget_say, words.say)
         return v
     }
 
-    fun todayViews(context: Context, s: MonthSnapshot?, id: Int = 0): RemoteViews {
+    fun todayViews(context: Context, s: MonthSnapshot?, id: Int = 0, now: java.time.LocalDateTime = java.time.LocalDateTime.now(), owl: WidgetOwl.Mode = WidgetOwl.Mode.MOOD): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_today)
+        // 2.4: the sky by the clock, and the owl in the month's mood
+        val time = WidgetTime.of(now)
+        v.setInt(R.id.widget_root, "setBackgroundResource", time.small)
+        v.setTextColor(R.id.widget_label, if (time.dark) 0xFFD6D2E6.toInt() else 0xFF7A5A44.toInt())
+        v.setTextColor(R.id.widget_spent, if (time.dark) 0xFFFFF6E8.toInt() else 0xFF2B1A10.toInt())
+        v.setInt(R.id.widget_say, "setBackgroundResource", if (time.dark) R.drawable.widget_bubble_night else R.drawable.widget_bubble_white)
+        v.setTextColor(R.id.widget_say, if (time.dark) 0xFFFFF6E8.toInt() else 0xFF5A2F14.toInt())
+        v.setInt(R.id.widget_eye, "setBackgroundResource", if (time.dark) R.drawable.widget_eye_bg_night else R.drawable.widget_eye_bg)
+        v.setInt(R.id.widget_eye, "setColorFilter", if (time.dark) 0xFFFFF6E8.toInt() else 0xFF2B1A10.toInt())
+        val mood = if (s == null) WidgetMood.CALM else WidgetWords.mood(s)
+        val showing = if (owl == WidgetOwl.Mode.HOP) R.id.widget_owl_hop else mood.view
+        for (view in WidgetMood.entries.map { it.view } + R.id.widget_owl_hop) {
+            v.setViewVisibility(view, if (view == showing) android.view.View.VISIBLE else android.view.View.GONE)
+        }
         v.setOnClickPendingIntent(R.id.widget_root, open(context, Nudges.OPEN_HOME, 7102))
         v.setOnClickPendingIntent(R.id.widget_add, open(context, Nudges.OPEN_ADD, 7103))
         val show = v.privacy(context, id, s)
@@ -239,6 +250,12 @@ object OwlWidgets {
         v.setTextViewText(R.id.widget_label, tr("Today"))
         v.setTextViewText(R.id.widget_spent, Money.formatInr(s.todaySpent).let { if (show) it else mask(it) })
         return v
+    }
+
+    /** The owl's mood in words, for screen readers. */
+    fun moodWord(m: WidgetMood): String = when (m) {
+        WidgetMood.PROUD -> tr("proud"); WidgetMood.HAPPY -> tr("happy"); WidgetMood.CALM -> tr("calm"); WidgetMood.ANXIOUS -> tr("anxious")
+        WidgetMood.WORRIED -> tr("worried"); WidgetMood.SAD -> tr("sad"); WidgetMood.ANGRY -> tr("angry")
     }
 
     private val GREEN = 0xFF2E9E57.toInt()

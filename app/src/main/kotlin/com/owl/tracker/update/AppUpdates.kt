@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.4" to listOf(
+            Item(tr("The owl on your widgets shows how it feels"), tr("Instead of rain and storms, the owl now acts out how your month is going: proud, happy, calm, anxious, worried, sad or angry. The sky follows the clock too, from morning to a starry night.")),
+        ),
         "2.3" to listOf(
             Item(tr("Investing, kept apart from spending"), tr("Home now has two rings: Spent, against your budget, and Invested, filling up towards a monthly invest goal you set in Budgets. Investments no longer count as spending. The invested amount stays hidden; tap the eye to see it for a few seconds. The month widget shows the invest ring inside the spending one, around the owl.")),
         ),

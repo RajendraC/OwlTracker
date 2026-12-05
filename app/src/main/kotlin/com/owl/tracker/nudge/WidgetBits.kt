@@ -10,8 +10,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
 import android.os.SystemClock
@@ -35,22 +33,68 @@ import com.owl.tracker.core.Money
 import com.owl.tracker.i18n.tr
 import java.time.temporal.ChronoUnit
 
-/** 1.9.51: the month widget's sky, from how the month is going. */
-enum class WidgetSky { SUN, RAIN, STORM }
+/**
+ * 2.4: how the owl feels about the month (the user's pick, 5 Dec: the owl's face instead of rain and storms). The ring
+ * goes green, amber or red with it.
+ */
+enum class WidgetMood(val ring: Int) {
+    PROUD(0xFF4CAF6A.toInt()), HAPPY(0xFF4CAF6A.toInt()), CALM(0xFF4CAF6A.toInt()),
+    ANXIOUS(0xFFEF9F27.toInt()), WORRIED(0xFFEF9F27.toInt()), SAD(0xFFE24B4A.toInt()), ANGRY(0xFFE24B4A.toInt());
+
+    /** The owl's moving picture for this mood (made by tools/make_widget_owl.py). */
+    val view: Int get() = when (this) {
+        PROUD -> R.id.widget_owl_proud; HAPPY -> R.id.widget_owl_happy; CALM -> R.id.widget_owl_calm; ANXIOUS -> R.id.widget_owl_anxious
+        WORRIED -> R.id.widget_owl_worried; SAD -> R.id.widget_owl_sad; ANGRY -> R.id.widget_owl_angry
+    }
+}
+
+/** 2.4: the widgets' sky follows the clock: morning 6–10, day 10–17, evening 17–19:30, night after. */
+enum class WidgetTime(val background: Int, val small: Int) {
+    MORNING(R.drawable.widget_sky_morning, R.drawable.widget_small_morning), DAY(R.drawable.widget_sky_day, R.drawable.widget_small_day),
+    EVENING(R.drawable.widget_sky_evening, R.drawable.widget_small_evening), NIGHT(R.drawable.widget_sky_night, R.drawable.widget_small_night);
+
+    val dark get() = this == NIGHT
+
+    companion object {
+        /** The times the sky changes, in minutes after midnight. */
+        val CHANGES = listOf(6 * 60, 10 * 60, 17 * 60, 19 * 60 + 30)
+
+        fun of(now: java.time.LocalDateTime): WidgetTime {
+            val m = now.hour * 60 + now.minute
+            return when {
+                m < CHANGES[0] || m >= CHANGES[3] -> NIGHT
+                m < CHANGES[1] -> MORNING
+                m < CHANGES[2] -> DAY
+                else -> EVENING
+            }
+        }
+    }
+}
 
 /**
- * The widgets' words (1.9.51), worked out from a [MonthSnapshot]: the sky, and what the owl says. Hidden amounts
+ * The widgets' words (1.9.51), worked out from a [MonthSnapshot]: the owl's mood, and what it says. Hidden amounts
  * are never put in a line the owl says, so a private widget's words can always show.
  */
 object WidgetWords {
     data class Month(val header: String, val big: String, val bigHidden: String, val sub: String, val say: String)
 
-    /** Sunny on track; rain when spending runs more than a tenth ahead of the month; a storm past the budget. */
-    fun sky(s: MonthSnapshot): WidgetSky {
-        if (s.overall <= 0) return WidgetSky.SUN
-        if (s.left < 0) return WidgetSky.STORM
+    /**
+     * Proud: well under the days gone; happy: under them; calm: about level; anxious: more than a tenth ahead of the
+     * days; worried: nearly all of it used; sad: over by up to a quarter; angry: further over. No budget: calm.
+     */
+    fun mood(s: MonthSnapshot): WidgetMood {
+        if (s.overall <= 0) return WidgetMood.CALM
+        val used = s.used
         val elapsed = s.period.dayNumber(s.today).toDouble() / s.period.days
-        return if (s.used > elapsed + 0.1) WidgetSky.RAIN else WidgetSky.SUN
+        return when {
+            used > 1.25 -> WidgetMood.ANGRY
+            used > 1.0 -> WidgetMood.SAD
+            used >= 0.9 -> WidgetMood.WORRIED
+            used > elapsed + 0.1 -> WidgetMood.ANXIOUS
+            used <= elapsed - 0.15 -> WidgetMood.PROUD
+            used < elapsed - 0.03 -> WidgetMood.HAPPY
+            else -> WidgetMood.CALM
+        }
     }
 
     fun month(s: MonthSnapshot): Month {
@@ -60,13 +104,17 @@ object WidgetWords {
             val big = tr("{0} spent", Money.formatInr(s.spent))
             return Month(tr("{0} so far", name), big, OwlWidgets.mask(big), today(s), tr("Set a budget and I'll keep watch."))
         }
-        return when (sky(s)) {
-            WidgetSky.STORM -> Month(tr("{0} · stormy", name), tr("Over by {0}", Money.formatInr(-s.left)), tr("Over budget"), today(s), tr("Over the budget. Let's go easy."))
-            WidgetSky.RAIN -> tr("{0} left", Money.formatInr(s.left)).let { Month(tr("{0} · a bit rainy", name), it, OwlWidgets.mask(it), today(s), tr("A bit fast this month. Slow down?")) }
-            WidgetSky.SUN -> tr("{0} left", Money.formatInr(s.left)).let {
-                Month(tr("{0} · sunny so far", name), it, OwlWidgets.mask(it), today(s),
-                    if (left <= 1) tr("Nicely on track. Last day of the month!") else tr("Nicely on track. {0} days to go.", left))
-            }
+        val togo = if (left <= 1) tr("Last day of the month!") else tr("{0} days to go.", left)
+        fun leftOf(header: String, say: String) = tr("{0} left", Money.formatInr(s.left)).let { Month(header, it, OwlWidgets.mask(it), today(s), say) }
+        fun over(header: String, say: String) = Month(header, tr("Over by {0}", Money.formatInr(-s.left)), tr("Over budget"), today(s), say)
+        return when (mood(s)) {
+            WidgetMood.PROUD -> leftOf(tr("{0} · going great", name), tr("Look at you! {0}", togo))
+            WidgetMood.HAPPY -> leftOf(tr("{0} · on track", name), tr("Nicely on track. {0}", togo))
+            WidgetMood.CALM -> leftOf(tr("{0} · steady", name), tr("All steady. {0}", togo))
+            WidgetMood.ANXIOUS -> leftOf(tr("{0} · a bit fast", name), tr("Spending a bit fast. Slow down?"))
+            WidgetMood.WORRIED -> leftOf(tr("{0} · nearly used", name), tr("Not much left. Careful now."))
+            WidgetMood.SAD -> over(tr("{0} · a little over", name), tr("A little over. We'll make it up."))
+            WidgetMood.ANGRY -> over(tr("{0} · well over", name), tr("Way over! Pause the extras."))
         }
     }
 
@@ -104,49 +152,32 @@ object WidgetScene {
      * [owl] false (1.9.53): the ring and umbrella only, the owl is drawn over it by the home screen (it moves).
      * [ringColor] for the cards past the month; [day] is the calendar badge's date.
      */
-    fun draw(context: Context, size: Int, sky: WidgetSky, used: Double, owl: Boolean = true, ringColor: Int? = null, badge: Badge = Badge.NONE, day: Int = 0, invest: Double? = null): Bitmap {
+    fun draw(context: Context, size: Int, used: Double, owl: Boolean = true, ringColor: Int = 0xFF4CAF6A.toInt(), badge: Badge = Badge.NONE, day: Int = 0, invest: Double? = null, dark: Boolean = false): Bitmap {
         val n = size.coerceAtLeast(1)
         val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val k = n / 150f
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 12 * k; strokeCap = Paint.Cap.ROUND }
         val box = RectF(13 * k, 13 * k, 137 * k, 137 * k)
-        p.color = 0xFFFFF4E2.toInt()
+        p.color = if (dark) 0xFF464878.toInt() else 0xFFFFF4E2.toInt()
         c.drawArc(box, 0f, 360f, false, p)
-        val f = if (sky == WidgetSky.STORM) 1.0 else used.coerceIn(0.0, 1.0)
+        val f = used.coerceIn(0.0, 1.0)
         if (f > 0) {
-            p.color = ringColor ?: when (sky) { WidgetSky.SUN -> 0xFF4CAF6A.toInt(); WidgetSky.RAIN -> 0xFFEF9F27.toInt(); WidgetSky.STORM -> 0xFFE24B4A.toInt() }
+            p.color = ringColor
             c.drawArc(box, -90f, (f * 360).toFloat().coerceAtMost(359.5f), false, p)
         }
         // 2.3: the invest ring, inside the spending one (purple, towards the month's invest goal); the owl stays inside both
         if (invest != null) {
             val ip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 7 * k; strokeCap = Paint.Cap.ROUND }
             val ib = RectF(28 * k, 28 * k, 122 * k, 122 * k)
-            ip.color = 0x2E7B5CD6; c.drawArc(ib, 0f, 360f, false, ip)
-            if (invest > 0) { ip.color = 0xFF7B5CD6.toInt(); c.drawArc(ib, -90f, (invest.coerceIn(0.0, 1.0) * 360).toFloat().coerceAtMost(359.5f), false, ip) }
+            ip.color = if (dark) 0xFF5A5096.toInt() else 0x2E7B5CD6; c.drawArc(ib, 0f, 360f, false, ip)
+            if (invest > 0) { ip.color = if (dark) 0xFFAA91FF.toInt() else 0xFF7B5CD6.toInt(); c.drawArc(ib, -90f, (invest.coerceIn(0.0, 1.0) * 360).toFloat().coerceAtMost(359.5f), false, ip) }
         }
         badge(c, k, badge, day)
-        val bird = bitmap ?: BitmapFactory.decodeResource(context.resources, R.drawable.owl_mascot).also { bitmap = it }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (sky == WidgetSky.SUN) {
-            if (owl) c.drawBitmap(bird, null, RectF(39 * k, 39 * k, 111 * k, 111 * k), fill)
-            return b
+        if (owl) {
+            val bird = bitmap ?: BitmapFactory.decodeResource(context.resources, R.drawable.owl_mascot).also { bitmap = it }
+            c.drawBitmap(bird, null, RectF(39 * k, 39 * k, 111 * k, 111 * k), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         }
-        // The umbrella first (the owl's wing is in front of the stick's foot), then the owl
-        val ink = if (sky == WidgetSky.STORM) 0xFFFFF4E2.toInt() else 0xFF5A2F14.toInt()
-        val stick = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3 * k; strokeCap = Paint.Cap.ROUND; color = ink }
-        val hook = Path().apply { moveTo(99 * k, 48 * k); lineTo(99 * k, 96 * k); quadTo(99 * k, 102 * k, 94 * k, 102 * k) }
-        c.drawPath(hook, stick)
-        c.drawLine(75 * k, 28 * k, 75 * k, 25 * k, stick)
-        val canopy = Path().apply {
-            moveTo(43 * k, 48 * k)
-            arcTo(RectF(43 * k, 28 * k, 107 * k, 68 * k), 180f, 180f)
-            var x = 107f
-            repeat(6) { quadTo((x - 5.33f) * k, 44.4f * k, (x - 10.67f) * k, 48 * k); x -= 10.67f }
-            close()
-        }
-        c.drawPath(canopy, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE24B4A.toInt() })
-        if (owl) c.drawBitmap(bird, Rect(0, 0, bird.width, bird.height), RectF(42 * k, 52 * k, 106 * k, 116 * k), fill)
         return b
     }
 
@@ -177,9 +208,9 @@ object WidgetScene {
      * Where the moving owl goes over this picture, as padding in [sizeDp] (left, top, right, bottom): the frames are
      * x 150..1100, y -26..1044 in the owl's units, its 870 box (x 190..1060, y 174..1044) on the ring's owl spot.
      */
-    fun owlPadding(sky: WidgetSky, sizeDp: Float): FloatArray {
+    fun owlPadding(sizeDp: Float): FloatArray {
         val k = sizeDp / 150f
-        val (x0, y0, side) = if (sky == WidgetSky.SUN) Triple(39f, 39f, 72f) else Triple(42f, 52f, 64f)
+        val (x0, y0, side) = Triple(39f, 39f, 72f)
         val u = side * k / 870f
         val left = x0 * k - 40f * u
         val top = y0 * k - 200f * u

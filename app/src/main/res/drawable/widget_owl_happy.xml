@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make_widget_owl.py: do not edit by hand. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/wowl_happy_00" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_01" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_02" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_03" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_04" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_05" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_06" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_07" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_08" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_09" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_10" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_11" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_12" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_13" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_14" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_15" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_16" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_17" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_18" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_19" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_20" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_21" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_22" android:duration="133" />
+    <item android:drawable="@drawable/wowl_happy_23" android:duration="133" />
+</animation-list>

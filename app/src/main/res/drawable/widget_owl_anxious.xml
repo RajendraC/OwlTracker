@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make_widget_owl.py: do not edit by hand. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/wowl_anxious_00" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_01" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_02" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_03" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_04" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_05" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_06" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_07" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_08" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_09" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_10" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_11" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_12" android:duration="100" />
+    <item android:drawable="@drawable/wowl_anxious_13" android:duration="100" />
+</animation-list>

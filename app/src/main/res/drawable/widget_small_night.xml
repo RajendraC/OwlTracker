@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.4: the widgets' sky in the night (it follows the clock). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#FF161E42" android:endColor="#FF302E64" />
+    <corners android:radius="28dp" />
+</shape>

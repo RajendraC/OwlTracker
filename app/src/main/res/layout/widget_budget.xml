@@ -2,16 +2,12 @@
 <!-- 1.9.51, the month widget (4x2): the month's weather as the sky, the owl in the budget ring (holding its
      umbrella when it rains), what's left, today's share and a line from the owl; an eye to peek at hidden amounts.
      1.9.53: cards one at a time (the arrow goes to the next, dots say which), the owl alive (the home screen plays
-     the app's own owl frames: a blink, asleep by day, a hop after adding, waking in the evening), rain that falls. -->
+     the app's own owl frames: a hop after adding).
+     2.4: the sky follows the clock (morning, day, evening, night) and the owl acts out its mood instead of the weather. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_sky_sun">
-    <ProgressBar android:id="@+id/widget_rain" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:layout_marginStart="18dp" android:layout_marginEnd="18dp" android:layout_marginTop="10dp" android:layout_marginBottom="10dp"
-        android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_rain"
-        android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="2000dp" android:maxHeight="2000dp"
-        android:visibility="gone" android:importantForAccessibility="no" />
+    android:background="@drawable/widget_sky_day">
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="horizontal" android:gravity="center_vertical" android:padding="8dp">
         <FrameLayout android:layout_width="132dp" android:layout_height="132dp">
@@ -19,17 +15,29 @@
                 android:contentDescription="@null" android:scaleType="fitCenter" />
             <FrameLayout android:id="@+id/widget_owl_box" android:layout_width="match_parent" android:layout_height="match_parent"
                 android:importantForAccessibility="noHideDescendants">
-                <ProgressBar android:id="@+id/widget_owl_blink" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_blink"
+                <ProgressBar android:id="@+id/widget_owl_calm" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_calm"
                     android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" />
-                <ProgressBar android:id="@+id/widget_owl_sleep" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_sleep"
+                <ProgressBar android:id="@+id/widget_owl_proud" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_proud"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_happy" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_happy"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_anxious" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_anxious"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_worried" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_worried"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_sad" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_sad"
+                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
+                <ProgressBar android:id="@+id/widget_owl_angry" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_angry"
                     android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
                 <ProgressBar android:id="@+id/widget_owl_hop" android:layout_width="match_parent" android:layout_height="match_parent"
                     android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_hop"
-                    android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
-                <ProgressBar android:id="@+id/widget_owl_wake" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/widget_owl_wake"
                     android:minWidth="1dp" android:minHeight="1dp" android:maxWidth="500dp" android:maxHeight="500dp" android:visibility="gone" />
             </FrameLayout>
         </FrameLayout>

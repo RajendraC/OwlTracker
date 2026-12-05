@@ -643,11 +643,13 @@ class StoreScreenshots {
                 fun snap(spent: Long, todaySpent: Long) = com.owl.tracker.nudge.MonthSnapshot(period, today, spent * 100, 135_000L * 100, todaySpent * 100, 2_181L * 100, 0, 0, emptyList(), null, false,
                     invested = 10_000L * 100, investGoal = 15_000L * 100)
                 val day = period.dayNumber(today).toDouble() / period.days
-                val states = listOf(
-                    "sun" to snap((135_000 * (day - 0.05).coerceAtLeast(0.02)).toLong(), 0),
-                    "rain" to snap((135_000 * (day + 0.25).coerceAtMost(0.95)).toLong(), 1_860),
-                    "storm" to snap(141_400, 3_950),
+                // 2.4: the owl's moods, from how far the month's spending is ahead of or behind the days
+                fun at(f: Double) = snap((135_000 * f).toLong(), 1_200)
+                val moods = listOf(
+                    "proud" to at((day - 0.25).coerceAtLeast(0.02)), "happy" to at((day - 0.08).coerceAtLeast(0.03)), "calm" to at(day),
+                    "anxious" to at((day + 0.2).coerceAtMost(0.88)), "worried" to at(0.95), "sad" to at(1.1), "angry" to at(1.4),
                 )
+                val times = listOf("morning" to 8, "day" to 13, "evening" to 18, "night" to 22)
                 val dm = app.resources.displayMetrics
                 fun render(views: android.widget.RemoteViews, wDp: Int, hDp: Int, name: String) {
                     instrumentation.runOnMainSync {
@@ -665,30 +667,28 @@ class StoreScreenshots {
                         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     }
                 }
-                for ((sky, sn) in states) {
-                    render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sn, 0), 360, 160, "99w_widget_month_${sky}_hidden")
-                    render(com.owl.tracker.nudge.OwlWidgets.todayViews(app, sn, 0), 170, 160, "99w_widget_today_${sky}_hidden")
+                fun hour(h: Int) = today.atTime(h, 0)
+                val calm = moods[2].second
+                for ((name, sn) in moods) render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sn, 0, now = hour(13)), 360, 160, "99w_widget_mood_$name")
+                for ((name, h) in times) {
+                    render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, calm, 0, now = hour(h)), 360, 160, "99w_widget_time_$name")
+                    render(com.owl.tracker.nudge.OwlWidgets.todayViews(app, calm, 0, hour(h)), 170, 160, "99w_widget_today_$name")
                 }
+                render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, moods[6].second, 0, now = hour(22)), 360, 160, "99w_widget_mood_angry_night")
                 com.owl.tracker.nudge.WidgetPrivacy.setAlwaysShow(app, 0, true)
-                for ((sky, sn) in states) {
-                    render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sn, 0), 360, 160, "99w_widget_month_${sky}_shown")
-                    render(com.owl.tracker.nudge.OwlWidgets.todayViews(app, sn, 0), 170, 160, "99w_widget_today_${sky}_shown")
-                }
-                // 1.9.53: each card of the month widget, and the owl asleep (its first frame; the home screen moves it)
+                render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, calm, 0, now = hour(13)), 360, 160, "99w_widget_month_shown")
+                // 1.9.53: each card of the month widget
                 val x = com.owl.tracker.nudge.WidgetExtras(
                     listOf(Triple("Rent", today.plusDays(2), 1_800_000L), Triple("Netflix", today.plusDays(4), 64_900L), Triple("Groww SIP", today.plusDays(6), 1_000_000L)),
                     6, 1_000_000L,
                 )
-                val sun = states.first().second
                 for (shown in listOf(false, true)) {
                     com.owl.tracker.nudge.WidgetPrivacy.setAlwaysShow(app, 0, shown)
                     val how = if (shown) "shown" else "hidden"
                     for (c in com.owl.tracker.nudge.WidgetCard.entries) {
-                        render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sun, 0, x, c), 360, 160, "99w_widget_card_${c.key}_$how")
+                        render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, calm, 0, x, c, now = hour(13)), 360, 160, "99w_widget_card_${c.key}_$how")
                     }
                 }
-                render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, sun, 0, x, com.owl.tracker.nudge.WidgetCard.MONTH, com.owl.tracker.nudge.WidgetOwl.Mode.SLEEP, java.time.LocalDate.now().atTime(9, 0)), 360, 160, "99w_widget_owl_asleep")
-                render(com.owl.tracker.nudge.OwlWidgets.budgetViews(app, states[1].second, 0, x, com.owl.tracker.nudge.WidgetCard.MONTH, com.owl.tracker.nudge.WidgetOwl.Mode.BLINK, java.time.LocalDate.now().atTime(19, 0)), 360, 160, "99w_widget_owl_evening_rain")
                 com.owl.tracker.nudge.WidgetPrivacy.forget(app, intArrayOf(0))
             }
             section("streaks") {
