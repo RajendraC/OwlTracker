@@ -935,7 +935,7 @@ private fun MerchantIconSheet(vm: AppViewModel, txId: Long) {
 @Composable
 private fun BudgetEditSheet(vm: AppViewModel, key: String) {
     // The month's budget, or a category's: each on its slider, with a box to type any amount
-    if (key == Schema.OVERALL) MonthBudgetSheet(vm) else CategoryBudgetSheet(vm, key)
+    if (key == Schema.OVERALL) MonthBudgetSheet(vm) else if (key == Schema.INVEST_GOAL) InvestGoalSheet(vm) else CategoryBudgetSheet(vm, key)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

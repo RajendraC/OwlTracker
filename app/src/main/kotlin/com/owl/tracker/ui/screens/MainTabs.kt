@@ -297,7 +297,8 @@ fun HomeScreen(vm: AppViewModel) {
         scope.launch { listState.animateScrollToItem(whereIndex, -(topInset + with(density) { 8.dp.roundToPx() })) }
     }
     // A split payment counts as its parts, each in its own category
-    val spending = remember(txns, catMap) { txns.flatMap { it.portions() }.filter { vm.counts(it, catMap) } }
+    // 2.3: investing is kept apart: not in "Where it went" on Home (it has its own ring)
+    val spending = remember(txns, catMap) { txns.flatMap { it.portions() }.filter { vm.counts(it, catMap) && !vm.investing(it, catMap) } }
     // Each category's merchants and their totals, biggest first
     val merchantsOf = remember(spending) {
         spending.groupBy { it.categoryId }.mapValues { (_, list) ->
@@ -391,7 +392,7 @@ fun HomeScreen(vm: AppViewModel) {
                 // 2.1 (the user's option 1): the streak and what was invested are the calendar's last row, each to its own place
                 val mm by vm.moneyMoves.collectAsStateWithLifecycle()
                 MonthCalendarCard(calendar.title, calendar.rows, calendar.share, picked, today, ::pick, { start -> vm.openWeek(start) }, side, calendar.firstDay, calendar.setAside,
-                    streakDays = streak?.takeIf { showStreak }?.info?.days, invested = if (dash.isCurrent) mm?.investedPaise ?: 0 else 0,
+                    streakDays = streak?.takeIf { showStreak }?.info?.days, invested = 0,
                     onStreak = { vm.go(Screen.STREAKS) }, onInvested = { openCategory(com.owl.tracker.core.Cat.INVESTMENTS) })
             }
 
@@ -900,30 +901,65 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 status.state == BudgetState.HEADS_UP -> tr("Nearly there") to BudgetState.HEADS_UP
                 else -> null
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LapRing(used, pace, !dash.isCurrent, centre, centreSub, dash.period.start, Modifier.clickable(onClickLabel = tr("See where it went")) { onOpen(null) },
-                    aside = if (dash.overall > 0) dash.setAside.toDouble() / dash.overall else 0.0, warn = state?.second == BudgetState.HEADS_UP)
-                Column(Modifier.weight(1f)) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = muted)
-                    // A row that wraps: at large text "of ₹x" and the pencil go under the amount, never cutting it off
-                    androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                        com.owl.tracker.ui.components.FitText(
-                            Money.formatInr(dash.spent), style = MaterialTheme.typography.headlineMedium, minScale = 0.55f,
+            // 2.3 (the user's option A, 5 Dec): two rings, Spent (kept low) and Invested (filled towards the month's goal).
+            // Investing is never spending; its amount stays hidden until the eye is tapped, and no income shows here.
+            var peek by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(peek) { if (peek) { kotlinx.coroutines.delay(10_000); peek = false } }
+            val showInvest = dash.investGoal > 0 || dash.invested > 0
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    LapRing(used, pace, !dash.isCurrent, if (used > 1) centre else Money.formatInr(dash.spent),
+                        if (used > 1) centreSub else if (dash.overall > 0) tr("of {0}", Money.formatShort(dash.overall)) else tr("spent"),
+                        dash.period.start, Modifier.clickable(onClickLabel = tr("See where it went")) { onOpen(null) },
+                        aside = if (dash.overall > 0) dash.setAside.toDouble() / dash.overall else 0.0, warn = state?.second == BudgetState.HEADS_UP)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (dash.isCurrent) tr("Spent") else label, style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.clip(RoundedCornerShape(10.dp))
                                 .clickable(onClickLabel = tr("See this month's payments")) { vm.showActivity(filter = com.owl.tracker.ui.ActivityFilter.SPENT) }
-                                .testTag("figure_spent"),
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (dash.overall > 0) Text(tr("of {0}", Money.formatInr(dash.overall)), style = MaterialTheme.typography.bodyMedium, color = muted,
-                                maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-                            IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(36.dp).testTag("edit_budget")) {
-                                Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            }
+                                .padding(horizontal = 4.dp, vertical = 2.dp).testTag("figure_spent"))
+                        IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.size(32.dp).testTag("edit_budget")) {
+                            Icon(Ic.edit, contentDescription = tr("Edit the monthly budget"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                         }
                     }
-                    if (dash.overall > 0) Text(under, style = MaterialTheme.typography.bodyMedium, color = if (over > 0) sc.overFg else muted, maxLines = 2,
-                        modifier = Modifier.testTag("budget_line"))
+                    if (dash.overall > 0) Text(under, style = MaterialTheme.typography.bodySmall, color = if (over > 0) sc.overFg else muted, maxLines = 2,
+                        textAlign = TextAlign.Center, modifier = Modifier.testTag("budget_line"))
                 }
+                if (showInvest || dash.isCurrent) Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    InvestRing(dash.invested, dash.investGoal, peek, dash.period.start,
+                        Modifier.clickable(onClickLabel = if (dash.investGoal > 0) tr("See your investments") else tr("Set a monthly invest goal")) {
+                            if (dash.investGoal > 0 || dash.invested > 0) onOpen(com.owl.tracker.core.Cat.INVESTMENTS) else vm.openSheet(Sheet.BudgetEdit(Schema.INVEST_GOAL))
+                        })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Invested"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                        if (dash.invested > 0) IconButton(onClick = { peek = !peek }, modifier = Modifier.size(32.dp).testTag("invest_eye")) {
+                            Icon(if (peek) Ic.eyeOff else Ic.eye, contentDescription = if (peek) tr("Hide the amount") else tr("Show the amount for a few seconds"),
+                                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        } else IconButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.INVEST_GOAL)) }, modifier = Modifier.size(32.dp).testTag("edit_invest_goal")) {
+                            Icon(Ic.edit, contentDescription = tr("Set a monthly invest goal"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    val mm by vm.moneyMoves.collectAsStateWithLifecycle()
+                    val months = if (dash.isCurrent) mm?.investMonths ?: 0 else 0
+                    Text(
+                        when {
+                            dash.investGoal <= 0 -> tr("Set a monthly goal")
+                            months >= 2 -> tr("{0} months in a row", months)
+                            dash.invested >= dash.investGoal -> tr("Goal reached")
+                            else -> tr("This month")
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center, modifier = Modifier.testTag("invest_line"),
+                    )
+                }
+            }
+            // The nudge, in a percentage (never an amount): what's left to close the invest ring
+            if (dash.isCurrent && dash.investGoal > 0) {
+                val pct = (100 - dash.invested * 100 / dash.investGoal).toInt()
+                Text(
+                    if (pct > 0) tr("{0}% more closes your invest ring this month", pct) else tr("Invest ring closed for {0}", dash.label),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = com.owl.tracker.ui.components.INVESTED, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(com.owl.tracker.ui.components.INVESTED.copy(alpha = 0.10f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp).testTag("invest_nudge"),
+                )
             }
             if (asidePaise > 0 && dash.overall > 0) Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.bg(BudgetState.HEADS_UP)).padding(horizontal = 12.dp, vertical = 8.dp).testTag("set_aside"),
@@ -1029,6 +1065,44 @@ private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: Strin
             // Big text: "the budget" wraps onto two lines rather than being cut
             com.owl.tracker.ui.components.CapFontScale(1.3f) {
                 Text(centreSub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, lineHeight = MaterialTheme.typography.labelSmall.fontSize)
+            }
+        }
+    }
+}
+
+/**
+ * 2.3: the invest ring: fills towards the month's goal. Its amount is hidden ("₹••,•••") unless [shown]; with no goal
+ * it shows how much went in (hidden too) and asks for a goal.
+ */
+@Composable
+private fun InvestRing(invested: Long, goal: Long, shown: Boolean, period: LocalDate, modifier: Modifier = Modifier) {
+    val purple = com.owl.tracker.ui.components.INVESTED
+    val grow = com.owl.tracker.ui.components.growIn(period, 1100)
+    val frac = if (goal > 0) (invested.toDouble() / goal).coerceIn(0.0, 1.0) else 0.0
+    // A fixed mask, so not even the number of digits shows
+    val amount = if (shown) Money.formatInr(invested) else "₹••,•••"
+    Box(
+        modifier.size(132.dp).clip(CircleShape).testTag("invest_ring").semantics {
+            contentDescription = if (goal > 0) tr("Invest ring {0}% full", (frac * 100).toInt()) else tr("No invest goal yet")
+        }.drawBehind {
+            val ow = 15.dp.toPx()
+            val r = size.minDimension / 2f - ow / 2f - 2.dp.toPx()
+            val tl = Offset(center.x - r, center.y - r)
+            val sz = androidx.compose.ui.geometry.Size(2 * r, 2 * r)
+            drawArc(purple.copy(alpha = 0.14f), 0f, 360f, false, tl, sz, style = Stroke(ow))
+            val a = (frac * 360 * grow).toFloat()
+            if (a > 0f) drawArc(purple, -90f, a.coerceAtMost(359.5f), false, tl, sz, style = Stroke(ow, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+            if (invested > 0 || goal > 0) com.owl.tracker.ui.components.FitText(amount, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, minScale = 0.6f,
+                modifier = Modifier.testTag("invest_amount"))
+            else Icon(Ic.plus, contentDescription = null, tint = purple, modifier = Modifier.size(28.dp))
+            com.owl.tracker.ui.components.CapFontScale(1.3f) {
+                Text(if (goal > 0) tr("{0}% of goal", (frac * 100).toInt()) else if (invested > 0) tr("no goal yet") else tr("Set a goal"),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2,
+                    lineHeight = MaterialTheme.typography.labelSmall.fontSize)
             }
         }
     }
@@ -1562,6 +1636,24 @@ fun BudgetsScreen(vm: AppViewModel) {
                     Icon(Ic.sliders, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     com.owl.tracker.ui.components.FitText(tr("Adjust budgets with sliders"), minScale = 0.85f, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
+        // 2.3: the invest goal sits next to the spending budget, kept apart from it (a percentage only: amounts stay private)
+        item {
+            Panel(Modifier.testTag("invest_goal_panel")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Monthly invest goal"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (dash.investGoal > 0) tr("{0}% of goal", (dash.invested * 100 / dash.investGoal).coerceAtMost(999)) else tr("Not set"),
+                            style = MaterialTheme.typography.titleLarge, color = if (dash.investGoal > 0) com.owl.tracker.ui.components.INVESTED else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(tr("Kept apart from spending"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.INVEST_GOAL)) }, modifier = Modifier.testTag("edit_invest_goal_budgets")) {
+                        Text(if (dash.investGoal > 0) tr("Edit") else tr("Set"))
+                    }
                 }
             }
         }

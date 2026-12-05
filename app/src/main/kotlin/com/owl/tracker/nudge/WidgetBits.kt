@@ -104,7 +104,7 @@ object WidgetScene {
      * [owl] false (1.9.53): the ring and umbrella only, the owl is drawn over it by the home screen (it moves).
      * [ringColor] for the cards past the month; [day] is the calendar badge's date.
      */
-    fun draw(context: Context, size: Int, sky: WidgetSky, used: Double, owl: Boolean = true, ringColor: Int? = null, badge: Badge = Badge.NONE, day: Int = 0): Bitmap {
+    fun draw(context: Context, size: Int, sky: WidgetSky, used: Double, owl: Boolean = true, ringColor: Int? = null, badge: Badge = Badge.NONE, day: Int = 0, invest: Double? = null): Bitmap {
         val n = size.coerceAtLeast(1)
         val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
@@ -117,6 +117,13 @@ object WidgetScene {
         if (f > 0) {
             p.color = ringColor ?: when (sky) { WidgetSky.SUN -> 0xFF4CAF6A.toInt(); WidgetSky.RAIN -> 0xFFEF9F27.toInt(); WidgetSky.STORM -> 0xFFE24B4A.toInt() }
             c.drawArc(box, -90f, (f * 360).toFloat().coerceAtMost(359.5f), false, p)
+        }
+        // 2.3: the invest ring, inside the spending one (purple, towards the month's invest goal); the owl stays inside both
+        if (invest != null) {
+            val ip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 7 * k; strokeCap = Paint.Cap.ROUND }
+            val ib = RectF(28 * k, 28 * k, 122 * k, 122 * k)
+            ip.color = 0x2E7B5CD6; c.drawArc(ib, 0f, 360f, false, ip)
+            if (invest > 0) { ip.color = 0xFF7B5CD6.toInt(); c.drawArc(ib, -90f, (invest.coerceIn(0.0, 1.0) * 360).toFloat().coerceAtMost(359.5f), false, ip) }
         }
         badge(c, k, badge, day)
         val bird = bitmap ?: BitmapFactory.decodeResource(context.resources, R.drawable.owl_mascot).also { bitmap = it }

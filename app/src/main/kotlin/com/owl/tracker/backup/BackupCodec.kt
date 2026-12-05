@@ -322,7 +322,7 @@ object BackupCodec {
                 val o = budgetsJson.optJSONObject(i) ?: continue
                 val key = o.optString("category")
                 val limit = o.optLong("limitPaise", 0L)
-                if ((key == Schema.OVERALL || ID_KEY.matches(key)) && limit in 1..MAX_PAISE) put(key, limit)
+                if ((key == Schema.OVERALL || key == Schema.INVEST_GOAL || ID_KEY.matches(key)) && limit in 1..MAX_PAISE) put(key, limit)
             }
         }
 

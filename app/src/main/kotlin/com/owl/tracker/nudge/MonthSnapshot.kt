@@ -34,7 +34,12 @@ data class MonthSnapshot(
     val appLock: Boolean,
     /** 1.9.55: put into goals this month: used up from the budget, though not spending. */
     val setAside: Long = 0,
+    /** 2.3: invested this month (apart from spending) and the month's invest goal (0: none). */
+    val invested: Long = 0,
+    val investGoal: Long = 0,
 ) {
+    /** How far the invest ring has filled (0..1), or null without a goal. */
+    val investRing: Double? get() = if (investGoal > 0) (invested.toDouble() / investGoal).coerceIn(0.0, 1.0) else null
     val left: Long get() = overall - spent - setAside
     val used: Double get() = if (overall > 0) (spent + setAside).toDouble() / overall else 0.0
     val dayNumber: Int get() = period.dayNumber(today)
@@ -62,28 +67,32 @@ data class MonthSnapshot(
             setAside: Long = 0,
         ): MonthSnapshot {
             val catMap = cats.associateBy { it.id }
+            // 2.3: investing is kept apart from spending (the inner ring on the widget)
+            fun investing(t: Txn) = catMap[t.categoryId]?.let { c -> c.isInvestment || catMap[c.parent]?.isInvestment == true } == true
             val counted = txns.flatMap { it.portions() }.filter { it.isSpending(catMap[it.categoryId]) }
             fun day(t: Txn) = Instant.ofEpochMilli(t.occurredAt).atZone(zone).toLocalDate()
-            val inMonth = counted.filter { val d = day(it); !d.isBefore(period.start) && d.isBefore(period.endExclusive) }
+            val inMonthAll = counted.filter { val d = day(it); !d.isBefore(period.start) && d.isBefore(period.endExclusive) }
+            val invested = inMonthAll.filter { investing(it) }.sumOf { it.amountPaise }
+            val inMonth = inMonthAll.filterNot { investing(it) }
             val spent = inMonth.sumOf { it.amountPaise }
             val overall = budgets[Schema.OVERALL] ?: 0L
             val fixedSpent = inMonth.filter { it.categoryId in FIXED_CATEGORIES }.sumOf { it.amountPaise }
             val everyday = Weeks.everydayBudget(overall - setAside, FIXED_CATEGORIES.sumOf { budgets[it] ?: 0L }, fixedSpent)
             val share = Weeks.dailyShare(everyday, period.days)
-            val todaySpent = counted.filter { day(it) == at && it.categoryId !in FIXED_CATEGORIES }.sumOf { it.amountPaise }
+            val todaySpent = counted.filter { !investing(it) && day(it) == at && it.categoryId !in FIXED_CATEGORIES }.sumOf { it.amountPaise }
             val weekStart = at.minusDays((at.dayOfWeek.value - 1).toLong())
-            val week = counted.filter { val d = day(it); !d.isBefore(weekStart) && !d.isAfter(at) }.sumOf { it.amountPaise }
-            val lastWeek = counted.filter { val d = day(it); !d.isBefore(weekStart.minusDays(7)) && d.isBefore(weekStart) }.sumOf { it.amountPaise }
+            val week = counted.filter { val d = day(it); !investing(it) && !d.isBefore(weekStart) && !d.isAfter(at) }.sumOf { it.amountPaise }
+            val lastWeek = counted.filter { val d = day(it); !investing(it) && !d.isBefore(weekStart.minusDays(7)) && d.isBefore(weekStart) }.sumOf { it.amountPaise }
             // By top-level category, the way budgets are set
             val tree = com.owl.tracker.data.CategoryTree(cats)
             val byTop = inMonth.groupBy { tree.top(it.categoryId) }.mapValues { (_, l) -> l.sumOf { it.amountPaise } }
-            val over = budgets.filterKeys { it != Schema.OVERALL }.mapNotNull { (id, limit) ->
+            val over = budgets.filterKeys { it != Schema.OVERALL && it != Schema.INVEST_GOAL }.mapNotNull { (id, limit) ->
                 val sp = byTop[id] ?: 0L
                 val name = catMap[id]?.name ?: return@mapNotNull null
                 if (limit > 0 && sp > limit) Triple(name, sp, limit) else null
             }.sortedByDescending { it.second - it.third }
             val biggest = byTop.maxByOrNull { it.value }?.key?.let { catMap[it]?.name }
-            return MonthSnapshot(period, at, spent, overall, todaySpent, share, week, lastWeek, over, biggest, appLock, setAside)
+            return MonthSnapshot(period, at, spent, overall, todaySpent, share, week, lastWeek, over, biggest, appLock, setAside, invested, budgets[Schema.INVEST_GOAL] ?: 0L)
         }
 
         private fun ms(d: LocalDate, zone: ZoneId) = d.atStartOfDay(zone).toInstant().toEpochMilli()

@@ -152,7 +152,9 @@ fun HomeChips(vm: AppViewModel, st: com.owl.tracker.ui.Streak?, modifier: Modifi
         ) { vm.go(Screen.STREAKS) }
         if (m != null) {
             val (big, sub) = when {
-                m.investedPaise > 0 -> tr("{0} invested", Money.formatInr(m.investedPaise)) to tr("this month")
+                // 2.3: no invested amount on Home
+                m.investMonths > 1 -> tr("Investing {0} months in a row", m.investMonths) to null
+                m.investedPaise > 0 -> tr("Invested this month") to null
                 m.noSpendDays > 0 -> com.owl.tracker.i18n.trn(m.noSpendDays, "{0} no-spend day", "{0} no-spend days") to tr("this month")
                 m.goal != null -> tr("Saving for {0}", m.goal.name) to tr("{0}% of the way there", (m.goal.fraction * 100).toInt())
                 else -> tr("Investing {0} months in a row", m.investMonths) to null

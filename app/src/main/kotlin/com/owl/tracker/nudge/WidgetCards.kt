@@ -186,10 +186,11 @@ object CardWords {
     }
 
     fun moves(x: WidgetExtras, m: (String) -> String): Card {
-        val money = m(tr("{0} invested this month", Money.formatInr(x.invested)))
+        // 2.3: the invested amount is always hidden on a widget (it's on the home screen for anyone to see)
+        val money = tr("{0} invested this month", "₹••,•••")
         val (big, sub) = when {
             x.streakDays >= 2 -> tr("{0} days in a row", x.streakDays) to if (x.invested > 0) money else tr("Within today's share, day after day")
-            x.invested > 0 -> m(tr("{0} invested", Money.formatInr(x.invested))) to tr("Put to work this month")
+            x.invested > 0 -> tr("{0} invested", "₹••,•••") to tr("Put to work this month")
             else -> tr("1 day in a row") to tr("Within today's share")
         }
         return Card(tr("Good money moves"), big, sub, if (x.invested > 0) tr("Your money is growing") else tr("Keep it going!"))

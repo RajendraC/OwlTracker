@@ -630,12 +630,6 @@ private fun TopLine(month: OwlSay, spent: Long, budget: Long, category: RingCate
                         },
                         modifier = Modifier.testTag("side_amount"),
                     )
-                    // Investments go out of the budget like spending; say how much of it they were
-                    if (invested > 0) Text(
-                        tr("{0} of it invested", Money.formatInr(invested)),
-                        style = MaterialTheme.typography.labelMedium, fontWeight = xb, color = com.owl.tracker.ui.components.INVESTED,
-                        modifier = Modifier.testTag("top_invested"),
-                    )
                     if (budget <= 0) Text(month.line, style = MaterialTheme.typography.bodySmall, color = muted)
                 } else {
                     // The category's note already starts with its share; say it once

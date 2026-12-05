@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.3" to listOf(
+            Item(tr("Investing, kept apart from spending"), tr("Home now has two rings: Spent, against your budget, and Invested, filling up towards a monthly invest goal you set in Budgets. Investments no longer count as spending. The invested amount stays hidden; tap the eye to see it for a few seconds. The month widget shows the invest ring inside the spending one, around the owl.")),
+        ),
         "2.2" to listOf(
             Item(tr("Spent first, and a shorter card"), tr("The budget card now shows what you've spent as the big number, with what's left and the amount a day on one line. A category over its budget shows as one red label (with +2 or +3 when there are more), and the Over budget and Could save boxes are gone.")),
         ),

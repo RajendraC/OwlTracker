@@ -96,6 +96,8 @@ object Schema {
      */
     const val VERSION = 10
     const val OVERALL = "__overall__"
+    /** 2.3: the month's invest goal, kept apart from the spending budget (an amount the person sets; private on Home). */
+    const val INVEST_GOAL = "__invest__"
 
     val CREATE = listOf(
         """CREATE TABLE categories(

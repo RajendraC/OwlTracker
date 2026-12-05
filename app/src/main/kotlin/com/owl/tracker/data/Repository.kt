@@ -816,7 +816,7 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
 
         var budgetsSet = 0
         b.budgets.forEach { (key, limit) ->
-            if (key != Schema.OVERALL && key !in ids) return@forEach
+            if (key != Schema.OVERALL && key != Schema.INVEST_GOAL && key !in ids) return@forEach
             if (d.insert("budgets", CONFLICT_IGNORE, contentValuesOf("category_key" to key, "limit_paise" to limit)) != -1L) budgetsSet++
         }
 

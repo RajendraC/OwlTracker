@@ -192,6 +192,10 @@ data class Dashboard(
     val children: Map<String, List<CategorySpend>> = emptyMap(),
     /** 1.9.55: put into goals this month: not spending, but set aside from the budget (lowers what's left). */
     val setAside: Long = 0,
+    /** 2.3: invested this month: money out, but apart from spending and the budget (its own ring on Home). */
+    val invested: Long = 0,
+    /** 2.3: the month's invest goal (0: none set). */
+    val investGoal: Long = 0,
 )
 
 /**
@@ -487,7 +491,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             spent = counted.sumOf { it.amountPaise }, fixed = counted.filter { it.categoryId in FIXED_CATEGORIES }.sumOf { it.amountPaise },
             compare = w.compare(start, spends, today), share = share, byCategory = byCategory,
             weekShare = if (overall > 0) overall * 7 / periodDays else 0L,
-            categoryShares = budgets.filterKeys { it != Schema.OVERALL }.mapValues { it.value * 7 / periodDays },
+            categoryShares = budgets.filterKeys { it != Schema.OVERALL && it != Schema.INVEST_GOAL }.mapValues { it.value * 7 / periodDays },
             monthLeft = monthLeft, safePerDay = safe, daysLeft = daysLeft,
             monthName = if (month.start.dayOfMonth == 1) month.start.format(DateTimeFormatter.ofPattern("MMMM", com.owl.tracker.i18n.I18n.locale)) else tr("this budget month"),
         )
@@ -1120,7 +1124,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun dayShares(day: LocalDate): Pair<Long, Map<String, Long>> {
         val b = budgets.value
         val days = BudgetMath.periodFor(day, settings.value?.budgetStartDay ?: 1).days
-        return (b[Schema.OVERALL] ?: 0L) / days to b.filterKeys { it != Schema.OVERALL }.mapValues { it.value / days }
+        return (b[Schema.OVERALL] ?: 0L) / days to b.filterKeys { it != Schema.OVERALL && it != Schema.INVEST_GOAL }.mapValues { it.value / days }
     }
 
     fun txnFlow(id: Long): Flow<Txn?> = repo.observeTransaction(id)
@@ -1319,7 +1323,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val catMap = cats.associateBy { it.id }
         val txns = repo.transactions(startMs(p.start), startMs(p.endExclusive))
         val counted = txns.flatMap { it.portions() }.filter { counts(it, catMap) }
-        val spent = counted.sumOf { it.amountPaise }
+        // 2.3: investing is kept apart from spending: its own ring, never in the budget's spent
+        fun investing(t: Txn) = catMap[t.categoryId]?.let { c -> c.isInvestment || catMap[c.parent]?.isInvestment == true } == true
+        val invested = counted.filter { investing(it) }.sumOf { it.amountPaise }
+        val spent = counted.sumOf { it.amountPaise } - invested
         val budget = repo.budgets()[Schema.OVERALL] ?: 0L
         val byDay = counted.groupBy { dateOf(it.occurredAt) }
         val biggest = byDay.maxByOrNull { (_, l) -> l.sumOf { it.amountPaise } }
@@ -2379,6 +2386,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         if (!editable()) return@launch
         repo.setBudget(key, paise)
         closeSheet()
+        if (key == Schema.INVEST_GOAL) { say(if (paise == null || paise <= 0) tr("Invest goal removed") else tr("Invest goal saved")); return@launch }
         val what = if (key == Schema.OVERALL) tr("Budget") else tr("{0} budget", categoryName(key))
         say(if (paise == null || paise <= 0) tr("{0} removed", what) else if (key == Schema.OVERALL) tr("Budget set to {0}", Money.formatInr(paise)) else tr("{0}: {1} a month", what, Money.formatInr(paise)))
     }
@@ -2505,6 +2513,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     /** Money out that counts as spending. Money in never does (see [Txn.isSpending]). */
     fun counts(t: Txn, cats: Map<String, Category>): Boolean = t.isSpending(cats[t.categoryId])
 
+    /** 2.3: money put into an investment (its category, or one inside an investment group). */
+    fun investing(t: Txn, cats: Map<String, Category>): Boolean =
+        cats[t.categoryId]?.let { c -> c.isInvestment || cats[c.parent]?.isInvestment == true } == true
+
     private fun buildDashboard(txns: List<Txn>, cats: List<Category>, budgets: Map<String, Long>, p: BudgetPeriod, setAside: Long = 0): Dashboard {
         val catMap = cats.associateBy { it.id }
         val today = today()
@@ -2512,14 +2524,17 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val dayNumber = if (isCurrent) p.dayNumber(today) else p.days
         // A split payment counts as its parts, each in its own category
         val counted = txns.flatMap { it.portions() }.filter { counts(it, catMap) }
-        val spent = counted.sumOf { it.amountPaise }
+        // 2.3: investing is kept apart from spending: its own ring, never in the budget's spent
+        fun investing(t: Txn) = catMap[t.categoryId]?.let { c -> c.isInvestment || catMap[c.parent]?.isInvestment == true } == true
+        val invested = counted.filter { investing(it) }.sumOf { it.amountPaise }
+        val spent = counted.sumOf { it.amountPaise } - invested
         // By group: a budget, a slice of the ring and a row are a group (or a category on its own)
-        val (byCategory, children) = rollUp(counted, cats)
-        val byCat = byCategory.associate { it.category.id to it.paise }
+        val (byCategory, children) = rollUp(counted.filterNot { investing(it) }, cats)
+        val byCat = rollUp(counted, cats).first.associate { it.category.id to it.paise }
         val overall = budgets[Schema.OVERALL] ?: 0L
         // Money set aside for goals is used up from the budget, though it isn't spending
         val status = if (overall > 0) BudgetMath.status(spent + setAside, overall, dayNumber, p.days) else null
-        val rows = budgets.filterKeys { it != Schema.OVERALL }.mapNotNull { (id, lim) ->
+        val rows = budgets.filterKeys { it != Schema.OVERALL && it != Schema.INVEST_GOAL }.mapNotNull { (id, lim) ->
             val cat = catMap[id]?.takeIf { !it.archived && it.parent == null } ?: return@mapNotNull null
             val sp = byCat[id] ?: 0L
             CategoryBudgetRow(cat, sp, lim, BudgetMath.status(sp, lim, dayNumber, p.days))
@@ -2537,6 +2552,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         }
         return Dashboard(
             period = p, label = periodLabel(p), isCurrent = isCurrent, dayNumber = dayNumber, spent = spent, overall = overall, status = status, setAside = setAside,
+            invested = invested, investGoal = budgets[Schema.INVEST_GOAL] ?: 0L,
             byCategory = byCategory, recent = txns.take(5), reviewCount = txns.count { it.needsReview }, over = over,
             categoryRows = rows, unbudgeted = unbudgeted, children = children,
         )

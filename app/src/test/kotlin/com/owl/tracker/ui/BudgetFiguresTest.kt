@@ -1,6 +1,7 @@
 package com.owl.tracker.ui
 
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.owl.tracker.TestApp
@@ -48,6 +49,31 @@ class BudgetFiguresTest {
             waitForTag("edit_budget")
             tapTag("edit_budget")
             waitForTag("budget_amount")
+            back()
+        }
+    }
+
+    /** 2.3: the invest goal is set in Budgets, next to the spending budget; Home shows only a ring and a percentage. */
+    @Test
+    fun theInvestGoalFillsItsOwnRing() {
+        with(compose) {
+            tapTag("get_started")
+            tapTag("allow_sms")
+            waitForTag("import_all")
+            tapTag("import_all")
+            tapTag("import_continue")
+            setMonthlyTotal("20000")
+            tapTag("save_budget")
+            waitForTag("invest_ring")
+            tapTag("tab_budgets")
+            tapTag("edit_invest_goal_budgets")
+            typeInto("invest_goal_amount", "20000")
+            tapTag("save_invest_goal")
+            waitForText("Invest goal saved")
+            tapTag("tab_home")
+            // The ₹10,000 SIP is half the goal: a percentage, never the amount
+            waitForText("50% more closes your invest ring this month")
+            onNodeWithTag("invest_amount", useUnmergedTree = true).assertTextEquals("₹••,•••")
         }
     }
 }

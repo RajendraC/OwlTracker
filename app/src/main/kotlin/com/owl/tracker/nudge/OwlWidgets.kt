@@ -181,7 +181,9 @@ object OwlWidgets {
         }
         val badge = when (on) { WidgetCard.COMING -> WidgetScene.Badge.CALENDAR; WidgetCard.MOVES -> WidgetScene.Badge.SPROUT; else -> WidgetScene.Badge.NONE }
         val due = x?.coming?.firstOrNull()?.second?.dayOfMonth ?: 0
-        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, cardSky, used, owl = false, ringColor = ringColor, badge = badge, day = due))
+        // 2.3: on the month card, the invest ring inside the spending one (only with an invest goal)
+        val invest = if (on == WidgetCard.MONTH) s?.investRing else null
+        v.setImageViewBitmap(R.id.widget_scene, WidgetScene.draw(context, size, cardSky, used, owl = false, ringColor = ringColor, badge = badge, day = due, invest = invest))
         val pad = WidgetScene.owlPadding(cardSky, 132f)
         v.setViewPadding(R.id.widget_owl_box, (pad[0] * dp).toInt(), (pad[1] * dp).toInt(), (pad[2] * dp).toInt(), (pad[3] * dp).toInt())
         for ((view, mode) in listOf(R.id.widget_owl_blink to WidgetOwl.Mode.BLINK, R.id.widget_owl_sleep to WidgetOwl.Mode.SLEEP, R.id.widget_owl_hop to WidgetOwl.Mode.HOP, R.id.widget_owl_wake to WidgetOwl.Mode.WAKE)) {
@@ -205,6 +207,13 @@ object OwlWidgets {
         v.setTextViewText(R.id.widget_spent, words.big)
         v.setTextViewText(R.id.widget_left, words.sub)
         v.setViewVisibility(R.id.widget_left, if (words.sub.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+        // 2.3: "Invested ₹••,•••": the amount is never shown on a widget, only how far the invest ring has filled
+        val investLine = if (on == WidgetCard.MONTH && (s.investGoal > 0 || s.invested > 0)) {
+            val hidden = tr("Invested {0}", "₹••,•••")
+            if (s.investGoal > 0) tr("{0} · {1}% of goal", hidden, (s.invested * 100 / s.investGoal).coerceAtMost(999)) else hidden
+        } else null
+        v.setTextViewText(R.id.widget_invest, investLine ?: "")
+        v.setViewVisibility(R.id.widget_invest, if (investLine == null) android.view.View.GONE else android.view.View.VISIBLE)
         // The owl's hours: asleep through the day, and a word when it wakes in the evening
         val say = when {
             on == WidgetCard.MONTH && now != null && WidgetOwl.asleep(now) && owl == WidgetOwl.Mode.SLEEP -> tr("Owl's dozing. {0}", words.say)

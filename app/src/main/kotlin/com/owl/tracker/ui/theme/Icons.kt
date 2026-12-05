@@ -48,6 +48,7 @@ object Ic {
     val image = icon("M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 7.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z")
     val trash = icon("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13")
     val eye = icon("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z")
+    val eyeOff = icon("M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2")
     val alert = icon("M12 4 2.5 20h19zM12 10v4.5M12 17.5h.01", 2f)
     val jar = icon("M8 3h8M7 6h10M6 6l-1 3v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9l-1-3M5 13h14")
     val bell = icon("M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4")

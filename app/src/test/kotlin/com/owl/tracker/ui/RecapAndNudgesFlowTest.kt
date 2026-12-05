@@ -24,7 +24,7 @@ class RecapAndNudgesFlowTest {
         waitForTag("import_all")
         tapTag("import_all")
         tapTag("import_continue")
-        setMonthlyTotal("20000")
+        setMonthlyTotal("10000")
         tapTag("save_budget")
         waitForTag("budget_hero")
     }
@@ -37,7 +37,7 @@ class RecapAndNudgesFlowTest {
             waitForTag("recap_intro")
             waitForText("Your October, in a few cards")
             tapTag("recap_next")
-            // ₹23,607 against ₹20,000
+            // ₹13,607 of spending (2.3: the ₹10,000 SIP is investing, kept apart) against ₹10,000
             waitForTag("recap_budget")
             waitForText("You went over by")
             tapTag("recap_next")

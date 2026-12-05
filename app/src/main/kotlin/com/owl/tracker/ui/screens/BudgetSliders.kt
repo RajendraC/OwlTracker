@@ -708,7 +708,7 @@ fun MonthBudgetSheet(vm: AppViewModel) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val sc = LocalStatusColors.current
     val current = budgets[Schema.OVERALL]
-    val spent = h?.now?.values?.sum() ?: d?.spent ?: 0L
+    val spent = d?.spent ?: h?.now?.values?.sum() ?: 0L
     val months = h?.totals ?: emptyList()
     val usual = Trends.usualMonth(months)
     // Until moved: the budget set, else the usual month rounded up to ₹1,000, else ₹75,000
@@ -742,7 +742,7 @@ fun MonthBudgetSheet(vm: AppViewModel) {
         }
     }
     // Against the categories' own budgets
-    val categories = budgets.filterKeys { it != Schema.OVERALL }.values.sum()
+    val categories = budgets.filterKeys { it != Schema.OVERALL && it != Schema.INVEST_GOAL }.values.sum()
     if (categories > 0) {
         Text(
             if (categories > value) tr("Your category budgets add up to {0}, more than this.", Money.formatInr(categories))
@@ -758,5 +758,43 @@ fun MonthBudgetSheet(vm: AppViewModel) {
     ) { FitText(tr("Save · {0} a month", Money.formatInr(value)), minScale = 0.8f, maxLines = 2, textAlign = TextAlign.Center) }
     TextButton(onClick = { vm.openAdjustBudgets() }, modifier = Modifier.fillMaxWidth().testTag("open_adjust")) {
         Text(tr("Set it category by category, with sliders"), textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * 2.3: the month's invest goal, kept apart from the spending budget: an amount to put into investments each month.
+ * It fills the purple ring on Home; the amount itself is never shown there.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun InvestGoalSheet(vm: AppViewModel) {
+    val budgets by vm.budgets.collectAsStateWithLifecycle()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val current = budgets[Schema.INVEST_GOAL]
+    var text by rememberSaveable { mutableStateOf(current?.let { (it / 100).toString() } ?: "") }
+    val value = text.filter { it.isDigit() }.take(9).toLongOrNull()?.times(100) ?: 0L
+    Column {
+        Text(tr("Monthly invest goal"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(tr("What you'd like to put into investments each month. Kept apart from your spending budget."), style = MaterialTheme.typography.bodyMedium, color = muted)
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = text, onValueChange = { v -> text = v.filter { it.isDigit() }.take(9) },
+        prefix = { Text("₹") }, singleLine = true, label = { Text(tr("Amount a month")) },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().testTag("invest_goal_amount"),
+    )
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(5_000L, 10_000L, 25_000L, 50_000L).forEach { r ->
+            androidx.compose.material3.FilterChip(selected = value == r * 100, onClick = { text = r.toString() },
+                label = { Text(Money.formatShort(r * 100)) }, modifier = Modifier.testTag("invest_quick_$r"))
+        }
+    }
+    Text(tr("On Home it shows only as a ring and a percentage; tap the eye to see the amount for a few seconds."), style = MaterialTheme.typography.bodySmall, color = muted)
+    Button(
+        onClick = { vm.saveBudget(Schema.INVEST_GOAL, value) }, enabled = value > 0,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("save_invest_goal"),
+    ) { FitText(tr("Save · {0} a month", Money.formatInr(value)), minScale = 0.8f, maxLines = 2, textAlign = TextAlign.Center) }
+    if (current != null) TextButton(onClick = { vm.saveBudget(Schema.INVEST_GOAL, null) }, modifier = Modifier.fillMaxWidth().testTag("remove_invest_goal")) {
+        Text(tr("Remove the invest goal"))
     }
 }

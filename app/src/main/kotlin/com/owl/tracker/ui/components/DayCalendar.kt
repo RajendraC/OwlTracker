@@ -477,12 +477,7 @@ fun MonthCalendarCard(
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 9.sp),
                                 color = INVESTED, textAlign = TextAlign.Center, minScale = 0.5f,
                             )
-                            if (!future && d.investedPaise > 0) FitText(
-                                Money.formatShort(d.investedPaise) + tr(" inv."),
-                                Modifier.padding(horizontal = 1.dp).testTag("cal_invested_$date"),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 9.sp),
-                                color = INVESTED, textAlign = TextAlign.Center, minScale = 0.6f,
-                            )
+                            // 2.3: no invested amounts on Home (kept private; the invest ring has its own eye)
                         }
                     }
                 }

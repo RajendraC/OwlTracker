@@ -42,6 +42,8 @@
                 android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp" android:autoSizeMaxTextSize="23sp" android:autoSizeStepGranularity="1sp" />
             <TextView android:id="@+id/widget_left" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#FF3A1C0C" android:alpha="0.85" android:textSize="12sp" android:maxLines="1" />
+            <TextView android:id="@+id/widget_invest" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#FF5B3FB8" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:visibility="gone" />
             <TextView android:id="@+id/widget_say" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginTop="6dp" android:background="@drawable/widget_bubble"
                 android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="5dp" android:paddingBottom="5dp"
