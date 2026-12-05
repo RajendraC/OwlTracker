@@ -7,6 +7,7 @@ import com.owl.tracker.TestApp
 import com.owl.tracker.core.SmsMessage
 import com.owl.tracker.sampleInbox
 import com.owl.tracker.ui.MainActivity
+import com.owl.tracker.ui.setMonthlyTotal
 import com.owl.tracker.ui.tapTag
 import com.owl.tracker.ui.waitForTag
 import kotlinx.coroutines.runBlocking
@@ -46,6 +47,7 @@ class SortNudgeTest {
     fun aPaymentTheOwlCantSortIsAskedAboutStraightAway() {
         with(compose) {
             tapTag("get_started"); tapTag("allow_sms"); waitForTag("import_all"); tapTag("import_all"); tapTag("import_continue")
+            setMonthlyTotal("20000"); tapTag("save_budget"); waitForTag("budget_hero")
         }
         val app = compose.activity.application as TestApp
         runBlocking { PaymentChecks.run(app) } // the first run only notes where it's up to
@@ -58,7 +60,8 @@ class SortNudgeTest {
         runBlocking { PaymentChecks.run(app) }
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
         val titles = nm.allNotifications.map { it.extras.getCharSequence("android.title").toString() }
-        val why = "added=$added ids $before→$after fresh=$fresh allowed=${Nudges.allowed(app)} sort=${Nudges.isOn(app, Nudges.SORT)} titles=$titles"
+        val st = runBlocking { app.container.repo.settings() }
+        val why = "added=$added ids $before→$after fresh=$fresh onboarded=${st.onboarded} sms=${st.smsEnabled} last=${st.lastSmsTimestamp} now=${TEST_CLOCK.millis()} allowed=${Nudges.allowed(app)} titles=$titles"
         assertTrue(why, titles.any { it.startsWith("KUMAR TRADERS") && it.endsWith("which category?") })
         assertTrue(why, titles.none { it.startsWith("SWIGGY") && it.endsWith("which category?") })
         val ask = nm.allNotifications.first { it.extras.getCharSequence("android.title").toString().startsWith("KUMAR TRADERS") }
