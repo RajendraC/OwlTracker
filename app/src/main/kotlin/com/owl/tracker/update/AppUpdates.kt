@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.6" to listOf(
+            Item(tr("Owl's notes swipe again"), tr("Swiping through Owl's notes on Home no longer jumps back to the first note.")),
+        ),
         "2.5" to listOf(
             Item(tr("The owl comes to Home"), tr("The owl now walks onto your budget card and stands over a ring, in the same mood as on the widget. Tap it to hear about the other ring. You can set your invest goal right from Home, and money put into goals is now teal, so purple only ever means investing. Widget lines no longer get cut off in longer languages.")),
             Item(tr("Sort a new payment right away"), tr("When a payment comes in that the owl can't put in a category, you get a notification within a minute or so, with likely categories as buttons and More… for the rest.")),
