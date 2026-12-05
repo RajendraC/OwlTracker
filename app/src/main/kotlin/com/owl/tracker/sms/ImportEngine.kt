@@ -1,5 +1,6 @@
 package com.owl.tracker.sms
 
+import kotlinx.coroutines.sync.withLock
 import com.owl.tracker.data.MerchantOverride
 import com.owl.tracker.data.NewTxn
 import com.owl.tracker.data.Repository
@@ -36,7 +37,12 @@ class ImportEngine(
     private val repo: Repository,
     private val clock: Clock,
     /** The installed app of a bank (by sender id), if any: a card bill payment shows that bank's icon. */
-    private val bankApp: (String?) -> String? = { null },
+    private val bankApp: (String?) -> String? = {
+    private companion object {
+        /** 2.5: one sync at a time (a new SMS, the 6-hourly sync and opening the app can all start one). */
+        val SYNC = kotlinx.coroutines.sync.Mutex()
+    }
+ null },
 ) {
     private val zone: ZoneId get() = clock.zone
 
@@ -218,7 +224,9 @@ class ImportEngine(
      * Incremental sync with the saved filters: on app open, pull to refresh and every 6 hours.
      * Returns how many new transactions were added.
      */
-    suspend fun syncNew(): Int {
+    suspend fun syncNew(): Int = SYNC.withLock { syncNewLocked() }
+
+    private suspend fun syncNewLocked(): Int {
         val s = repo.settings()
         if (s.onboarded) { fixMoneyIn(); dropReminders(); sortIntoNewCategories(); separateUpiPayees() }
         if (!s.onboarded || !s.smsEnabled || !sms.hasPermission()) return 0

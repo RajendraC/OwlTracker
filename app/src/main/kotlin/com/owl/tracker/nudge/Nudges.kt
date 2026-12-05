@@ -50,7 +50,9 @@ object Nudges {
     const val HOUSE = "house"
     /** 1.9.55: a goal behind this month: with the salary, and on the 20th if it's still behind. */
     const val GOALS = "goals"
-    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, CHECK, REPORT, SALARY, HOUSE, GOALS)
+    /** 2.5: a new payment the owl couldn't put in a category, asked about straight away (the user, 5 Dec). */
+    const val SORT = "sort"
+    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, SORT, CHECK, REPORT, SALARY, HOUSE, GOALS)
 
     /** A goal behind this budget month: its name, what's still to put in, and its date. */
     data class GoalBehind(val name: String, val stillPaise: Long, val by: LocalDate?)
@@ -73,6 +75,8 @@ object Nudges {
     const val OPEN_GOALS = "goals"
     const val OPEN_HOUSE = "house"
     const val ACTION_CHECK_YES = "com.owl.tracker.CHECK_YES"
+    const val ACTION_SORT_INTO = "com.owl.tracker.SORT_INTO"
+    const val EXTRA_CAT = "cat"
     const val EXTRA_TX = "tx"
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -91,6 +95,7 @@ object Nudges {
             NotificationChannel(ALERTS, "Budget alerts", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(WEEKLY, "Sunday: your week", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(RECAP, "Month recap", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(SORT, "New payments with no category", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(CHECK, "New payments: was the category right?", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(REPORT, "Monthly report", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(SALARY, "Salary day", NotificationManager.IMPORTANCE_DEFAULT),
@@ -399,9 +404,17 @@ object PaymentChecks {
         val last = p.getLong(LAST, maxId)
         if (maxId <= last) return
         p.edit().putLong(LAST, maxId).apply()
-        if (!Nudges.isOn(context, Nudges.CHECK) || !Nudges.allowed(context)) return
-        val cats = repo.categories().associateBy { it.id }
-        val fresh = repo.transactionsAfter(last).filter { it.source == com.owl.tracker.data.Source.SMS && it.isSpending(cats[it.categoryId]) }
+        if (!Nudges.allowed(context)) return
+        val all = repo.categories()
+        val cats = all.associateBy { it.id }
+        val tree = com.owl.tracker.data.CategoryTree(all)
+        val news = repo.transactionsAfter(last).filter { it.source == com.owl.tracker.data.Source.SMS && it.isSpending(cats[it.categoryId]) }
+        // 2.5: one the owl couldn't sort (no category, Others, or only a group like Shopping) is asked about right away
+        fun unsorted(t: com.owl.tracker.data.Txn) = t.categoryId == com.owl.tracker.core.Cat.OTHERS || cats[t.categoryId] == null || tree.isGroup(t.categoryId)
+        val (toSort, sorted) = news.partition { unsorted(it) }
+        if (toSort.isNotEmpty() && Nudges.isOn(context, Nudges.SORT)) askToSort(context, app, toSort, all, cats, tree)
+        if (!Nudges.isOn(context, Nudges.CHECK)) return
+        val fresh = sorted
         if (fresh.isEmpty()) return
         Nudges.channels(context)
         val nm = NotificationManagerCompat.from(context)
@@ -436,6 +449,56 @@ object PaymentChecks {
         posts.forEach { (id, n) -> try { nm.notify(id, n) } catch (_: SecurityException) { return } }
     }
 
+    /**
+     * 2.5: "Which category?" for new payments the owl couldn't sort, straight away: two likely categories as buttons
+     * (a group's own categories first, else the ones used most lately) and More… for the full picker.
+     */
+    private suspend fun askToSort(
+        context: android.content.Context, app: OwlTrackerApp, list: List<com.owl.tracker.data.Txn>, all: List<com.owl.tracker.data.Category>,
+        cats: Map<String, com.owl.tracker.data.Category>, tree: com.owl.tracker.data.CategoryTree,
+    ) {
+        Nudges.channels(context)
+        val nm = NotificationManagerCompat.from(context)
+        val repo = app.container.repo
+        val now = System.currentTimeMillis()
+        val used = repo.transactions(now - 90L * 86_400_000L, now).filter { it.direction == com.owl.tracker.core.Direction.DEBIT }
+            .groupingBy { it.categoryId }.eachCount()
+        fun leaf(c: com.owl.tracker.data.Category) = c.countsAsSpend && !c.archived && !tree.isGroup(c.id) && c.id != com.owl.tracker.core.Cat.OTHERS && c.id != com.owl.tracker.core.Cat.INCOME
+        val popular = all.filter { leaf(it) }.sortedByDescending { used[it.id] ?: 0 }
+        fun open(what: String, code: Int) = PendingIntent.getActivity(
+            context, code, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(Nudges.EXTRA_OPEN, what),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val public = NotificationCompat.Builder(context, Nudges.SORT).setSmallIcon(R.drawable.ic_notify_owl).setContentTitle(tr("Owl Tracker")).setContentText(tr("A new payment needs a category")).build()
+        if (list.size > 3) {
+            val n = NotificationCompat.Builder(context, Nudges.SORT).setSmallIcon(R.drawable.ic_notify_owl).setColor(0xFFFFB21A.toInt())
+                .setContentTitle(tr("{0} new payments need a category", list.size))
+                .setContentText(tr("The owl couldn't tell where they go. Tap to sort them."))
+                .setContentIntent(open(Nudges.OPEN_ACTIVITY, 7202))
+                .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).build()
+            try { nm.notify(SORT_BASE, n) } catch (_: SecurityException) {}
+            return
+        }
+        for (t in list) {
+            val inGroup = t.categoryId.takeIf { tree.isGroup(it) }?.let { g -> tree.children(g).filter { leaf(it) }.sortedByDescending { used[it.id] ?: 0 } }.orEmpty()
+            val picks = (inGroup + popular).distinctBy { it.id }.take(2)
+            val id = SORT_BASE + 1 + (t.id % 100_000).toInt()
+            val b = NotificationCompat.Builder(context, Nudges.SORT).setSmallIcon(R.drawable.ic_notify_owl).setColor(0xFFFFB21A.toInt())
+                .setContentTitle(tr("{0} · {1}: which category?", t.merchantName, Money.formatInr(t.amountPaise)))
+                .setContentText(tr("The owl couldn't tell. Pick one so it's counted right."))
+                .setContentIntent(open("check:${t.id}", t.id.toInt() + 2))
+                .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setGroup("sort")
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            picks.forEachIndexed { i, c ->
+                val pi = PendingIntent.getBroadcast(context, (t.id * 4 + i).toInt(), Intent(context, CheckReceiver::class.java).setAction(Nudges.ACTION_SORT_INTO)
+                    .putExtra(Nudges.EXTRA_TX, t.id).putExtra(Nudges.EXTRA_CAT, c.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                b.addAction(0, c.name, pi)
+            }
+            b.addAction(0, tr("More…"), open("check:${t.id}", t.id.toInt() + 3))
+            try { nm.notify(id, b.build()) } catch (_: SecurityException) { return }
+        }
+    }
+
     /** Everything stored so far has been seen (the app was open): only later payments get a nudge. */
     suspend fun markSeen(context: android.content.Context) {
         val app = context.applicationContext as? OwlTrackerApp ?: return
@@ -443,18 +506,28 @@ object PaymentChecks {
     }
 
     const val CHECK_BASE = 40_000
+    const val SORT_BASE = 140_000
 }
 
 /** ✓ Yes on a new payment's nudge: keeps its category and marks it checked, without opening the app. */
 class CheckReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: android.content.Context, intent: Intent) {
-        if (intent.action != Nudges.ACTION_CHECK_YES) return
+        if (intent.action != Nudges.ACTION_CHECK_YES && intent.action != Nudges.ACTION_SORT_INTO) return
         val id = intent.getLongExtra(Nudges.EXTRA_TX, -1).takeIf { it > 0 } ?: return
+        val cat = intent.getStringExtra(Nudges.EXTRA_CAT)
         val pending = goAsync()
         val app = context.applicationContext as? OwlTrackerApp ?: run { pending.finish(); return }
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
-                if (app.container.licence.current().canEdit) app.container.repo.confirmReview(id)
+                val canEdit = app.container.licence.current().canEdit
+                if (intent.action == Nudges.ACTION_SORT_INTO) {
+                    // 2.5: sorted from the notification (this payment only; the app's picker can make it a rule)
+                    if (canEdit && cat != null) app.container.repo.setCategory(id, cat, rememberForMerchant = false)
+                    NotificationManagerCompat.from(context).cancel(PaymentChecks.SORT_BASE + 1 + (id % 100_000).toInt())
+                    runCatching { OwlWidgets.refresh(context) }
+                    return@launch
+                }
+                if (canEdit) app.container.repo.confirmReview(id)
                 NotificationManagerCompat.from(context).cancel(PaymentChecks.CHECK_BASE + (id % 100_000).toInt())
             } finally { pending.finish() }
         }
@@ -480,6 +553,43 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             val request = PeriodicWorkRequestBuilder<NudgeWorker>(24, TimeUnit.HOURS, 2, TimeUnit.HOURS)
                 .setInitialDelay(delay, TimeUnit.MINUTES).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        }
+    }
+}
+
+/**
+ * 2.5: picks up a new bank SMS within a minute or so, not at the next 6-hourly sync, so a payment the owl can't
+ * sort is asked about straight away. Android runs it when the SMS store changes (READ_SMS only, nothing new asked
+ * for); each run sets up the next.
+ */
+class SmsWatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as? OwlTrackerApp ?: return Result.success()
+        try {
+            if (app.container.licence.current().canEdit && app.container.importEngine.syncNew() > 0) {
+                runCatching { PaymentChecks.run(applicationContext) }
+                runCatching { Nudges.run(applicationContext) }
+                runCatching { OwlWidgets.refresh(applicationContext) }
+            }
+        } catch (_: Exception) { }
+        watch(applicationContext, androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE)
+        return Result.success()
+    }
+
+    companion object {
+        private const val NAME = "sms-watch"
+
+        fun watch(context: Context, policy: androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.KEEP) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+            runCatching {
+                val c = androidx.work.Constraints.Builder()
+                    .addContentUriTrigger(android.net.Uri.parse("content://sms"), true)
+                    .setTriggerContentUpdateDelay(3, java.util.concurrent.TimeUnit.SECONDS)
+                    .setTriggerContentMaxDelay(30, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                val req = androidx.work.OneTimeWorkRequestBuilder<SmsWatchWorker>().setConstraints(c).build()
+                androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(NAME, policy, req)
+            }
         }
     }
 }

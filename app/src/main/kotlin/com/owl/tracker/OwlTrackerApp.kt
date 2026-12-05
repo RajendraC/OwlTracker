@@ -25,6 +25,7 @@ open class OwlTrackerApp : Application() {
         if (scheduleBackgroundSync) {
             runCatching { SyncWorker.schedule(this) }
             runCatching { com.owl.tracker.nudge.NudgeWorker.schedule(this) }
+            runCatching { com.owl.tracker.nudge.SmsWatchWorker.watch(this) }
         }
     }
 }

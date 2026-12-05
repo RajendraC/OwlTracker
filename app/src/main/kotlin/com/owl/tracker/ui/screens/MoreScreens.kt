@@ -597,6 +597,7 @@ private fun NudgeSettings(inHousehold: Boolean = false) {
             Triple(com.owl.tracker.nudge.Nudges.ALERTS, tr("Budget alerts"), tr("At 80% and 100% of the month, and when a category goes over")),
             Triple(com.owl.tracker.nudge.Nudges.WEEKLY, tr("Sunday: your week"), tr("The week's total, against the week before")),
             Triple(com.owl.tracker.nudge.Nudges.RECAP, tr("Month recap"), tr("On the 1st: your month in a few cards")),
+            Triple(com.owl.tracker.nudge.Nudges.SORT, tr("New payments with no category"), tr("Straight away, so you can pick one")),
             Triple(com.owl.tracker.nudge.Nudges.CHECK, tr("New payments: was it right?"), tr("Confirm or change a new payment's category from the nudge")),
             Triple(com.owl.tracker.nudge.Nudges.REPORT, tr("Monthly report"), tr("On the 2nd: last month's report, to look through on a computer")),
             Triple(com.owl.tracker.nudge.Nudges.SALARY, tr("Salary day"), tr("When your salary comes in: a nudge to set some aside")),

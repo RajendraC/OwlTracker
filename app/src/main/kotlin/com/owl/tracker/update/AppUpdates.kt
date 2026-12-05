@@ -242,6 +242,7 @@ object WhatsNew {
     private val NOTES: Map<String, List<Item>> = mapOf(
         "2.5" to listOf(
             Item(tr("The owl comes to Home"), tr("The owl now walks onto your budget card and stands over a ring, in the same mood as on the widget. Tap it to hear about the other ring. You can set your invest goal right from Home, and money put into goals is now teal, so purple only ever means investing. Widget lines no longer get cut off in longer languages.")),
+            Item(tr("Sort a new payment right away"), tr("When a payment comes in that the owl can't put in a category, you get a notification within a minute or so, with likely categories as buttons and More… for the rest.")),
         ),
         "2.4" to listOf(
             Item(tr("The owl on your widgets shows how it feels"), tr("Instead of rain and storms, the owl now acts out how your month is going: proud, happy, calm, anxious, worried, sad or angry. The sky follows the clock too, from morning to a starry night.")),

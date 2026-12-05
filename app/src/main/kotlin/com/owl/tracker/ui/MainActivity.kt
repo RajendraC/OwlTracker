@@ -147,6 +147,8 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         (application as OwlTrackerApp).container.updates.check()
+        // 2.5: watch for new bank SMS once reading them is allowed (it may have just been)
+        if ((application as OwlTrackerApp).let { it.javaClass == OwlTrackerApp::class.java }) com.owl.tracker.nudge.SmsWatchWorker.watch(this)
     }
 
     override fun onDestroy() {
