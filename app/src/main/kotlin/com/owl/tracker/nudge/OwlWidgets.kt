@@ -213,7 +213,8 @@ object OwlWidgets {
         // 2.3: "Invested ₹••,•••": the amount is never shown on a widget, only how far the invest ring has filled
         val investLine = if (on == WidgetCard.MONTH && (s.investGoal > 0 || s.invested > 0)) {
             val hidden = tr("Invested {0}", "₹••,•••")
-            if (s.investGoal > 0) tr("{0} · {1}% of goal", hidden, (s.invested * 100 / s.investGoal).coerceAtMost(999)) else hidden
+            // 2.5: short, so it fits in every language (the text also shrinks to fit)
+            if (s.investGoal > 0) "$hidden · ${(s.invested * 100 / s.investGoal).coerceAtMost(999)}%" else hidden
         } else null
         v.setTextViewText(R.id.widget_invest, investLine ?: "")
         v.setViewVisibility(R.id.widget_invest, if (investLine == null) android.view.View.GONE else android.view.View.VISIBLE)

@@ -41,6 +41,20 @@ enum class WidgetMood(val ring: Int) {
     PROUD(0xFF4CAF6A.toInt()), HAPPY(0xFF4CAF6A.toInt()), CALM(0xFF4CAF6A.toInt()),
     ANXIOUS(0xFFEF9F27.toInt()), WORRIED(0xFFEF9F27.toInt()), SAD(0xFFE24B4A.toInt()), ANGRY(0xFFE24B4A.toInt());
 
+    companion object {
+        /** From how much of the budget is used (goals' set-aside counted) against how much of the month has gone; shared with Home's owl (2.5). */
+        fun of(used: Double, elapsed: Double, hasBudget: Boolean): WidgetMood = when {
+            !hasBudget -> CALM
+            used > 1.25 -> ANGRY
+            used > 1.0 -> SAD
+            used >= 0.9 -> WORRIED
+            used > elapsed + 0.1 -> ANXIOUS
+            used <= elapsed - 0.15 -> PROUD
+            used < elapsed - 0.03 -> HAPPY
+            else -> CALM
+        }
+    }
+
     /** The owl's moving picture for this mood (made by tools/make_widget_owl.py). */
     val view: Int get() = when (this) {
         PROUD -> R.id.widget_owl_proud; HAPPY -> R.id.widget_owl_happy; CALM -> R.id.widget_owl_calm; ANXIOUS -> R.id.widget_owl_anxious
@@ -82,20 +96,8 @@ object WidgetWords {
      * Proud: well under the days gone; happy: under them; calm: about level; anxious: more than a tenth ahead of the
      * days; worried: nearly all of it used; sad: over by up to a quarter; angry: further over. No budget: calm.
      */
-    fun mood(s: MonthSnapshot): WidgetMood {
-        if (s.overall <= 0) return WidgetMood.CALM
-        val used = s.used
-        val elapsed = s.period.dayNumber(s.today).toDouble() / s.period.days
-        return when {
-            used > 1.25 -> WidgetMood.ANGRY
-            used > 1.0 -> WidgetMood.SAD
-            used >= 0.9 -> WidgetMood.WORRIED
-            used > elapsed + 0.1 -> WidgetMood.ANXIOUS
-            used <= elapsed - 0.15 -> WidgetMood.PROUD
-            used < elapsed - 0.03 -> WidgetMood.HAPPY
-            else -> WidgetMood.CALM
-        }
-    }
+    fun mood(s: MonthSnapshot): WidgetMood =
+        WidgetMood.of(s.used, s.period.dayNumber(s.today).toDouble() / s.period.days, s.overall > 0)
 
     fun month(s: MonthSnapshot): Month {
         val name = s.today.month.getDisplayName(java.time.format.TextStyle.FULL, com.owl.tracker.i18n.I18n.locale)

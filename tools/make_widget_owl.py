@@ -6,7 +6,7 @@ res/drawable/widget_owl_*.xml, widget_rain*.  Each owl frame: x 150..1100 and y 
 import os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import owlsvg, owlmood, hashlib
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app/src/main/res")
 NODPI, DRAW = os.path.join(ROOT, "drawable-nodpi"), os.path.join(ROOT, "drawable")
@@ -15,8 +15,14 @@ W = 210
 
 
 def save(im, path):
+    # 2.5: a thin cream outline, so the brown owl stands out on a night sky or a dark header (the user, 5 Dec)
+    a = im.split()[3]
+    ring = a.point(lambda v: 255 if v > 40 else 0).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(0.8))
+    halo = Image.new("RGBA", im.size, (255, 244, 226, 0))
+    halo.putalpha(ring.point(lambda v: int(v * 0.9)))
+    halo.alpha_composite(im)
     # 2.4: a 256-colour palette keeps the ~150 frames small (about a third of full colour)
-    im.quantize(256, method=Image.Quantize.FASTOCTREE).save(path, optimize=True)
+    halo.quantize(256, method=Image.Quantize.FASTOCTREE).save(path, optimize=True)
 
 
 def frame(name, act, p):
@@ -39,6 +45,7 @@ anim("widget_owl_hop", [(f, 75) for f in hop] + [(rest, 100)], oneshot=True)
 
 # 2.4: each mood as a loop; a frame the same as the one before only lengthens it
 count = 1 + len(hop)
+loops = {"HOP": [(f, 75) for f in hop] + [(rest, 100)]}
 for mood, (loop, n) in owlmood.LOOP.items():
     items, last = [], None
     ms = round(loop * 1000 / n)
@@ -51,4 +58,16 @@ for mood, (loop, n) in owlmood.LOOP.items():
         save(im, os.path.join(NODPI, name + ".png"))
         items.append((name, ms)); last = h; count += 1
     anim(f"widget_owl_{mood.lower()}", items)
+    loops[mood] = items
+
+# 2.5: the same frames for Home's owl (Compose plays them), as a Kotlin listing
+KT = os.path.join(ROOT, "..", "kotlin/com/owl/tracker/ui/components/OwlFrames.kt")
+with open(KT, "w") as f:
+    f.write("package com.owl.tracker.ui.components\n\nimport com.owl.tracker.R\n\n"
+            "/** Made by tools/make_widget_owl.py: do not edit by hand. The widget owl's frames (drawable, ms), for Home's owl. */\n"
+            "internal object OwlFrames {\n")
+    for k, items in loops.items():
+        f.write(f"    val {k} = intArrayOf({', '.join('R.drawable.' + n for n, _ in items)})\n")
+        f.write(f"    val {k}_MS = intArrayOf({', '.join(str(ms) for _, ms in items)})\n")
+    f.write("}\n")
 print("frames:", count)

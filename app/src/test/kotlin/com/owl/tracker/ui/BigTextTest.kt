@@ -75,6 +75,16 @@ class BigTextTest {
         waitForTag("budget_hero")
 
         screen("Home") { waitForTag("figure_spent") }
+        // 2.5: the owl on the card and its bubble, whole and on screen (not cut off by the card or the screen's edge)
+        screen("Home, the owl") {
+            waitForTag("home_owl"); waitForTag("owl_bubble")
+            val root = onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().first().boundsInRoot
+            for (tag in listOf("home_owl", "owl_bubble")) {
+                val b = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                if (b.left < root.left - 1 || b.right > root.right + 1 || b.top < root.top - 1) found += "Home, the owl: $tag goes off screen ($b)"
+                if (b.width < 20f || b.height < 20f) found += "Home, the owl: $tag is squeezed ($b)"
+            }
+        }
         screen("Home, over budget") { waitForTag("budget_line") }
         screen("Home, what's changing") {
             // An owl's note (a row that scrolls sideways): tapped by its action; the text check below looks at all of it

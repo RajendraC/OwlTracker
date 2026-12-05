@@ -169,6 +169,9 @@ fun DayCircle(date: LocalDate, level: DayLevel, fixed: Boolean, picked: Boolean,
 /** Money put into investments: counted like spending, shown in purple. */
 val INVESTED = Color(0xFF7B5CD6)
 
+/** 2.5: money put into goals (set aside from the budget) is teal, so purple only ever means investing. */
+val GOALS = Color(0xFF0E8584)
+
 /** The liquid's colour: green up to half the day's share, mango up to all of it, red past it. */
 fun fullColor(full: Float): Color = when {
     full <= 0.5f -> LIGHT
@@ -305,7 +308,7 @@ fun FillLegend(share: DayShare, modifier: Modifier = Modifier, noSpendDays: Int 
             when {
                 share.paise <= 0 && share.fromBudget -> tr("EMIs and rent take the whole budget, so there's no everyday share left")
                 share.paise <= 0 -> tr("Set a monthly budget and each day fills against its share of it")
-                share.fromBudget -> tr("Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments and money set aside for goals show in purple but aren't spending. Red amounts went over.", Money.formatInr(share.paise))
+                share.fromBudget -> tr("Each day fills with its spending against {0} a day, the budget after EMIs and rent. Investments show in purple and money set aside for goals in teal; neither is spending. Red amounts went over.", Money.formatInr(share.paise))
                 else -> tr("Each day fills against a usual {0} day, EMIs and rent left out. Red amounts went over.", Money.formatInr(share.paise))
             },
             style = MaterialTheme.typography.bodySmall, color = muted,
@@ -402,7 +405,7 @@ fun LevelLegend(share: DayShare, modifier: Modifier = Modifier) {
 fun MonthCalendarCard(
     title: String, rows: List<CalendarRow>, share: DayShare, picked: LocalDate?, today: LocalDate,
     onPick: (LocalDate) -> Unit, onWeek: (LocalDate) -> Unit, modifier: Modifier = Modifier, firstDay: LocalDate? = null,
-    /** 1.9.55: money put into goals, by day (set aside from the budget, shown in purple like investing). */
+    /** 1.9.55: money put into goals, by day (set aside from the budget, shown in teal). */
     setAside: Map<LocalDate, Long> = emptyMap(),
     /** 2.1: the calendar's last row: days in a row (null: no streak row) and what was invested this month. */
     streakDays: Int? = null, invested: Long = 0, onStreak: () -> Unit = {}, onInvested: () -> Unit = {},
@@ -475,7 +478,7 @@ fun MonthCalendarCard(
                                 Money.formatShort(aside) + tr(" goal"),
                                 Modifier.padding(horizontal = 1.dp).testTag("cal_set_aside_$date"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 9.sp),
-                                color = INVESTED, textAlign = TextAlign.Center, minScale = 0.5f,
+                                color = GOALS, textAlign = TextAlign.Center, minScale = 0.5f,
                             )
                             // 2.3: no invested amounts on Home (kept private; the invest ring has its own eye)
                         }

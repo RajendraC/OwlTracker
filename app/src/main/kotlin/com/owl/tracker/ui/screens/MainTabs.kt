@@ -856,7 +856,58 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
     val status = dash.status
     val daysLeft = dash.period.days - dash.dayNumber
     fun days(n: Int) = if (n == 1) tr("1 day") else tr("{0} days", n)
-    com.owl.tracker.ui.theme.ClaySurface(RoundedCornerShape(36.dp), modifier.fillMaxWidth().testTag("budget_hero"), elevation = 18.dp) {
+    // 1.9.41: yearly (and 3- or 6-monthly) plans still to come this month are set aside from what's left
+    val billsPic by vm.billsPicture.collectAsStateWithLifecycle()
+    val aside = remember(billsPic, dash.period, dash.isCurrent) {
+        if (!dash.isCurrent) emptyList() else billsPic.dueBetween(vm.today(), dash.period.endExclusive).filter { it.big && it.counted }
+    }
+    val asidePaise = aside.sumOf { it.paise }
+    val openInvestGoal = { vm.openSheet(Sheet.BudgetEdit(Schema.INVEST_GOAL)) }
+    Column(modifier.fillMaxWidth()) {
+    // 2.5 (the user's option B, 5 Dec): the owl on the card's edge, in the month's mood (the widget's very owl)
+    if (status != null) {
+        val owlUsed = if (dash.overall > 0) (dash.spent + dash.setAside).toDouble() / dash.overall else 0.0
+        val elapsed = if (dash.isCurrent) dash.dayNumber.toDouble() / dash.period.days else 1.0
+        val mood = com.owl.tracker.nudge.WidgetMood.of(owlUsed, elapsed, dash.overall > 0)
+        val leftNow = dash.overall - dash.spent - dash.setAside
+        val perDayNow = status.safePerDayPaise.takeIf { it > 0 && daysLeft > 0 && dash.isCurrent }?.let { (it - asidePaise / daysLeft).coerceAtLeast(0) }
+        val then = when {
+            !dash.isCurrent && leftNow >= 0 -> tr("{0} saved", Money.formatInr(leftNow))
+            perDayNow != null && perDayNow > 0 -> tr("{0} a day is yours.", Money.formatInr(perDayNow))
+            else -> ""
+        }
+        val spentLine = when (mood) {
+            com.owl.tracker.nudge.WidgetMood.PROUD -> tr("Look at you! {0}", then)
+            com.owl.tracker.nudge.WidgetMood.HAPPY -> tr("Nicely on track. {0}", then)
+            com.owl.tracker.nudge.WidgetMood.CALM -> tr("All steady. {0}", then)
+            com.owl.tracker.nudge.WidgetMood.ANXIOUS -> tr("Spending a bit fast. Slow down?")
+            com.owl.tracker.nudge.WidgetMood.WORRIED -> tr("Not much left. Careful now.")
+            com.owl.tracker.nudge.WidgetMood.SAD -> tr("A little over. We'll make it up.")
+            com.owl.tracker.nudge.WidgetMood.ANGRY -> tr("Way over! Pause the extras.")
+        }.trim()
+        // The invest ring in a percentage only (never the amount)
+        val got = if (dash.investGoal > 0) (dash.invested * 100 / dash.investGoal).toInt() else 0
+        val investLine = when {
+            dash.investGoal <= 0 -> tr("No invest goal yet. Set one?")
+            got >= 100 -> tr("Invest ring closed! Well done.")
+            else -> tr("{0}% there! {1}% more closes your ring.", got, 100 - got)
+        }
+        val investMood = when {
+            dash.investGoal <= 0 -> com.owl.tracker.nudge.WidgetMood.WORRIED
+            got >= 100 -> com.owl.tracker.nudge.WidgetMood.PROUD
+            got >= 50 -> com.owl.tracker.nudge.WidgetMood.HAPPY
+            else -> com.owl.tracker.nudge.WidgetMood.CALM
+        }
+        val hasInvest = dash.investGoal > 0 || dash.invested > 0 || dash.isCurrent
+        val startAt = when {
+            mood in setOf(com.owl.tracker.nudge.WidgetMood.ANXIOUS, com.owl.tracker.nudge.WidgetMood.WORRIED, com.owl.tracker.nudge.WidgetMood.SAD, com.owl.tracker.nudge.WidgetMood.ANGRY) -> com.owl.tracker.ui.components.OwlSpot.SPENT
+            dash.investGoal <= 0 && dash.invested > 0 -> com.owl.tracker.ui.components.OwlSpot.INVEST
+            else -> com.owl.tracker.ui.components.OwlSpot.SPENT
+        }
+        com.owl.tracker.ui.components.HomeOwl(mood, investMood, spentLine, investLine, startAt, hasInvest,
+            onInvestLine = if (dash.investGoal <= 0) openInvestGoal else null)
+    }
+    com.owl.tracker.ui.theme.ClaySurface(RoundedCornerShape(36.dp), Modifier.fillMaxWidth().testTag("budget_hero"), elevation = 18.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (status == null) {
                 Column {
@@ -867,12 +918,6 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 Button(onClick = { vm.openSheet(Sheet.BudgetEdit(Schema.OVERALL)) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Set a monthly budget")) }
                 return@Column
             }
-            // 1.9.41: yearly (and 3- or 6-monthly) plans still to come this month are set aside from what's left
-            val billsPic by vm.billsPicture.collectAsStateWithLifecycle()
-            val aside = remember(billsPic, dash.period, dash.isCurrent) {
-                if (!dash.isCurrent) emptyList() else billsPic.dueBetween(vm.today(), dash.period.endExclusive).filter { it.big && it.counted }
-            }
-            val asidePaise = aside.sumOf { it.paise }
             // 1.9.55: what went into goals this month is used up from the budget too (it isn't spending)
             val usedUp = dash.spent + dash.setAside
             val used = if (dash.overall > 0) usedUp.toDouble() / dash.overall else 0.0
@@ -927,7 +972,7 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 if (showInvest || dash.isCurrent) Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                     InvestRing(dash.invested, dash.investGoal, peek, dash.period.start,
                         Modifier.clickable(onClickLabel = if (dash.investGoal > 0) tr("See your investments") else tr("Set a monthly invest goal")) {
-                            if (dash.investGoal > 0 || dash.invested > 0) onOpen(com.owl.tracker.core.Cat.INVESTMENTS) else vm.openSheet(Sheet.BudgetEdit(Schema.INVEST_GOAL))
+                            if (dash.investGoal > 0) onOpen(com.owl.tracker.core.Cat.INVESTMENTS) else openInvestGoal()
                         })
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Invested"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
@@ -940,9 +985,14 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                     }
                     val mm by vm.moneyMoves.collectAsStateWithLifecycle()
                     val months = if (dash.isCurrent) mm?.investMonths ?: 0 else 0
-                    Text(
+                    // 2.5: with no goal yet, the line sets one (Home's own way in; the eye takes the pencil's place once money's in)
+                    if (dash.investGoal <= 0) Text(
+                        tr("Set a monthly goal") + " ›", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = com.owl.tracker.ui.components.INVESTED, textAlign = TextAlign.Center,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = tr("Set a monthly invest goal")) { openInvestGoal() }
+                            .padding(horizontal = 6.dp, vertical = 3.dp).testTag("invest_line"),
+                    ) else Text(
                         when {
-                            dash.investGoal <= 0 -> tr("Set a monthly goal")
                             months >= 2 -> tr("{0} months in a row", months)
                             dash.invested >= dash.investGoal -> tr("Goal reached")
                             else -> tr("This month")
@@ -950,16 +1000,6 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                         style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center, modifier = Modifier.testTag("invest_line"),
                     )
                 }
-            }
-            // The nudge, in a percentage (never an amount): what's left to close the invest ring
-            if (dash.isCurrent && dash.investGoal > 0) {
-                val pct = (100 - dash.invested * 100 / dash.investGoal).toInt()
-                Text(
-                    if (pct > 0) tr("{0}% more closes your invest ring this month", pct) else tr("Invest ring closed for {0}", dash.label),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = com.owl.tracker.ui.components.INVESTED, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(com.owl.tracker.ui.components.INVESTED.copy(alpha = 0.10f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp).testTag("invest_nudge"),
-                )
             }
             if (asidePaise > 0 && dash.overall > 0) Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.bg(BudgetState.HEADS_UP)).padding(horizontal = 12.dp, vertical = 8.dp).testTag("set_aside"),
@@ -991,9 +1031,9 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(sc.bg(state.second)).padding(horizontal = 10.dp, vertical = 5.dp).testTag("budget_state"),
                     )
                     if (dash.setAside > 0) Text(
-                        tr("{0} to goals", Money.formatInr(dash.setAside)), color = com.owl.tracker.ui.components.INVESTED, maxLines = 1,
+                        tr("{0} to goals", Money.formatInr(dash.setAside)), color = com.owl.tracker.ui.components.GOALS, maxLines = 1,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(com.owl.tracker.ui.components.INVESTED.copy(alpha = 0.12f))
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(com.owl.tracker.ui.components.GOALS.copy(alpha = 0.12f))
                             .clickable(onClickLabel = tr("See your goals")) { vm.openGoals() }.padding(horizontal = 10.dp, vertical = 5.dp).testTag("goal_set_aside"),
                     )
                 }
@@ -1004,6 +1044,7 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
                 )
             }
         }
+    }
     }
 }
 
@@ -1035,10 +1076,10 @@ private fun LapRing(used: Double, pace: Float?, finished: Boolean, centre: Strin
             drawArc(track, 0f, 360f, false, tl, sz, style = Stroke(ow))
             val outer = (used.coerceIn(0.0, 1.0) * 360 * grow).toFloat()
             if (outer > 0f) drawArc(outerColor, -90f, outer, false, tl, sz, style = Stroke(ow, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            // 2.1: the goals' set-aside, the last part of what's used, in purple
+            // 2.1: the goals' set-aside, the last part of what's used (2.5: in teal, so purple only means investing)
             if (aside > 0 && used <= 1.0 && outer > 0f) {
                 val a = (aside.coerceAtMost(used) * 360 * grow).toFloat()
-                drawArc(com.owl.tracker.ui.components.INVESTED, -90f + outer - a, a, false, tl, sz, style = Stroke(ow))
+                drawArc(com.owl.tracker.ui.components.GOALS, -90f + outer - a, a, false, tl, sz, style = Stroke(ow))
             }
             if (used > 1) {
                 val iw = 11.dp.toPx()

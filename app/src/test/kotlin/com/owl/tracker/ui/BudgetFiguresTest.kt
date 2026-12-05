@@ -2,6 +2,7 @@ package com.owl.tracker.ui
 
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.owl.tracker.TestApp
@@ -72,7 +73,11 @@ class BudgetFiguresTest {
             waitForText("Invest goal saved")
             tapTag("tab_home")
             // The ₹10,000 SIP is half the goal: a percentage, never the amount
-            waitForText("50% more closes your invest ring this month")
+            // 2.5: the owl on the card says it, over the invest ring (a tap sends it there from the Spent ring)
+            val line = "50% there! 50% more closes your ring."
+            waitForTag("home_owl")
+            if (onAllNodesWithText(line).fetchSemanticsNodes().isEmpty()) tapTag("home_owl")
+            waitForText(line)
             onNodeWithTag("invest_amount", useUnmergedTree = true).assertTextEquals("₹••,•••")
         }
     }
