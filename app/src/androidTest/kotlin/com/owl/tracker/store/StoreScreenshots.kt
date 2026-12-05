@@ -640,7 +640,8 @@ class StoreScreenshots {
                 // 1.9.51: the two widgets drawn as the home screen would, in each sky, hidden and shown
                 val today = java.time.LocalDate.now()
                 val period = com.owl.tracker.core.BudgetMath.periodFor(today, 1)
-                fun snap(spent: Long, todaySpent: Long) = com.owl.tracker.nudge.MonthSnapshot(period, today, spent * 100, 135_000L * 100, todaySpent * 100, 2_181L * 100, 0, 0, emptyList(), null, false)
+                fun snap(spent: Long, todaySpent: Long) = com.owl.tracker.nudge.MonthSnapshot(period, today, spent * 100, 135_000L * 100, todaySpent * 100, 2_181L * 100, 0, 0, emptyList(), null, false,
+                    invested = 10_000L * 100, investGoal = 15_000L * 100)
                 val day = period.dayNumber(today).toDouble() / period.days
                 val states = listOf(
                     "sun" to snap((135_000 * (day - 0.05).coerceAtLeast(0.02)).toLong(), 0),
@@ -1325,6 +1326,8 @@ class StoreScreenshots {
         spent[Cat.SHOPPING]?.let { b[Cat.SHOPPING] = down(it * 0.8, 500) }
         spent[Cat.FOOD]?.let { b[Cat.FOOD] = up(it / 0.82, 500) }
         spent[Cat.TRANSPORT]?.let { b[Cat.TRANSPORT] = up(it / 0.5, 500) }
+        // 2.3: a monthly invest goal, so Home's invest ring has something to fill
+        b[Schema.INVEST_GOAL] = 15_000_00L
         Log.i(TAG, "Month so far ${spent.mapValues { it.value.toLong() }}; budgets ${b.mapValues { it.value / 100 }}")
         b
     }
