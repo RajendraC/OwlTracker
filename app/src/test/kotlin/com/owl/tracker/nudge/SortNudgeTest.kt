@@ -62,9 +62,9 @@ class SortNudgeTest {
         val titles = nm.allNotifications.map { it.extras.getCharSequence("android.title").toString() }
         val st = runBlocking { app.container.repo.settings() }
         val why = "added=$added ids $before→$after fresh=$fresh onboarded=${st.onboarded} sms=${st.smsEnabled} last=${st.lastSmsTimestamp} now=${TEST_CLOCK.millis()} allowed=${Nudges.allowed(app)} titles=$titles"
-        assertTrue(why, titles.any { it.startsWith("KUMAR TRADERS") && it.endsWith("which category?") })
-        assertTrue(why, titles.none { it.startsWith("SWIGGY") && it.endsWith("which category?") })
-        val ask = nm.allNotifications.first { it.extras.getCharSequence("android.title").toString().startsWith("KUMAR TRADERS") }
+        assertTrue(why, titles.any { it.startsWith("Kumar Traders") && it.endsWith("which category?") })
+        assertTrue(why, titles.none { it.startsWith("Swiggy") && it.endsWith("which category?") })
+        val ask = nm.allNotifications.first { it.extras.getCharSequence("android.title").toString().startsWith("Kumar Traders") }
         // Two likely categories and More…
         assertEquals(3, ask.actions.size)
         assertEquals("More…", ask.actions.last().title.toString())
