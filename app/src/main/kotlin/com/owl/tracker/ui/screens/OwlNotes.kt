@@ -63,6 +63,9 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
         val at = ((scroll.value + step / 2) / step).toInt().coerceIn(0, notes.size - 1)
         // Let go of a swipe: it settles on a note (the next one with a quick flick). Only a finger's swipe snaps, so a
         // note scrolled to on purpose (TalkBack, tests) stays where it was brought
+        // 2.5 fix (the user, 5 Dec: the first note snapped back on every swipe): the notes arrive one by one as Home
+        // loads, so the fling reads the current count, not the one there was when it was first made (often just one)
+        val count = androidx.compose.runtime.rememberUpdatedState(notes.size)
         val fling = androidx.compose.runtime.remember(scroll, step) {
             object : androidx.compose.foundation.gestures.FlingBehavior {
                 override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
@@ -71,7 +74,7 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
                         initialVelocity > 600f -> kotlin.math.floor(here) + 1
                         initialVelocity < -600f -> kotlin.math.ceil(here) - 1
                         else -> Math.round(here).toFloat()
-                    }.coerceIn(0f, (notes.size - 1).toFloat())
+                    }.coerceIn(0f, (count.value - 1).toFloat())
                     val delta = (page * step).coerceAtMost(scroll.maxValue.toFloat()) - scroll.value
                     var done = 0f
                     androidx.compose.animation.core.animate(0f, delta, initialVelocity) { v, _ -> scrollBy(v - done); done = v }
