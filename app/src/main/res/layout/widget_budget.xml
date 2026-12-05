@@ -43,18 +43,18 @@
         </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:layout_marginStart="8dp" android:layout_marginEnd="40dp" android:orientation="vertical">
-            <TextView android:id="@+id/widget_label" android:layout_width="match_parent" android:layout_height="17dp"
+            <TextView android:id="@+id/widget_label" android:layout_width="match_parent" android:layout_height="16dp"
                 android:textColor="#FF3A1C0C" android:alpha="0.85" android:textSize="12sp" android:textStyle="bold" android:maxLines="1"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="0.5sp" />
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="0.5sp" />
             <TextView android:id="@+id/widget_spent" android:layout_width="match_parent" android:layout_height="32dp"
                 android:textColor="#FF2B1A10" android:textSize="23sp" android:textStyle="bold" android:fontFamily="serif" android:maxLines="1"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp" android:autoSizeMaxTextSize="23sp" android:autoSizeStepGranularity="1sp" />
-            <TextView android:id="@+id/widget_left" android:layout_width="match_parent" android:layout_height="17dp"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="23sp" android:autoSizeStepGranularity="1sp" />
+            <TextView android:id="@+id/widget_left" android:layout_width="match_parent" android:layout_height="16dp"
                 android:textColor="#FF3A1C0C" android:alpha="0.85" android:textSize="12sp" android:maxLines="1"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="0.5sp" />
-            <TextView android:id="@+id/widget_invest" android:layout_width="match_parent" android:layout_height="17dp"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="0.5sp" />
+            <TextView android:id="@+id/widget_invest" android:layout_width="match_parent" android:layout_height="16dp"
                 android:textColor="#FF5B3FB8" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:visibility="gone"
-                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="0.5sp" />
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="0.5sp" />
             <TextView android:id="@+id/widget_say" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginTop="6dp" android:background="@drawable/widget_bubble"
                 android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="5dp" android:paddingBottom="5dp"

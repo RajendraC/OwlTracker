@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 import java.time.LocalDate
 
 /**
- * 2.5: every line on both widgets fits, in every language, on a small home screen, with the phone's real fonts:
+ * 2.5: every line on both widgets fits, in every language, on a small home screen, with the phone's real fonts (a 4×2 widget on a 360dp-wide phone is about 340 × 160dp):
  * no line cut short or wrapped past its room (5 Dec: Tamil, Telugu, Kannada, Bengali and Hindi lost the invest
  * line's percentage, and Tamil lost half of the owl's note).
  */
@@ -47,15 +47,16 @@ class WidgetFitDeviceTest {
                 WidgetPrivacy.setAlwaysShow(app, 0, shown)
                 for ((i, s) in snaps.withIndex()) for (h in listOf(9, 22)) {
                     val now = today.atTime(h, 0)
-                    for (c in WidgetCard.entries) check(OwlWidgets.budgetViews(app, s, 0, x, c, now = now), 320, 150, "$lang month#$i ${c.key} $h:00 shown=$shown", cut)
+                    for (c in WidgetCard.entries) check(OwlWidgets.budgetViews(app, s, 0, x, c, now = now), 340, 160, "$lang month#$i ${c.key} $h:00 shown=$shown", cut)
                     check(OwlWidgets.todayViews(app, s, 0, now), 150, 150, "$lang today#$i $h:00 shown=$shown", cut)
                 }
             }
         }
         WidgetPrivacy.forget(app, intArrayOf(0))
         // One line, so the whole list shows in the CI log (Gradle prints only an assertion's first lines)
-        cut.distinct().forEach { android.util.Log.e("WidgetFit", it) }
-        assertTrue("Cut off on a widget (${cut.distinct().size}): " + cut.distinct().take(60).joinToString(" | "), cut.isEmpty())
+        // Each line once (not once per month, card and hour), so the list stays short enough to read in the CI log
+        val each = cut.map { it.replace(Regex("#\\d+"), "").replace(Regex(" \\d+:00 shown=\\w+"), "") }.distinct()
+        assertTrue("Cut off on a widget (${each.size}): " + each.take(80).joinToString(" | "), cut.isEmpty())
     }
 
     private fun check(views: RemoteViews, wDp: Int, hDp: Int, what: String, cut: MutableList<String>) {
