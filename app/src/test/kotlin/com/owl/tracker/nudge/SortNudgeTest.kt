@@ -7,6 +7,7 @@ import com.owl.tracker.TestApp
 import com.owl.tracker.core.SmsMessage
 import com.owl.tracker.sampleInbox
 import com.owl.tracker.ui.MainActivity
+import com.owl.tracker.ui.passSetupSteps
 import com.owl.tracker.ui.setMonthlyTotal
 import com.owl.tracker.ui.tapTag
 import com.owl.tracker.ui.waitForTag
@@ -73,7 +74,7 @@ class SortNudgeTest {
 
     private fun onboard() = with(compose) {
         tapTag("get_started"); tapTag("allow_sms"); waitForTag("import_all"); tapTag("import_all"); tapTag("import_continue")
-        setMonthlyTotal("20000"); tapTag("save_budget"); com.owl.tracker.ui.passSetupSteps(); waitForTag("budget_hero")
+        setMonthlyTotal("20000"); tapTag("save_budget"); passSetupSteps(); waitForTag("budget_hero")
     }
 
     /** 2.9: one the app picked up itself (no notification then) is asked about in the owl's notes on Home. */
