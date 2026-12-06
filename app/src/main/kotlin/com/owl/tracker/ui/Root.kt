@@ -172,6 +172,8 @@ private fun RootContent(vm: AppViewModel, platform: Platform) {
                 Screen.IMPORT_REVIEW -> ImportReviewScreen(vm)
                 Screen.IMPORTING -> ImportingScreen(vm)
                 Screen.BUDGET_SETUP -> BudgetSetupScreen(vm)
+                Screen.NUDGES_SETUP -> com.owl.tracker.ui.screens.NudgesSetupScreen(vm)
+                Screen.READY -> com.owl.tracker.ui.screens.ReadyScreen(vm, platform)
                 Screen.HOME -> HomeScreen(vm)
                 Screen.ACTIVITY -> ActivityScreen(vm)
                 Screen.BUDGETS -> BudgetsScreen(vm)

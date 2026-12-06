@@ -151,7 +151,16 @@ class StoreScreenshots {
             }
             typeInto("budget_input", (budgets.getValue(Schema.OVERALL) / 100).toString())
             shot("06c_budget_one_total")
+            // 2.8: the welcome's last steps (the owl's bell on Android 13+, then the tijori) show only with offers on
+            com.owl.tracker.ui.AppViewModel.homeOffersOn = true
             tapTag("save_budget")
+            runCatching {
+                compose.waitUntil(15_000) { exists(hasTestTag("setup_nudges_later")) || exists(hasTestTag("ready_home")) }
+                if (exists(hasTestTag("setup_nudges_later"))) { Thread.sleep(800); shot("06d_setup_bell"); tapTag("setup_nudges_later") }
+                compose.waitUntil(15_000) { exists(hasTestTag("ready_home")) }
+                Thread.sleep(800); shot("06e_setup_ready"); tapTag("ready_home")
+            }.onFailure { Log.w(TAG, "Setup steps: not shown", it) }
+            com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             runBlocking { budgets.filterKeys { it != Schema.OVERALL }.forEach { (k, v) -> app.container.repo.setBudget(k, v) } }
 
             waitForTag("budget_hero", 30_000)

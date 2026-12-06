@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.8" to listOf(
+            Item(tr("A warmer welcome from the owl"), tr("New here? The owl now greets you at a doorway lit with diyas and explains each permission in plain words: what it reads, what it never opens, and why Android's SMS prompt says \"send\". A rangoli fills in as you set up, and you finish at your own tijori.")),
+        ),
         "2.7" to listOf(
             Item(tr("One owl, on its branch"), tr("Home has one owl now, sitting on a branch above your budget card. Its face shows how the month is going, and it stays quiet unless you ask: tap the … to hear its one thing, or tap the owl to ask how you're doing, what you can spend today, where most went, or what's due soon. Tap the month at the top to jump to another one.")),
             Item(tr("A morning check-in, if you'd like one"), tr("Turn it on in Settings → Owl nudges: once a day the owl asks how you feel about money and answers with one easy step. Skip it any time.")),

@@ -95,7 +95,7 @@ data class Recap(
 )
 
 enum class Screen(val tab: Tab? = null) {
-    WELCOME, DISCLOSURE, IMPORT_FILTERS, IMPORT_REVIEW, IMPORTING, BUDGET_SETUP,
+    WELCOME, DISCLOSURE, IMPORT_FILTERS, IMPORT_REVIEW, IMPORTING, BUDGET_SETUP, NUDGES_SETUP, READY,
     HOME(Tab.HOME), ACTIVITY(Tab.ACTIVITY), BUDGETS(Tab.BUDGETS), MORE(Tab.MORE),
     TOOLS, MANDATES, CATEGORIES, SETTINGS, INSIGHTS, PRIVACY, DB_ERROR, UNLOCK, BACKUP, RULES, ADJUST_BUDGETS, STREAKS, BILLS, GOALS, EVENTS, EVENT, HOUSEHOLD,
 }
@@ -1230,8 +1230,24 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         writeBudgets(values)
         repo.updateSettings { it.copy(onboarded = true) }
         history.clear()
-        _screen.value = Screen.HOME
+        _screen.value = afterBudgetSetup()
     }
+
+    /**
+     * 2.8: after the budget, the welcome's last two steps: the owl's bell (Android 13+, while notifications aren't
+     * allowed) and "Your tijori is ready". Off under tests unless turned on (they go straight to Home).
+     */
+    private fun afterBudgetSetup(): Screen = when {
+        !homeOffersOn -> Screen.HOME
+        android.os.Build.VERSION.SDK_INT >= 33 && !com.owl.tracker.nudge.Nudges.allowed(c.context) && !nudgePrefs.getBoolean("ask_done", false) -> Screen.NUDGES_SETUP
+        else -> Screen.READY
+    }
+
+    /** The bell step answered (either way): Home won't ask again; on to the last step. */
+    fun nudgesSetupDone() { nudgeAskDone(); _screen.value = Screen.READY }
+
+    /** The last step of the welcome: on to Home. */
+    fun setupDone() { history.clear(); _screen.value = Screen.HOME }
 
     /** Budgets → Adjust budgets: the same, then back to Budgets. */
     fun saveBudgets(values: Map<String, Long>) = viewModelScope.launch {
@@ -2004,7 +2020,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         repo.setBudget(Schema.OVERALL, budgetPaise)
         repo.updateSettings { it.copy(onboarded = true) }
         history.clear()
-        _screen.value = Screen.HOME
+        _screen.value = afterBudgetSetup()
     }
 
     // ---------------- transactions ----------------

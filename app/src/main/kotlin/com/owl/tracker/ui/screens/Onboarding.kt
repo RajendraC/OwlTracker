@@ -59,36 +59,108 @@ import com.owl.tracker.ui.components.InfoNote
 import com.owl.tracker.ui.components.Panel
 import com.owl.tracker.ui.theme.Ic
 import com.owl.tracker.core.Money
+import com.owl.tracker.ui.components.drawDiya
+
+/** 2.8: the welcome's own light, warm look (the same in dark mode, so the festive colours always read). */
+@Composable
+private fun FestivePage(scroll: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit, bottom: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val F = com.owl.tracker.ui.components.Festive
+    val scheme = MaterialTheme.colorScheme.copy(
+        background = F.Cream, onBackground = F.Ink, surface = F.Cream, onSurface = F.Ink, onSurfaceVariant = F.Soft,
+        primary = F.Button, onPrimary = Color.White, primaryContainer = Color(0xFFFFE3C2), onPrimaryContainer = F.Ink,
+        outline = F.Faint, surfaceVariant = Color(0xFFFFEEDA),
+    )
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        androidx.compose.material3.Surface(color = F.Cream, contentColor = F.Ink, modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to F.Dawn, 0.28f to F.Cream))) {
+                com.owl.tracker.ui.components.Toran()
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp), content = scroll,
+                )
+                Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally, content = bottom)
+            }
+        }
+    }
+}
+
+/** The rangoli that fills in as setup goes on, with "Step n of 4" under it. */
+@Composable
+private fun SetupProgress(done: Int, label: String? = tr("Step {0} of {1}", done, 4)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("setup_progress_$done"), horizontalAlignment = Alignment.CenterHorizontally) {
+        com.owl.tracker.ui.components.RangoliProgress(done)
+        if (label != null) Text(label, style = MaterialTheme.typography.labelMedium, color = com.owl.tracker.ui.components.Festive.Soft)
+    }
+}
+
+@Composable
+private fun FestiveButton(text: String, tag: String, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = com.owl.tracker.ui.components.Festive.Button, contentColor = Color.White)) {
+        Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun FestiveLink(text: String, tag: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
+        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = com.owl.tracker.ui.components.Festive.Button)) {
+        Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** A white card with a drawn picture on the left: how the owl explains each thing. */
+@Composable
+private fun OwlFact(title: String, body: String, titleColor: Color, picture: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 2.dp, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            picture()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = com.owl.tracker.ui.components.Festive.Soft)
+            }
+        }
+    }
+}
+
+/** The owl with something to say beside it. */
+@Composable
+private fun OwlSays(text: String, mood: com.owl.tracker.nudge.WidgetMood = com.owl.tracker.nudge.WidgetMood.CALM, tag: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        com.owl.tracker.ui.components.FramedOwl(mood, Modifier.size(78.dp, 86.dp))
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = Color.White, shadowElevation = 3.dp, modifier = Modifier.weight(1f).then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
+            Text(text, style = MaterialTheme.typography.titleSmall, color = Color(0xFF5A2F14), modifier = Modifier.padding(14.dp))
+        }
+    }
+}
 
 @Composable
 fun WelcomeScreen(vm: AppViewModel) {
-    // Get started stays in view at the bottom: with seven languages the page is taller than small phones
-    Column(Modifier.fillMaxSize()) {
-    Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        com.owl.tracker.ui.components.OwlBadge(size = 72.dp)
+    val F = com.owl.tracker.ui.components.Festive
+    FestivePage(scroll = {
+        // The owl arrives at a doorway with lamps lit and footprints stepping in
+        Box(Modifier.fillMaxWidth().height(200.dp).testTag("welcome_door"), contentAlignment = Alignment.TopCenter) {
+            com.owl.tracker.ui.components.Doorway(Modifier.fillMaxSize())
+            com.owl.tracker.ui.components.FramedOwl(com.owl.tracker.nudge.WidgetMood.HAPPY, Modifier.padding(top = 34.dp).size(96.dp, 106.dp))
+        }
         // Language first, in each language's own script
         LanguageChoice(vm)
-        Text(tr("Your spending, sorted from your bank SMS"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(tr("Shubh aarambh"), style = MaterialTheme.typography.titleLarge, color = F.Kumkum)
+            Text(tr("Welcome home"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        }
         Text(
-            tr("Owl Tracker turns bank, card and UPI alerts into a monthly dashboard, without sending anything anywhere."),
-            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            tr("In many Indian homes the owl travels with Lakshmi and watches over the family's wealth. I'll watch over yours: quietly, and only on this phone."),
+            style = MaterialTheme.typography.bodyLarge, color = F.Soft,
         )
         Promise(Ic.message, tr("Reads only bank, card and UPI SMS"), tr("OTPs and personal messages are ignored"))
         Promise(Ic.noNet, tr("No internet permission"), tr("Your data cannot leave this phone"))
         Promise(Ic.lock, tr("Encrypted and lockable"), tr("Stored with a key held in your phone's secure hardware"))
-    }
-    Column(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(onClick = { vm.go(com.owl.tracker.ui.Screen.DISCLOSURE) }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("get_started")) {
-            Text(tr("Get started"))
-        }
-        androidx.compose.material3.TextButton(onClick = { vm.openBackup() }, modifier = Modifier.fillMaxWidth().testTag("welcome_restore")) {
-            Text(tr("Moving from another phone? Restore from a backup"))
-        }
-    }
-    }
+    }, bottom = {
+        SetupProgress(0, label = null)
+        FestiveButton(tr("Get started"), "get_started") { vm.go(com.owl.tracker.ui.Screen.DISCLOSURE) }
+        FestiveLink(tr("Moving from another phone? Restore from a backup"), "welcome_restore") { vm.openBackup() }
+    })
 }
 
 /**
@@ -141,66 +213,137 @@ private fun Promise(icon: ImageVector, title: String, body: String) {
 
 /**
  * Prominent disclosure required by Google Play before the system SMS prompt. Declining is a first-class
- * choice: the app works in manual mode.
+ * choice: the app works in manual mode. 2.8: the owl explains, with what it reads, what stays sealed and
+ * where it all stays, and warns that Android's own prompt says "send and view".
  */
 @Composable
 fun DisclosureScreen(vm: AppViewModel, platform: Platform) {
+    val F = com.owl.tracker.ui.components.Festive
     var denied by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.onSmsPermission(true) else denied = true
     }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        IconTile(Ic.message, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer, 56.dp)
-        Text(tr("Read your bank SMS to track spending?"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        Text(
-            tr("Owl Tracker reads messages from banks, cards and UPI apps to find your transactions. ") +
-                tr("Everything is processed on this phone and never leaves it. The app has no internet access."),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Panel {
-            Fact(tr("WHAT WE READ"), tr("Debit and credit alerts from bank, card and wallet senders such as VM-HDFCBK-S"))
-            Fact(tr("WHAT WE IGNORE"), tr("OTPs, offers, reminders, and every message from a person"))
-            Fact(tr("WHAT WE KEEP"), tr("Only the transactions you choose, encrypted on this phone"))
+    FestivePage(scroll = {
+        OwlSays(tr("May I read your bank messages? Here's exactly what I do with them."), tag = "sms_owl")
+        Text(tr("Read your bank SMS to track spending?"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        OwlFact(tr("I read"), tr("Debit and credit alerts from bank, card and wallet senders such as VM-HDFCBK-S"), F.Green, { com.owl.tracker.ui.components.Kalash() })
+        OwlFact(tr("I never open"), tr("OTPs, offers, reminders, and every message from a person"), F.Kumkum, { com.owl.tracker.ui.components.SealedLetter() })
+        OwlFact(tr("It stays home"), tr("Only the transactions you choose, encrypted on this phone. The app has no internet access."), F.Button, { com.owl.tracker.ui.components.Tijori() })
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFFFEEDA), modifier = Modifier.fillMaxWidth().testTag("sms_wording")) {
+            Text(
+                tr("Android will ask to let Owl Tracker \"send and view SMS messages\". That's its name for every SMS permission: I never send a message."),
+                style = MaterialTheme.typography.bodyMedium, color = F.Button, modifier = Modifier.padding(14.dp),
+            )
         }
         if (denied) {
-            Panel {
-                Text(tr("SMS access wasn't allowed"), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    tr("If Android no longer shows the prompt, allow SMS in the app's settings: Permissions → SMS → Allow. ") +
-                        tr("On some phones you first need ⋮ → Allow restricted settings."),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Gap(8.dp)
-                OutlinedButton(onClick = { platform.openAppSettings() }) { Text(tr("Open app settings")) }
+            androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth().testTag("sms_denied")) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.owl.tracker.ui.components.FramedOwl(com.owl.tracker.nudge.WidgetMood.CALM, Modifier.size(48.dp, 53.dp))
+                        Text(tr("That's alright"), style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(tr("Add expenses with + and I'll still keep the month for you. If you change your mind, it's one switch in Settings."), style = MaterialTheme.typography.bodyMedium, color = F.Soft)
+                    Text(
+                        tr("If Android no longer shows the prompt, allow SMS in the app's settings: Permissions → SMS → Allow. ") +
+                            tr("On some phones you first need ⋮ → Allow restricted settings."),
+                        style = MaterialTheme.typography.bodySmall, color = F.Soft,
+                    )
+                    OutlinedButton(onClick = { platform.openAppSettings() }) { Text(tr("Open app settings")) }
+                }
             }
         }
-        Gap(8.dp)
-        Button(
-            onClick = {
-                if (vm.smsPermissionGranted()) vm.onSmsPermission(true)
-                else { launcher.launch(Manifest.permission.READ_SMS) }
-            },
-            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("allow_sms"),
-        ) { Text(tr("Allow SMS access")) }
-        TextButton(onClick = { vm.chooseManualMode() }, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("not_now")) {
-            Text(tr("Not now, add expenses manually"))
+    }, bottom = {
+        SetupProgress(1)
+        FestiveButton(tr("Allow SMS access"), "allow_sms") {
+            if (vm.smsPermissionGranted()) vm.onSmsPermission(true) else launcher.launch(Manifest.permission.READ_SMS)
         }
-        TextButton(onClick = { vm.startSampleImport() }, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("try_sample")) {
-            Text(tr("Explore with sample data first"))
-        }
-    }
+        FestiveLink(tr("Not now, add expenses manually"), "not_now") { vm.chooseManualMode() }
+        FestiveLink(tr("Explore with sample data first"), "try_sample") { vm.startSampleImport() }
+    })
 }
 
+/** 2.8, step 3 (Android 13+): the owl's bell, and what it rings for, before Android asks about notifications. */
 @Composable
-private fun Fact(label: String, text: String) {
-    Column(Modifier.padding(vertical = 6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
+fun NudgesSetupScreen(vm: AppViewModel) {
+    val F = com.owl.tracker.ui.components.Festive
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.nudgesSetupDone() }
+    FestivePage(scroll = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+            com.owl.tracker.ui.components.FramedOwl(com.owl.tracker.nudge.WidgetMood.HAPPY, Modifier.size(96.dp, 106.dp))
+            com.owl.tracker.ui.components.TempleBell(Modifier.padding(start = 12.dp, bottom = 30.dp), size = 64.dp, rope = true)
+        }
+        Text(tr("I'll ring only when it matters"), style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { heading() })
+        val bell: @Composable () -> Unit = { com.owl.tracker.ui.components.TempleBell(size = 36.dp) }
+        OwlFact(tr("Bills"), tr("A heads-up before a bill or AutoPay is due"), F.Ink, bell)
+        OwlFact(tr("Sort it now"), tr("A new payment I couldn't place, with quick choices"), F.Ink, bell)
+        OwlFact(tr("Your budget"), tr("A heads-up at 80%, and your week on Sundays"), F.Ink, bell)
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFFFEEDA), modifier = Modifier.fillMaxWidth()) {
+            Text(tr("No ads, ever. Each kind has its own switch in Settings."), style = MaterialTheme.typography.bodyMedium, color = F.Button,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(14.dp))
+        }
+    }, bottom = {
+        SetupProgress(3)
+        FestiveButton(tr("Allow nudges"), "setup_nudges_allow") {
+            if (android.os.Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.nudgesSetupDone()
+        }
+        FestiveLink(tr("Not now"), "setup_nudges_later") { vm.nudgesSetupDone() }
+    })
 }
+
+/** 2.8, the last step: the rangoli is complete and the tijori is ready, with app lock one switch away. */
+@Composable
+fun ReadyScreen(vm: AppViewModel, platform: Platform) {
+    val F = com.owl.tracker.ui.components.Festive
+    val budgets by vm.budgets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    androidx.activity.compose.BackHandler { vm.setupDone() }
+    FestivePage(scroll = {
+        Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.BottomCenter) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val u = 1.dp.toPx()
+                drawDiya(androidx.compose.ui.geometry.Offset(size.width / 2 - 140 * u, size.height - 24 * u), 0.7f * u)
+                drawDiya(androidx.compose.ui.geometry.Offset(size.width / 2 + 104 * u, size.height - 24 * u), 0.7f * u)
+            }
+            Box(contentAlignment = Alignment.TopCenter) {
+                com.owl.tracker.ui.components.Tijori(Modifier.padding(top = 92.dp), size = 140.dp)
+                Text(tr("Shubh labh"), style = MaterialTheme.typography.titleMedium, color = F.Brass2, modifier = Modifier.padding(top = 112.dp))
+                com.owl.tracker.ui.components.FramedOwl(com.owl.tracker.nudge.WidgetMood.PROUD, Modifier.size(90.dp, 100.dp))
+            }
+        }
+        com.owl.tracker.ui.components.RangoliProgress(4, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("setup_progress_4"), width = 220.dp)
+        Text(tr("Your tijori is ready"), style = MaterialTheme.typography.headlineMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { heading() })
+        val total = budgets[com.owl.tracker.data.Schema.OVERALL]
+        Text(
+            if (total != null && total > 0) tr("Your budget is set: {0} a month. I'll keep watch from my branch on Home.", Money.formatInr(total))
+            else tr("I'll keep watch from my branch on Home."),
+            style = MaterialTheme.typography.bodyLarge, color = F.Soft, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        )
+        if (platform.canUseDeviceLock()) {
+            androidx.compose.material3.Surface(shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Lock it like a tijori"), style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Fingerprint, face or screen lock to open"), style = MaterialTheme.typography.bodyMedium, color = F.Soft)
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = settings?.appLock == true,
+                        onCheckedChange = { on ->
+                            if (on) platform.authenticate(tr("Turn on app lock"), tr("Confirm it's you"), onSuccess = { vm.setAppLock(true) }, onFail = { msg -> vm.messages.tryEmit(com.owl.tracker.ui.UiMessage(msg)) })
+                            else vm.setAppLock(false)
+                        },
+                        modifier = Modifier.testTag("ready_lock"),
+                    )
+                }
+            }
+        }
+    }, bottom = {
+        Text(tr("All set"), style = MaterialTheme.typography.labelMedium, color = F.Soft)
+        FestiveButton(tr("Go to Home"), "ready_home") { vm.setupDone() }
+    })
+}
+
 
 @Composable
 fun BudgetSetupScreen(vm: AppViewModel) {
@@ -208,11 +351,16 @@ fun BudgetSetupScreen(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var oneTotal by rememberSaveable { mutableStateOf(false) }
     val h = hist
+    Column(Modifier.fillMaxSize()) {
+    if (settings?.onboarded == false) Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { SetupProgress(2) }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
     when {
         // A moment while the months are added up
         h == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
         h.hasData && !oneTotal -> BudgetSlidersSetup(vm, h, onOneTotal = { oneTotal = true })
         else -> OneTotalSetup(vm, settings?.smsEnabled == false, h.takeIf { it.hasData }, onByCategory = { oneTotal = false })
+    }
+    }
     }
 }
 

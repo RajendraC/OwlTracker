@@ -137,3 +137,15 @@ fun ComposeTestRule.textProblems(): List<String> {
     }
     return found.distinct()
 }
+
+/** 2.8: with Home offers on, setup ends with the owl's bell (Android 13+) and "Your tijori is ready": step past both. */
+fun ComposeTestRule.passSetupSteps() {
+    waitUntil(10_000) {
+        onAllNodes(hasTestTag("setup_nudges_later")).fetchSemanticsNodes().isNotEmpty() ||
+            onAllNodes(hasTestTag("ready_home")).fetchSemanticsNodes().isNotEmpty() ||
+            onAllNodes(hasTestTag("budget_hero")).fetchSemanticsNodes().isNotEmpty()
+    }
+    if (onAllNodes(hasTestTag("setup_nudges_later")).fetchSemanticsNodes().isNotEmpty()) tapTag("setup_nudges_later")
+    waitUntil(10_000) { onAllNodes(hasTestTag("ready_home")).fetchSemanticsNodes().isNotEmpty() || onAllNodes(hasTestTag("budget_hero")).fetchSemanticsNodes().isNotEmpty() }
+    if (onAllNodes(hasTestTag("ready_home")).fetchSemanticsNodes().isNotEmpty()) tapTag("ready_home")
+}

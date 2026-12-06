@@ -43,6 +43,7 @@ class SalaryDayFlowTest {
             tapTag("import_continue")
             setMonthlyTotal("50000")
             tapTag("save_budget")
+            passSetupSteps()
             waitForTag("budget_hero")
             runOnUiThread { vm.saveGoal(null, "Goa trip", "🏖️", 50_000_00, null) }
             waitUntil(5_000) { vm.goals.value.isNotEmpty() }

@@ -71,6 +71,15 @@ private fun FrameOwl(frames: IntArray, ms: IntArray, play: Boolean, modifier: Mo
     Image(painterResource(frames[i.coerceIn(0, frames.size - 1)]), contentDescription = null, modifier = modifier)
 }
 
+/** The mood owl from the widget's frames, playing unless animations are off (or under test). Used by the welcome. */
+@Composable
+fun FramedOwl(mood: WidgetMood, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f || !com.owl.tracker.ui.AppViewModel.greetingsOn }
+    val (frames, ms) = framesOf(mood)
+    FrameOwl(frames, ms, play = !still, modifier = modifier)
+}
+
 /**
  * 2.7: the optional morning check-in (off unless turned on in Settings → Owl nudges). Once a day the owl asks how the
  * person feels about money; an answer or a "Not today" puts it away until tomorrow. Kept on the phone only.
