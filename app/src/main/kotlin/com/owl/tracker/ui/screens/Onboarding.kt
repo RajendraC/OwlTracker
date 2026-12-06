@@ -143,12 +143,12 @@ fun WelcomeScreen(vm: AppViewModel) {
             com.owl.tracker.ui.components.Doorway(Modifier.fillMaxSize())
             com.owl.tracker.ui.components.FramedOwl(com.owl.tracker.nudge.WidgetMood.HAPPY, Modifier.padding(top = 34.dp).size(96.dp, 106.dp))
         }
-        // Language first, in each language's own script
-        LanguageChoice(vm)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(tr("Shubh aarambh"), style = MaterialTheme.typography.titleLarge, color = F.Kumkum)
             Text(tr("Welcome home"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
         }
+        // The languages next, each in its own script, so anyone can find theirs before the rest
+        LanguageChoice(vm)
         Text(
             tr("In many Indian homes the owl travels with Lakshmi and watches over the family's wealth. I'll watch over yours: quietly, and only on this phone."),
             style = MaterialTheme.typography.bodyLarge, color = F.Soft,
