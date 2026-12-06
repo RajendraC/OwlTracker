@@ -115,9 +115,14 @@ jobs:
           shopt -s nullglob
           files=(store-screens/* logs/*)
           [ ${#files[@]} -gt 0 ] || { echo "Nothing to publish"; exit 0; }
-          gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
-            --title "Raw emulator captures ($TAG)" \
-            --notes "Raw emulator captures from run $GITHUB_RUN_ID. Made-up demo data. Not an app release." \
-            "${files[@]}" \
-            || gh release upload "$TAG" --clobber "${files[@]}"   # the old one couldn't be deleted (3 Dec): replace its files
+          # One zip per run: hundreds of single uploads trip GitHub's secondary rate limit when several runs finish together
+          zip -qr captures.zip "${files[@]}"
+          for try in 1 2 3 4; do
+            gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "Raw emulator captures ($TAG)" \
+              --notes "Raw emulator captures from run $GITHUB_RUN_ID, in captures.zip. Made-up demo data. Not an app release." \
+              captures.zip && exit 0
+            echo "Upload failed (try $try); waiting"; sleep $((try * 90))
+          done
+          exit 1
