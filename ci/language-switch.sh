@@ -68,9 +68,9 @@ src=open('app/src/main/kotlin/com/owl/tracker/i18n/I18n.kt',encoding='utf-8').re
 langs=re.findall(r'Language\("(\w+)", "([^"]+)", "[^"]+"\)',src)
 order=[l for l in langs if l[0]!='en']+[l for l in langs if l[0]=='en']
 for code,name in order:
-    head='Your spending, sorted from your bank SMS'
+    head='Welcome home'  # 2.8: the welcome's title, under the doorway
     t=head if code=='en' else json.load(open(f'app/src/main/assets/i18n/{code}.json',encoding='utf-8'))[head]
-    start=t.split(',')[0][:12]  # the welcome headline's first words: always on screen, unlike the button on small phones
+    start=t.split(',')[0][:12]  # the welcome's title: on screen without scrolling, unlike the button on small phones
     print(f'{code}|{name}|{start}')
 EOF
 )
