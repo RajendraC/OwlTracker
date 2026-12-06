@@ -46,8 +46,11 @@ object Cat {
     const val METRO = "metro"
     const val FUEL = "fuel"
 
-    /** Car & Bike: tolls, FASTag, parking, service. */
+    /** Car & Bike: parking, service, tyres (tolls have their own category since 2.10). */
     const val CAR_BIKE = "car_bike"
+
+    /** Tolls & FASTag: FASTag recharges, toll plazas, the NHAI annual pass (2.10). */
+    const val TOLLS = "tolls"
 
     // Kids
     const val KIDS_EDUCATION = "kids_education"
@@ -129,7 +132,7 @@ object CategoryGroups {
     val GROUPS: List<String> = listOf(Cat.TRANSPORT, Cat.SHOPPING, Cat.FOOD, Cat.KIDS, Cat.BILLS, Cat.HEALTH, Cat.FUN, Cat.GIVING)
 
     val CHILDREN: Map<String, List<String>> = mapOf(
-        Cat.TRANSPORT to listOf(Cat.CABS, Cat.COMMUTE, Cat.METRO, Cat.FUEL, Cat.CAR_BIKE),
+        Cat.TRANSPORT to listOf(Cat.CABS, Cat.COMMUTE, Cat.METRO, Cat.FUEL, Cat.TOLLS, Cat.CAR_BIKE),
         Cat.SHOPPING to listOf(Cat.FASHION, Cat.ELECTRONICS, Cat.FURNITURE, Cat.BEAUTY, Cat.JEWELLERY),
         Cat.FOOD to listOf(Cat.FOOD_DELIVERY, Cat.DINING, Cat.GROCERIES),
         Cat.KIDS to listOf(Cat.BABY, Cat.DAYCARE, Cat.KIDS_EDUCATION, Cat.KIDS_ACTIVITIES, Cat.KIDS_HEALTH, Cat.KIDS_TOYS, Cat.KIDS_CARE),
@@ -365,8 +368,8 @@ object MerchantRegistry {
         outlet("jiobp", "Jio-bp", null, Cat.FUEL, "jio-bp", "jio bp", "jiobp", "reliance bp"),
         outlet("nayara", "Nayara", null, Cat.FUEL, "nayara", "essar petrol", "essar oil"),
         // Tolls: the NHAI annual pass, then any FASTag payment or toll plaza (which plaza is kept)
-        m("rajmargyatra", "Rajmargyatra", "com.nhai.rajmargyatra", Cat.CAR_BIKE, "rajmargyatra"),
-        outlet("fastag", "FASTag", "com.fastaguser", Cat.CAR_BIKE, "fastag", "toll plaza", "ihmcl", "netc$"),
+        m("rajmargyatra", "Rajmargyatra", "com.nhai.rajmargyatra", Cat.TOLLS, "rajmargyatra"),
+        outlet("fastag", "FASTag", "com.fastaguser", Cat.TOLLS, "fastag", "toll plaza", "ihmcl", "netc$"),
         m("easemytrip", "EaseMyTrip", "com.easemytrip.android", Cat.TRAVEL, "easemytrip", "easy trip planners"),
         m("yatra", "Yatra", "com.yatra.base", Cat.TRAVEL, "yatra.com", "yatra online"),
         // Stays: Holiday (getting there stays Travel)

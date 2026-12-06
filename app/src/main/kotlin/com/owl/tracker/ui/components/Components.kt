@@ -159,7 +159,7 @@ private val SOFT3D = mapOf(
     "electronics" to R.drawable.soft3d_electronics, "furniture" to R.drawable.soft3d_furniture,
     "beauty" to R.drawable.soft3d_beauty, "jewellery" to R.drawable.soft3d_jewellery,
     "transport" to R.drawable.soft3d_transport, "commute" to R.drawable.soft3d_commute, "cabs" to R.drawable.soft3d_cabs,
-    "car" to R.drawable.soft3d_car, "metro" to R.drawable.soft3d_metro, "fuel" to R.drawable.soft3d_fuel,
+    "car" to R.drawable.soft3d_car, "toll" to R.drawable.soft3d_car, "metro" to R.drawable.soft3d_metro, "fuel" to R.drawable.soft3d_fuel,
     "kids" to R.drawable.soft3d_kids, "baby" to R.drawable.soft3d_baby, "daycare" to R.drawable.soft3d_daycare,
     "school" to R.drawable.soft3d_school, "kids_sports" to R.drawable.soft3d_kids_sports,
     "kids_health" to R.drawable.soft3d_kids_health, "toys" to R.drawable.soft3d_toys,

@@ -230,6 +230,27 @@ class SmsParserTest {
         }
     }
 
+    /** 2.10: FASTag messages. The money counts once: at the recharge from the bank, not again toll by toll. */
+    @Test fun fastagRechargeCountsAndTollsFromTheBalanceAreTrips() {
+        // The user's HDFC alert: money landed in the FASTag; no verb says it left an account, so it's not read (nor the tag number)
+        val added = SmsParser.parse(SmsMessage(1, "VM-HDFCBK-S", "FASTag Alert Rs.500 added to HDFC Bank NETC FASTag 19000013507133 on 2026-12-06 15:10:09.0. Activate Auto-Recharge: https://1.hdfc.bank.in/HDFCBK/s/a/yoa5KNA6", now))
+        assertTrue("Expected it to be skipped but got $added", added is ParseResult.Rejected)
+        // The recharge from the bank account: the real spend
+        accepted("VM-HDFCBK-S", "Rs.500.00 debited from A/c XX4821 to NETC FASTAG RECHARGE on 06-12-26. -HDFC Bank").let { t ->
+            assertEquals(Direction.DEBIT, t.direction)
+            assertEquals(false, t.fromFastagBalance)
+        }
+        // A toll out of the FASTag balance: a trip, kept out of spending
+        accepted("VM-HDFCBK-S", "Rs.65.00 deducted from your HDFC Bank FASTag for vehicle KA01XX1234 at ATTIBELE TOLL PLAZA on 06-12-2026 15:40. Avl Bal: Rs.435.00").let { t ->
+            assertEquals(Direction.DEBIT, t.direction)
+            assertEquals(6500L, t.amountPaise)
+            assertTrue(t.fromFastagBalance)
+        }
+        accepted("VM-ICICIB-S", "Rs.90 paid at Kherki Daula Toll Plaza for vehicle HR26XX0001 from your ICICI Bank FASTag.").let { t ->
+            assertTrue(t.fromFastagBalance)
+        }
+    }
+
     private fun accepted(address: String, body: String): ParsedTransaction {
         val r = SmsParser.parse(SmsMessage(1, address, body, now))
         assertTrue("Expected a transaction but got $r", r is ParseResult.Accepted)

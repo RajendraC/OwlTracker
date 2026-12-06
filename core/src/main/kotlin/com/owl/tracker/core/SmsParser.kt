@@ -31,6 +31,11 @@ data class ParsedTransaction(
     val body: String,
     /** The [SmsParser.VERSION] that first understood this wording: an update can look back for messages older versions skipped. */
     val format: Int = 1,
+    /**
+     * 2.10: a toll paid out of the FASTag balance ("Rs.65 deducted from your FASTag … at Attibele Toll Plaza"). The
+     * money already counted when the FASTag was recharged from the bank, so this one is kept as a toll trip, not spending.
+     */
+    val fromFastagBalance: Boolean = false,
 ) {
     /** Low-confidence parses wait in Needs review instead of going straight to the dashboard. */
     val needsReview: Boolean get() = confidence < 0.75
@@ -108,6 +113,12 @@ object SmsParser {
     private val CARD_BILL = Regex("""(?i)(credit\s*card\s*(?:bill|payment|dues)|card\s*bill|cc\s*(?:bill|payment)|received\s+towards\s+your\s+.{0,30}card|payment\s+.{0,40}received\s+(?:on|towards|for)\s+.{0,30}card|cardbill)""")
     private val SALARY = Regex("""(?i)\b(salary|sal\s+cr|payroll)\b""")
     private val INVEST = Regex("""(?i)\b(sip|mutual\s+fund|nach|ach\s+dr|systematic\s+investment)\b|(?:\b|info)n?ach\*""")
+
+    // 2.10: a toll paid from the FASTag balance, not a recharge or top-up from the bank (that's the real spend)
+    private val FASTAG = Regex("""(?i)fastag""")
+    private val TOLL_PLACE = Regex("""(?i)\btoll\b|\bplaza\b""")
+    private val TOPUP = Regex("""(?i)\b(?:recharge[ds]?|top[\s-]?up|added|load(?:ed)?)\b""")
+    fun isFastagToll(body: String): Boolean = FASTAG.containsMatchIn(body) && TOLL_PLACE.containsMatchIn(body) && !TOPUP.containsMatchIn(body.replace(Regex("(?i)auto[\\s-]?recharge"), ""))
 
     fun parse(sms: SmsMessage): ParseResult {
         val header = SenderParser.parse(sms.address) ?: return reject(RejectReason.PERSONAL_SENDER)
@@ -200,6 +211,7 @@ object SmsParser {
                 confidence = confidence.coerceIn(0.0, 1.0),
                 body = body,
                 format = if (cardUse) 2 else 1,
+                fromFastagBalance = direction == Direction.DEBIT && isFastagToll(body),
             )
         )
     }

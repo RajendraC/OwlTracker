@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.10" to listOf(
+            Item(tr("Tolls & FASTag"), tr("FASTag recharges, toll plazas and the NHAI annual pass now have their own category in Getting around. A toll paid from your FASTag balance shows as a trip but isn't counted again: the recharge from your bank already was.")),
+        ),
         "2.9" to listOf(
             Item(tr("No payment left unsorted"), tr("If you open the app before the owl's notification comes, a payment it couldn't sort now waits in the owl's notes on Home, with two likely categories to pick from. To see the notification itself, use Settings → Owl nudges → Show me an example.")),
         ),

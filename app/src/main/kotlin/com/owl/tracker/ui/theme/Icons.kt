@@ -100,6 +100,8 @@ object Ic {
         "metro" to icon("M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 11h14M9.5 8.5 11 6l1 2 1-2 1.5 2.5M8.5 14h.01M15.5 14h.01M8 17l-2.5 4M16 17l2.5 4"),
         "commute" to icon("M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 10h14M8.5 13.5h.01M15.5 13.5h.01M8 17l-2.5 4M16 17l2.5 4"),
         "car" to icon("M5 16v-5l2-5h10l2 5v5M5 16h14M5 16v2.5M19 16v2.5M5 11h14M8 13.5h.01M16 13.5h.01"),
+        // 2.10, Tolls & FASTag: a toll booth with its barrier down
+        "toll" to icon("M4 21V9h5v12M3 9h7M5.5 12h2M9 14h11.5M13 12.5v3M17 12.5v3M2.5 21h19"),
         "fashion" to icon("M8 3 3 6.5l2.5 4 2-1V21h9V9.5l2 1 2.5-4L16 3q-4 3.5-8 0z"),
         "electronics" to icon("M7.5 3h9Q18 3 18 4.5v15q0 1.5-1.5 1.5h-9Q6 21 6 19.5v-15Q6 3 7.5 3zM10.5 18h3"),
         "furniture" to icon("M5.5 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3 13.5a2 2 0 0 1 4 0V15h10v-1.5a2 2 0 0 1 4 0V18H3zM5 18v2M19 18v2"),
@@ -130,7 +132,7 @@ object Ic {
 
     val categoryChoices = listOf(
         "tag", "food", "coffee", "delivery", "groceries", "shopping", "fashion", "electronics", "furniture", "beauty", "jewellery",
-        "transport", "cabs", "commute", "metro", "car", "fuel", "kids", "baby", "daycare", "school", "kids_sports", "kids_health", "toys", "kids_clothes", "bills", "utilities", "recharge",
+        "transport", "cabs", "commute", "metro", "car", "fuel", "toll", "kids", "baby", "daycare", "school", "kids_sports", "kids_health", "toys", "kids_clothes", "bills", "utilities", "recharge",
         "subscriptions", "home_help", "insurance", "health", "medicines", "doctor", "entertainment", "sports", "travel",
         "holiday", "education", "fun", "rent", "emi", "investments", "cash", "gift", "temple", "pet", "others",
     )

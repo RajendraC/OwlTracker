@@ -161,7 +161,7 @@ class MerchantLogosTest {
         assertEquals("fastag", key("ATTIBELE TOLL PLAZA"))
         assertEquals("fastag", key("NETC FASTAG RECHARGE"))
         assertEquals("rajmargyatra", key("RAJMARGYATRA ANNUAL PASS"))
-        assertEquals(Cat.CAR_BIKE, MerchantRegistry.match("FASTAG", null)!!.category)
+        assertEquals(Cat.TOLLS, MerchantRegistry.match("FASTAG", null)!!.category)
         // Look-alikes
         assertNull(key("SEA SHELL CAFE"))
         assertNull(key("NETCORE SOLUTIONS"))

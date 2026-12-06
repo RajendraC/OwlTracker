@@ -353,6 +353,8 @@ class ImportEngine(
         if (s.categoriesVersion < 6) moved += moveOnceTo(Cat.CABS, listOf(Cat.COMMUTE, Cat.OTHERS, Cat.TRAVEL), s.kids)
         // Groww, brokers and the clearing houses they collect through ("ACH*GROWW INV", "ICCL") were often in Others (1.9.42)
         if (s.categoriesVersion < 7) moved += investmentsOnce(s.kids)
+        // FASTag recharges, toll plazas and the NHAI annual pass were in Car & Bike (2.10)
+        if (s.categoriesVersion < 8) moved += tollsOnce(s.kids)
         repo.updateSettings { it.copy(categoriesVersion = CATEGORIES_VERSION) }
         return moved
     }
@@ -458,7 +460,21 @@ class ImportEngine(
             needsReview = t.needsReview,
             kind = t.kind,
             smsBody = t.body,
+            // 2.10: a toll out of the FASTag balance was already counted when the FASTag was recharged: a trip, not spending
+            excluded = t.fromFastagBalance,
         )
+    }
+
+    /**
+     * Once (2.10): payments today's rules put in Tolls & FASTag move there from Car & Bike or Others, and tolls paid out of
+     * the FASTag balance stop counting as spending (the recharge from the bank already did). Ones the user moved
+     * elsewhere by hand stay where they are.
+     */
+    private suspend fun tollsOnce(kids: Boolean): Int {
+        val moved = moveOnceTo(Cat.TOLLS, listOf(Cat.CAR_BIKE, Cat.OTHERS, Cat.TRANSPORT), kids)
+        repo.unsplitMoneyOutIn(Cat.TOLLS).filter { it.source == Source.SMS && !it.excluded && SmsParser.isFastagToll(it.smsBody ?: "") }
+            .forEach { repo.setExcluded(it.id, true) }
+        return moved
     }
 
     /** Moves the SMS payments in [from] that today's rules put in [to] (a new built-in category), once. */
@@ -499,7 +515,7 @@ class ImportEngine(
         const val MAX_MONTHS = 12
 
         /** See [AppSettings.categoriesVersion]: 2 since Holiday, 3 since groups (1.8), 4 since more Kids categories (1.9.12), 5 since Metro (1.9.13), 6 since Cabs & Bike Taxis (1.9.15), 7 since investments are read better (1.9.42). */
-        const val CATEGORIES_VERSION = 7
+        const val CATEGORIES_VERSION = 8
 
         /**
          * Where payments for the 1.9.12 Kids categories were before: FirstCry and toy shops in Kids' Shopping & Care,

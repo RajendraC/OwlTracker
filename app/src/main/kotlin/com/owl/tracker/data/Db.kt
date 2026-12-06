@@ -82,6 +82,7 @@ class Db(
             if (oldVersion < 8) Schema.upgradeTo8(db)
             if (oldVersion < 9) Schema.upgradeTo9(db)
             if (oldVersion < 10) Schema.upgradeTo10(db)
+            if (oldVersion < 11) Schema.upgradeTo11(db)
         }
     }
 }
@@ -94,7 +95,7 @@ object Schema {
      * 7: Sports & Fitness in Health instead of Fun & Travel. 8: more Kids categories (Baby Essentials and the rest).
      * 9: Metro. 10: Cabs & Bike Taxis.
      */
-    const val VERSION = 10
+    const val VERSION = 11
     const val OVERALL = "__overall__"
     /** 2.3: the month's invest goal, kept apart from the spending budget (an amount the person sets; private on Home). */
     const val INVEST_GOAL = "__invest__"
@@ -193,6 +194,7 @@ object Schema {
         e(Cat.COMMUTE, "Daily Commute", "commute", 0xFF3B82C4, Cat.TRANSPORT),
         e(Cat.METRO, "Metro", "metro", 0xFF7A4FB5, Cat.TRANSPORT),
         e(Cat.FUEL, "Fuel", "fuel", 0xFF9A6B2F, Cat.TRANSPORT),
+        e(Cat.TOLLS, "Tolls & FASTag", "toll", 0xFF2F7D6B, Cat.TRANSPORT),
         e(Cat.CAR_BIKE, "Car & Bike", "car", 0xFF4F8A9E, Cat.TRANSPORT),
         e(Cat.SHOPPING, "Shopping", "shopping", 0xFF7552C4),
         e(Cat.FASHION, "Fashion & Clothing", "fashion", 0xFF8B4FC9, Cat.SHOPPING),
@@ -321,6 +323,11 @@ object Schema {
     /** Version 9 to 10 (1.9.15): Cabs & Bike Taxis, in Getting around (hidden if that is). */
     fun upgradeTo10(db: SupportSQLiteDatabase) {
         addBuiltIns(db, Cat.TRANSPORT, listOf(Cat.CABS))
+    }
+
+    /** Version 10 to 11 (2.10): Tolls & FASTag, in Getting around (hidden if that is). */
+    fun upgradeTo11(db: SupportSQLiteDatabase) {
+        addBuiltIns(db, Cat.TRANSPORT, listOf(Cat.TOLLS))
     }
 
     /**

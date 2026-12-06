@@ -232,6 +232,34 @@ class ImportEngineTest {
         assertEquals(Cat.KIDS_CARE, tx(6401).categoryId)
     }
 
+    /** 2.10: FASTag and tolls get their own category; a toll from the FASTag balance is a trip, not spending again. */
+    @Test
+    fun tollsGetTheirOwnCategoryAndTollTripsDontCountTwice() = runBlocking {
+        val inbox = sampleInbox()
+        inbox += SmsMessage(6601, "VM-HDFCBK-S", "Rs.500.00 debited from A/c XX4821 to NETC FASTAG RECHARGE on 05-10-26. -HDFC Bank", TEST_CLOCK.millis() - 6 * DAY_MS)
+        inbox += SmsMessage(6602, "VM-HDFCBK-S", "Rs.65.00 deducted from your HDFC Bank FASTag for vehicle KA01XX1234 at ATTIBELE TOLL PLAZA on 05-10-2026 15:40. Avl Bal: Rs.435.00", TEST_CLOCK.millis() - 6 * DAY_MS + 3_600_000L)
+        inbox += SmsMessage(6603, "VM-HDFCBK-S", "FASTag Alert Rs.500 added to HDFC Bank NETC FASTag 19000013507133 on 2026-10-05 15:10:09.0. Activate Auto-Recharge: https://1.hdfc.bank.in/HDFCBK/s/a/yoa5KNA6", TEST_CLOCK.millis() - 6 * DAY_MS + 60_000L)
+        val c = testContainer(context, inbox)
+        val e = c.importEngine
+        e.commit(e.selectable(e.scan(), ImportFilters()), ImportFilters(), 0, false)
+        fun tx(sms: Long) = runBlocking { c.repo.smsTransactionsSince(0).firstOrNull { it.smsId == sms } }
+        assertEquals(Cat.TOLLS, tx(6601)!!.categoryId)
+        assertEquals(false, tx(6601)!!.excluded)
+        assertEquals(Cat.TOLLS, tx(6602)!!.categoryId)
+        assertEquals(true, tx(6602)!!.excluded) // the trip shows, but isn't spending
+        assertEquals(null, tx(6603)) // "added to your FASTag": not a payment, and its tag number isn't kept
+
+        // As 2.9 left them: both in Car & Bike, the toll counted
+        c.repo.moveTo(listOf(tx(6601)!!.id, tx(6602)!!.id), Cat.CAR_BIKE)
+        c.repo.setExcluded(tx(6602)!!.id, false)
+        c.repo.updateSettings { it.copy(categoriesVersion = 7) }
+        assertEquals(2, e.sortIntoNewCategories())
+        assertEquals(Cat.TOLLS, tx(6601)!!.categoryId)
+        assertEquals(Cat.TOLLS, tx(6602)!!.categoryId)
+        assertEquals(true, tx(6602)!!.excluded)
+        assertEquals(false, tx(6601)!!.excluded)
+    }
+
     @Test
     fun staysMoveFromTravelToTheNewHolidayCategoryOnce() = runBlocking {
         val inbox = sampleInbox()
