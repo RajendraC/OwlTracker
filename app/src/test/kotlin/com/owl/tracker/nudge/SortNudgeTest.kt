@@ -11,6 +11,7 @@ import com.owl.tracker.ui.passSetupSteps
 import com.owl.tracker.ui.setMonthlyTotal
 import com.owl.tracker.ui.tapTag
 import com.owl.tracker.ui.waitForTag
+import com.owl.tracker.ui.waitForText
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -90,7 +91,8 @@ class SortNudgeTest {
             assertEquals("Kumar Traders", first.merchantName)
             with(compose) {
                 // Home looks again when the month's numbers change
-                waitUntil(10_000) { onAllNodes(androidx.compose.ui.test.hasText("Kumar Traders · ₹640"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                waitForTag("note_sort", 15_000) // scrolls Home down to the owl's notes
+                waitForText("Kumar Traders · ₹640")
                 waitForTag("note_sort_pick_0")
                 tapTag("note_sort_pick_0")
                 waitUntil(10_000) { runBlocking { PaymentChecks.waiting(app) }.none { it.first.id == first.id } }
