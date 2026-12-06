@@ -175,6 +175,13 @@ class StoreScreenshots {
             // 2.9: a payment the owl couldn't sort waits in the owl's notes (shown with Home offers on)
             runCatching {
                 com.owl.tracker.ui.AppViewModel.homeOffersOn = true
+                // a card payment at a shop the owl doesn't know, as a bank SMS would bring it in
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                runBlocking {
+                    app.container.repo.insertAll(listOf(com.owl.tracker.data.NewTxn(640_00, com.owl.tracker.core.Direction.DEBIT, System.currentTimeMillis() - 3_600_000L,
+                        "Kumar Traders", "kumar traders", null, null, com.owl.tracker.core.Cat.OTHERS, "ICICI Card XX1234", "ICICI", "VM-ICICIT-T", null,
+                        com.owl.tracker.data.Source.SMS, -95L, false)))
+                }
                 tapTag("tab_more"); Thread.sleep(500); tapTag("tab_home")
                 compose.waitUntil(8_000) { exists(hasTestTag("note_sort")) }
                 scrollTo(hasTestTag("note_sort")); Thread.sleep(600); shot("10c_sort_note")
