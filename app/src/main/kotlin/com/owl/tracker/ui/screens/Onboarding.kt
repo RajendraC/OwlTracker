@@ -144,7 +144,7 @@ fun WelcomeScreen(vm: AppViewModel) {
         Box(Modifier.fillMaxWidth().height(if (short) 140.dp else 200.dp).testTag("welcome_door"), contentAlignment = Alignment.TopCenter) {
             com.owl.tracker.ui.components.Doorway(Modifier.fillMaxSize())
             com.owl.tracker.ui.components.FramedOwl(com.owl.tracker.nudge.WidgetMood.HAPPY,
-                Modifier.padding(top = if (short) 22.dp else 34.dp).then(if (short) Modifier.size(70.dp, 78.dp) else Modifier.size(96.dp, 106.dp)))
+                Modifier.padding(top = if (short) 12.dp else 30.dp).then(if (short) Modifier.size(66.dp, 73.dp) else Modifier.size(96.dp, 106.dp)))
         }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(tr("Shubh aarambh"), style = MaterialTheme.typography.titleLarge, color = F.Kumkum)

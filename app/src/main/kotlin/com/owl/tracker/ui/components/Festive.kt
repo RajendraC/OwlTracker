@@ -98,8 +98,9 @@ fun Doorway(modifier: Modifier = Modifier) {
         val w = size.width; val h = size.height; val u = 1.dp.toPx()
         val dw = w * 0.5f; val left = (w - dw) / 2
         drawRoundRect(Color(0xFFC8965A), Offset(left, 4 * u), Size(dw, h - 8 * u), CornerRadius(dw / 2), style = Stroke(5 * u))
-        drawFootprint(Offset(w / 2 - 22 * u, h - 30 * u), 0.62f * u, right = false)
-        drawFootprint(Offset(w / 2 + 22 * u, h - 62 * u), 0.56f * u, right = true)
+        // side by side at the threshold, below the owl
+        drawFootprint(Offset(w / 2 - 16 * u, h - 18 * u), 0.46f * u, right = false)
+        drawFootprint(Offset(w / 2 + 16 * u, h - 22 * u), 0.46f * u, right = true)
         drawDiya(Offset(left - dw * 0.34f, h - 30 * u), 0.62f * u)
         drawDiya(Offset(left + dw * 1.24f, h - 30 * u), 0.62f * u)
     }
