@@ -662,7 +662,8 @@ private fun greeting(): String = when (java.time.LocalTime.now().hour) {
     else -> tr("Hello")
 }
 
-/** Home's mango header: the owl, a greeting, the month, and the way to Reports. It runs up behind the status bar. */
+/** Home's mango header: a greeting, the month, and the way to Reports. It runs up behind the status bar. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HomeHeader(
     vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, canForward: Boolean, weekMode: Boolean, week: com.owl.tracker.ui.WeekView?,
@@ -670,13 +671,6 @@ private fun HomeHeader(
 ) {
     val brand = LocalBrand.current
     val dark = com.owl.tracker.ui.theme.LocalDarkTheme.current
-    val monthName = dash.period.start.format(DateTimeFormatter.ofPattern("MMMM", com.owl.tracker.i18n.I18n.locale))
-    val title = when {
-        weekMode -> week?.title ?: tr("Week by week")
-        !dash.isCurrent -> tr("Looking back")
-        dash.period.start.dayOfMonth == 1 -> tr("{0} so far", monthName)
-        else -> tr("This month so far")
-    }
     // Text straight on the header uses the header's own colours; anything on a clay pill (the Reports button,
     // the month picker, Month/Week) sits on the card colour, so it uses the card's text colours in every palette
     Box(modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(brand.header))) {
@@ -708,20 +702,37 @@ private fun HomeHeader(
                 drawPath(path, brand.hills[i])
             }
         }
-        Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 96.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(54.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.background),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    com.owl.tracker.ui.components.IdleOwl(48.dp, wander = com.owl.tracker.ui.AppViewModel.greetingsOn)
-                }
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        // 2.7 (one owl on Home, 6 Dec): no round owl here any more (the owl sits on its branch above the card). The month is
+        // the title: tap it for the months before; ‹ › step one at a time; Month | Week is a small switch beside them.
+        Column(Modifier.statusBarsPadding().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 96.dp)) {
+            val forward = if (weekMode) canForwardWeek else canForward
+            val unit = if (weekMode) "week" else "month"
+            val periodText = if (weekMode) week?.label ?: "" else dash.label
+            val subtitle = when {
+                weekMode -> week?.title ?: tr("Week by week")
+                !dash.isCurrent -> tr("Looking back")
+                else -> tr("So far")
+            }
+            var months by remember { androidx.compose.runtime.mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
                     Text(greeting(), style = MaterialTheme.typography.labelLarge, color = brand.onHeaderSoft)
-                    com.owl.tracker.ui.components.FitText(
-                        title, style = MaterialTheme.typography.headlineSmall, color = brand.onHeader, maxLines = 2, minScale = 0.75f,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).then(if (!weekMode) Modifier.clickable(onClickLabel = tr("Pick a month")) { months = true } else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        com.owl.tracker.ui.components.FirstThatFits(
+                            shorterLabels(periodText), style = MaterialTheme.typography.headlineSmall, color = brand.onHeader,
+                            modifier = Modifier.weight(1f, fill = false).semantics { heading() }.testTag("period_label"),
+                        )
+                        if (!weekMode) Icon(Ic.chevDown, contentDescription = null, tint = brand.onHeader, modifier = Modifier.padding(start = 4.dp).size(22.dp))
+                        androidx.compose.material3.DropdownMenu(expanded = months, onDismissRequest = { months = false }) {
+                            vm.recentMonths().forEach { (off, label) ->
+                                androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { months = false; vm.goToMonth(off) },
+                                    modifier = Modifier.testTag("month_pick_${-off}"))
+                            }
+                        }
+                    }
                 }
                 Box(
                     Modifier.size(48.dp).clay(CircleShape, brand.clay, elevation = 6.dp).clickable(onClickLabel = tr("Open Reports")) { vm.go(Screen.INSIGHTS) }
@@ -731,43 +742,20 @@ private fun HomeHeader(
                     Icon(Ic.chart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                 }
             }
-            Gap(12.dp)
-            // A month or a week, and back to earlier ones and forward again. With big text the two go one under the other.
-            val forward = if (weekMode) canForwardWeek else canForward
-            val unit = if (weekMode) "week" else "month"
-            val periodText = if (weekMode) week?.label ?: "" else dash.label
-            val options = shorterLabels(periodText)
-            val segStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
-            val switchWidth = com.owl.tracker.ui.components.rememberTextWidth(tr("Month"), segStyle) +
-                com.owl.tracker.ui.components.rememberTextWidth(tr("Week"), segStyle) + 74.dp
-            val periodMin = com.owl.tracker.ui.components.rememberTextWidth(options.last(), MaterialTheme.typography.labelLarge) + 96.dp
-            val periodPill: @Composable (Modifier) -> Unit = { m ->
-                Row(m.clay(RoundedCornerShape(24.dp), brand.clay, elevation = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (weekMode) vm.previousWeek() else vm.previousMonth() }, modifier = Modifier.size(44.dp).testTag("period_prev")) {
-                        Icon(Ic.chevL, contentDescription = tr("Previous {0}", unit), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+            Gap(6.dp)
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = brand.onHeaderSoft, modifier = Modifier.align(Alignment.CenterVertically).weight(1f))
+                Row(Modifier.clay(RoundedCornerShape(22.dp), brand.clay, elevation = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { if (weekMode) vm.previousWeek() else vm.previousMonth() }, modifier = Modifier.size(40.dp).testTag("period_prev")) {
+                        Icon(Ic.chevL, contentDescription = tr("Previous {0}", unit), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                     }
-                    com.owl.tracker.ui.components.FirstThatFits(
-                        options, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.weight(1f).testTag("period_label"),
-                    )
-                    IconButton(onClick = { if (weekMode) vm.nextWeek() else vm.nextMonth() }, enabled = forward, modifier = Modifier.size(44.dp).testTag("period_next")) {
-                        Icon(Ic.chevR, contentDescription = tr("Next {0}", unit), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (forward) 1f else 0.3f), modifier = Modifier.size(20.dp))
+                    IconButton(onClick = { if (weekMode) vm.nextWeek() else vm.nextMonth() }, enabled = forward, modifier = Modifier.size(40.dp).testTag("period_next")) {
+                        Icon(Ic.chevR, contentDescription = tr("Next {0}", unit), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (forward) 1f else 0.3f), modifier = Modifier.size(18.dp))
                     }
                 }
-            }
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (switchWidth + 10.dp + periodMin <= maxWidth) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PeriodSwitch(weekMode, onMonth = { vm.showMonth() }, onWeek = { vm.showWeek() })
-                        periodPill(Modifier.weight(1f))
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PeriodSwitch(weekMode, onMonth = { vm.showMonth() }, onWeek = { vm.showWeek() })
-                        periodPill(Modifier.fillMaxWidth())
-                    }
-                }
+                PeriodSwitch(weekMode, onMonth = { vm.showMonth() }, onWeek = { vm.showWeek() })
             }
         }
     }
@@ -876,36 +864,52 @@ private fun BudgetCard(vm: AppViewModel, dash: com.owl.tracker.ui.Dashboard, pla
             perDayNow != null && perDayNow > 0 -> tr("{0} a day is yours.", Money.formatInr(perDayNow))
             else -> ""
         }
-        val spentLine = when (mood) {
-            com.owl.tracker.nudge.WidgetMood.PROUD -> tr("Look at you! {0}", then)
-            com.owl.tracker.nudge.WidgetMood.HAPPY -> tr("Nicely on track. {0}", then)
-            com.owl.tracker.nudge.WidgetMood.CALM -> tr("All steady. {0}", then)
+        val moodLine = when (mood) {
+            com.owl.tracker.nudge.WidgetMood.PROUD -> tr("Look at you! {0}", "")
+            com.owl.tracker.nudge.WidgetMood.HAPPY -> tr("Nicely on track. {0}", "")
+            com.owl.tracker.nudge.WidgetMood.CALM -> tr("All steady. {0}", "")
             com.owl.tracker.nudge.WidgetMood.ANXIOUS -> tr("Spending a bit fast. Slow down?")
             com.owl.tracker.nudge.WidgetMood.WORRIED -> tr("Not much left. Careful now.")
             com.owl.tracker.nudge.WidgetMood.SAD -> tr("A little over. We'll make it up.")
             com.owl.tracker.nudge.WidgetMood.ANGRY -> tr("Way over! Pause the extras.")
         }.trim()
-        // The invest ring in a percentage only (never the amount)
+        // 2.7: the owl's words (it says the a-day amount only when asked, so nothing on Home says it twice)
         val got = if (dash.investGoal > 0) (dash.invested * 100 / dash.investGoal).toInt() else 0
         val investLine = when {
-            dash.investGoal <= 0 -> tr("No invest goal yet. Set one?")
+            dash.investGoal <= 0 -> null
             got >= 100 -> tr("Invest ring closed! Well done.")
             else -> tr("{0}% there! {1}% more closes your ring.", got, 100 - got)
         }
-        val investMood = when {
-            dash.investGoal <= 0 -> com.owl.tracker.nudge.WidgetMood.WORRIED
-            got >= 100 -> com.owl.tracker.nudge.WidgetMood.PROUD
-            got >= 50 -> com.owl.tracker.nudge.WidgetMood.HAPPY
-            else -> com.owl.tracker.nudge.WidgetMood.CALM
+        val top = dash.byCategory.maxByOrNull { it.paise }
+        val totalSpend = dash.byCategory.sumOf { it.paise }.coerceAtLeast(1)
+        val biggest = top?.let { tr("{0} is your biggest spend.", it.category.name) }
+        val soon = billsPic.dueBetween(vm.today(), vm.today().plusDays(7)).sortedBy { it.date }.take(2)
+        fun whenDue(d: java.time.LocalDate) = when (d) {
+            vm.today() -> tr("due today"); vm.today().plusDays(1) -> tr("due tomorrow")
+            else -> tr("due {0}", d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale)))
         }
-        val hasInvest = dash.investGoal > 0 || dash.invested > 0 || dash.isCurrent
-        val startAt = when {
-            mood in setOf(com.owl.tracker.nudge.WidgetMood.ANXIOUS, com.owl.tracker.nudge.WidgetMood.WORRIED, com.owl.tracker.nudge.WidgetMood.SAD, com.owl.tracker.nudge.WidgetMood.ANGRY) -> com.owl.tracker.ui.components.OwlSpot.SPENT
-            dash.investGoal <= 0 && dash.invested > 0 -> com.owl.tracker.ui.components.OwlSpot.INVEST
-            else -> com.owl.tracker.ui.components.OwlSpot.SPENT
-        }
-        com.owl.tracker.ui.components.HomeOwl(mood, investMood, spentLine, investLine, startAt, hasInvest,
-            onInvestLine = if (dash.investGoal <= 0) openInvestGoal else null)
+        val talk = com.owl.tracker.ui.components.OwlTalk(
+            mood = mood,
+            oneThing = listOfNotNull(moodLine, biggest).joinToString(" "),
+            questions = listOf(
+                tr("How am I doing?") to listOfNotNull(moodLine,
+                    if (dash.overall > 0 && leftNow >= 0) tr("{0} left this month.", Money.formatInr(leftNow)) else if (dash.overall > 0) tr("Over by {0}", Money.formatInr(-leftNow)) + "." else null,
+                    investLine).joinToString(" "),
+                tr("Can I spend today?") to when {
+                    dash.overall <= 0 -> tr("Set a budget and I can tell you.")
+                    perDayNow != null && perDayNow > 0 -> tr("You can spend {0} today and still be on track.", Money.formatInr(perDayNow))
+                    else -> tr("Best keep today light: the month's budget is used up.")
+                },
+                tr("Where did most go?") to (top?.let { tr("{0} took the most: {1}, {2}% of this month's spending.", it.category.name, Money.formatInr(it.paise), (it.paise * 100 / totalSpend).toInt()) }
+                    ?: tr("Nothing spent yet this month.")),
+                tr("Any bills soon?") to (if (soon.isEmpty()) tr("Nothing due in the next week.")
+                    else soon.joinToString(" ") { tr("{0} {1} {2}.", it.name, Money.formatInr(it.paise), whenDue(it.date)) }),
+            ),
+            replyCalm = tr("Lovely. Keep it steady."),
+            replyOkay = if (perDayNow != null && perDayNow > 0) tr("Fair enough. {0} a day keeps you on track.", Money.formatInr(perDayNow)) else tr("Fair enough. One day at a time."),
+            replyTight = top?.let { tr("A bit tight is okay. One easy win: go easy on {0} this week.", it.category.name) } ?: tr("A bit tight is okay. One day at a time."),
+        )
+        com.owl.tracker.ui.components.OwlPerch(talk, vm.today())
     }
     com.owl.tracker.ui.theme.ClaySurface(RoundedCornerShape(36.dp), Modifier.fillMaxWidth().testTag("budget_hero"), elevation = 18.dp) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

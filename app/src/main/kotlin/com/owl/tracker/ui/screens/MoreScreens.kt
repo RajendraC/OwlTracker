@@ -614,6 +614,12 @@ private fun NudgeSettings(inHousehold: Boolean = false) {
                 if (v && !allowed && android.os.Build.VERSION.SDK_INT >= 33) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }, if (i == 0) Ic.bell else null, Modifier.testTag("nudge_$kind"))
         }
+        // 2.7: the owl's morning check-in on Home (no notification; off unless turned on)
+        Divider()
+        var checkIn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.owl.tracker.ui.components.OwlCheckIn.isOn(context)) }
+        SwitchRow(tr("Morning check-in"), tr("Once a day on Home, the owl asks how you feel about money. Skip it any time."), checkIn, { v ->
+            checkIn = v; com.owl.tracker.ui.components.OwlCheckIn.setOn(context, v)
+        }, null, Modifier.testTag("nudge_checkin"))
     }
 }
 

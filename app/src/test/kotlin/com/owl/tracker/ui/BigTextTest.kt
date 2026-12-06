@@ -75,9 +75,9 @@ class BigTextTest {
         waitForTag("budget_hero")
 
         screen("Home") { waitForTag("figure_spent") }
-        // 2.5: the owl on the card and its bubble, whole and on screen (not cut off by the card or the screen's edge)
+        // 2.5/2.7: the owl on its branch and its bubble, whole and on screen (not cut off by the card or the screen's edge)
         screen("Home, the owl") {
-            waitForTag("home_owl"); waitForTag("owl_bubble")
+            waitForTag("home_owl"); tapTag("owl_more"); waitForTag("owl_bubble")
             val root = onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().first().boundsInRoot
             for (tag in listOf("home_owl", "owl_bubble")) {
                 val b = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot

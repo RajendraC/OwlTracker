@@ -157,6 +157,12 @@ class StoreScreenshots {
             waitForTag("budget_hero", 30_000)
             Thread.sleep(6000) // the pictures come in a moment later, then play (the first WebView takes longest)
             shot("10_home")
+            // 2.7: the owl on its branch says its one thing, then answers a question
+            runCatching {
+                tapTag("owl_more"); Thread.sleep(700); shot("10a_owl_says")
+                tapTag("home_owl"); Thread.sleep(900); tapTag("ask_1"); Thread.sleep(600); shot("10b_ask_owl")
+                androidx.test.espresso.Espresso.pressBack(); Thread.sleep(700)
+            }.onFailure { Log.w(TAG, "The owl: not shown", it) }
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {
                 scrollTo(hasTestTag("whats_changing"), below = 40f)

@@ -1,37 +1,46 @@
 package com.owl.tracker.ui.components
 
+import android.content.Context
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -42,15 +51,9 @@ import androidx.compose.ui.unit.dp
 import com.owl.tracker.i18n.tr
 import com.owl.tracker.nudge.WidgetMood
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.sin
+import java.time.LocalDate
 
-/** Which ring Home's owl stands over. */
-enum class OwlSpot { SPENT, INVEST }
-
-/** The widget owl's frames for a mood (2.5: Home plays the very same pictures, outline and all). */
+/** The widget owl's frames for a mood (Home plays the very same pictures, outline and all). */
 private fun framesOf(m: WidgetMood): Pair<IntArray, IntArray> = when (m) {
     WidgetMood.PROUD -> OwlFrames.PROUD to OwlFrames.PROUD_MS
     WidgetMood.HAPPY -> OwlFrames.HAPPY to OwlFrames.HAPPY_MS
@@ -70,84 +73,122 @@ private fun FrameOwl(frames: IntArray, ms: IntArray, play: Boolean, modifier: Mo
 }
 
 /**
- * 2.5 (the user's option B, 5 Dec): the owl stands on the budget card's top edge, over one of the rings, acting out
- * its mood, with a line in a bubble. The first time Home shows after the app opens it walks in from the left; a tap
- * sends it hopping to the other ring. Its strip has room for the owl and the bubble (the bubble can grow taller for
- * longer languages), so neither is ever cut off. With "Remove animations" (and under tests) it simply stands there.
- * The rings' centres are a quarter and three quarters across the card, inside its [cardPadding].
+ * 2.7: the optional morning check-in (off unless turned on in Settings → Owl nudges). Once a day the owl asks how the
+ * person feels about money; an answer or a "Not today" puts it away until tomorrow. Kept on the phone only.
  */
-@Composable
-fun HomeOwl(
-    spentMood: WidgetMood, investMood: WidgetMood, spentLine: String, investLine: String, start: OwlSpot,
-    hasInvest: Boolean, onInvestLine: (() -> Unit)?, modifier: Modifier = Modifier, cardPadding: androidx.compose.ui.unit.Dp = 16.dp,
-) {
-    val context = LocalContext.current
-    val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f || !com.owl.tracker.ui.AppViewModel.greetingsOn }
-    // Where the month says the owl should stand, until a tap picks the other ring
-    var picked by rememberSaveable { mutableStateOf<OwlSpot?>(null) }
-    val spot = (picked ?: start).let { if (!hasInvest) OwlSpot.SPENT else it }
-    val scope = rememberCoroutineScope()
-    BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 74.dp)) {
-        val owlW = 60.dp
-        val owlH = 67.dp
-        val inner = maxWidth - cardPadding * 2
-        fun xOf(s: OwlSpot) = (cardPadding + inner * (if (s == OwlSpot.SPENT || !hasInvest) 0.25f else 0.75f) - owlW / 2).value
-        val walkIn = !still && !walked
-        val x = remember { Animatable(if (walkIn) -owlW.value else xOf(spot)) }
-        var walking by remember { mutableStateOf(walkIn) }
-        var hopFrom by remember { mutableStateOf<Float?>(null) }
-        LaunchedEffect(Unit) {
-            if (walkIn) {
-                x.animateTo(xOf(spot), tween(2400, easing = LinearOutSlowInEasing))
-                walked = true
-            } else x.snapTo(xOf(spot))
-            walking = false
-        }
-        LaunchedEffect(maxWidth, spot) { if (!walking && hopFrom == null) x.snapTo(xOf(spot)) }
-        val target = xOf(spot)
-        // Up and down: a little bob while walking, an arc while hopping
-        val lift = when {
-            walking -> 5f * abs(sin(x.value / 9f))
-            hopFrom != null -> {
-                val from = hopFrom!!
-                val p = if (target != from) ((x.value - from) / (target - from)).coerceIn(0f, 1f) else 1f
-                30f * sin(PI.toFloat() * p)
-            }
-            else -> 0f
-        }
-        val mood = if (walking) WidgetMood.CALM else if (spot == OwlSpot.SPENT) spentMood else investMood
-        val (frames, ms) = framesOf(mood)
-        val line = if (spot == OwlSpot.SPENT) spentLine else investLine
-        FrameOwl(
-            frames, ms, play = !still,
-            modifier = Modifier.align(Alignment.BottomStart).offset(x = x.value.dp, y = (-lift).dp).size(owlW, owlH)
-                .clickable(enabled = hasInvest && !walking, onClickLabel = tr("Ask the owl about the other ring")) {
-                    val from = x.value
-                    val next = if (spot == OwlSpot.SPENT) OwlSpot.INVEST else OwlSpot.SPENT
-                    picked = next
-                    hopFrom = from
-                    scope.launch { x.animateTo(xOf(next), tween(if (still) 0 else 700)); hopFrom = null }
-                }
-                .semantics { contentDescription = tr("The owl: {0}", line) }
-                .testTag("home_owl"),
-        )
-        if (!walking && hopFrom == null) {
-            val owlRight = (target.dp + owlW)
-            val onLeft = spot == OwlSpot.SPENT || !hasInvest
-            val bubbleMod = if (onLeft) Modifier.align(Alignment.BottomStart).padding(start = owlRight + 4.dp, end = 8.dp, bottom = 22.dp)
-            else Modifier.align(Alignment.BottomEnd).padding(start = 8.dp, end = maxWidth - target.dp + 4.dp, bottom = 22.dp)
-            val tappable = spot == OwlSpot.INVEST && onInvestLine != null
-            Text(
-                line,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color(0xFF5A2F14),
-                modifier = bubbleMod.widthIn(max = 260.dp).shadow(3.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFFFFBF3))
-                    .then(if (tappable) Modifier.clickable(onClickLabel = tr("Set a monthly invest goal")) { onInvestLine?.invoke() } else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 7.dp).testTag("owl_bubble"),
-            )
-        }
+object OwlCheckIn {
+    private fun prefs(c: Context) = c.getSharedPreferences("owl", Context.MODE_PRIVATE)
+    fun isOn(c: Context) = prefs(c).getBoolean("checkin_on", false)
+    fun setOn(c: Context, on: Boolean) = prefs(c).edit().putBoolean("checkin_on", on).apply()
+    fun doneToday(c: Context, today: LocalDate) = prefs(c).getString("checkin_day", null) == today.toString()
+    fun answer(c: Context, today: LocalDate, feel: String) {
+        val p = prefs(c)
+        // The last 90 answers, "2026-12-06:tight", for the owl to look back on later
+        val past = (p.getString("checkin_log", "") ?: "").split(';').filter { it.isNotBlank() }.takeLast(89)
+        p.edit().putString("checkin_day", today.toString()).putString("checkin_log", (past + "$today:$feel").joinToString(";")).apply()
     }
 }
 
-/** Whether the owl has walked in since the app opened (it walks once a launch). */
-private var walked = false
+/** What the owl can say: its one thing, the answers to the questions, and its replies to the check-in. */
+class OwlTalk(
+    val mood: WidgetMood,
+    val oneThing: String,
+    val questions: List<Pair<String, String>>,
+    val replyCalm: String,
+    val replyOkay: String,
+    val replyTight: String,
+)
+
+/**
+ * 2.7 (the user's pick, 6 Dec): one owl on Home, sitting on a branch above the budget card. Its face shows the month's
+ * mood (the widget's frames); it says nothing by itself. A "…" means it has one thing to say: tap it and it says it,
+ * then goes quiet. Tap the owl and you can ask it a few things, answered from the phone's own data. With the morning
+ * check-in turned on, it asks once a day how you feel about money. The strip is tall enough for the owl and a bubble
+ * of any length, so nothing is cut off.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun OwlPerch(talk: OwlTalk, today: LocalDate, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f || !com.owl.tracker.ui.AppViewModel.greetingsOn }
+    var speaking by rememberSaveable { mutableStateOf<String?>(null) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var checkIn by remember { mutableStateOf(OwlCheckIn.isOn(context) && !OwlCheckIn.doneToday(context, today)) }
+    // A line said goes away by itself after a while
+    LaunchedEffect(speaking) { if (speaking != null && !still) { delay(6_000); speaking = null } }
+    val brown = Color(0xFF5A2F14)
+    val cream = Color(0xFFFFFBF3)
+    val bubble = Modifier.shadow(3.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(cream)
+    Box(modifier.fillMaxWidth().heightIn(min = 92.dp).testTag("owl_perch")) {
+        // The branch, from the left edge, with two leaves
+        Canvas(Modifier.matchParentSize()) {
+            val y = size.height - 10.dp.toPx()
+            val bark = Color(0xFF7A4E2E)
+            drawLine(bark, Offset(0f, y + 4.dp.toPx()), Offset(size.width * 0.5f, y - 6.dp.toPx()), 7.dp.toPx(), StrokeCap.Round)
+            val twig = Offset(size.width * 0.33f, y - 3.dp.toPx())
+            drawLine(bark, twig, Offset(twig.x + 18.dp.toPx(), twig.y - 16.dp.toPx()), 4.dp.toPx(), StrokeCap.Round)
+            for ((dx, dy) in listOf(20f to -18f, 28f to -12f, -48f to 2f)) {
+                drawOval(Color(0xFF6EAA6E), Offset(twig.x + dx.dp.toPx() - 7.dp.toPx(), twig.y + dy.dp.toPx() - 4.dp.toPx()), androidx.compose.ui.geometry.Size(14.dp.toPx(), 8.dp.toPx()))
+            }
+        }
+        val (frames, ms) = framesOf(talk.mood)
+        FrameOwl(
+            frames, ms, play = !still,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 6.dp).size(66.dp, 74.dp)
+                .clickable(onClickLabel = tr("Ask the owl")) { asking = true }
+                .semantics { contentDescription = tr("The owl. Tap to ask it something.") }
+                .testTag("home_owl"),
+        )
+        val side = Modifier.align(Alignment.BottomStart).padding(start = 96.dp, end = 12.dp, bottom = 20.dp)
+        when {
+            checkIn -> Column(side.then(bubble).padding(horizontal = 14.dp, vertical = 10.dp).testTag("owl_checkin"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Good morning! How do you feel about money today?"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = brown)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(Triple("calm", tr("Calm"), talk.replyCalm), Triple("okay", tr("Okay"), talk.replyOkay), Triple("tight", tr("A bit tight"), talk.replyTight)).forEach { (key, label, reply) ->
+                        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFF4EFE6)).clickable {
+                                OwlCheckIn.answer(context, today, key); checkIn = false; speaking = reply
+                            }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("checkin_$key"))
+                    }
+                    Text(tr("Not today"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { OwlCheckIn.answer(context, today, "skip"); checkIn = false }
+                            .padding(horizontal = 8.dp, vertical = 6.dp).testTag("checkin_skip"))
+                }
+            }
+            speaking != null -> Text(
+                speaking!!, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = brown,
+                modifier = side.then(bubble).clickable(onClickLabel = tr("Close")) { speaking = null }.padding(horizontal = 14.dp, vertical = 9.dp).testTag("owl_bubble"),
+            )
+            else -> Row(
+                Modifier.align(Alignment.BottomStart).padding(start = 92.dp, bottom = 52.dp).then(bubble).clickable(onClickLabel = tr("Hear what the owl has to say")) { speaking = talk.oneThing }
+                    .padding(horizontal = 12.dp, vertical = 9.dp).semantics { contentDescription = tr("The owl has something to say") }.testTag("owl_more"),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) { repeat(3) { Box(Modifier.size(6.dp).clip(CircleShape).background(brown)) } }
+        }
+    }
+    if (asking) {
+        var picked by rememberSaveable { mutableIntStateOf(-1) }
+        ModalBottomSheet(onDismissRequest = { asking = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().testTag("ask_owl"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Ask the owl"), style = MaterialTheme.typography.titleLarge)
+                Text(tr("Answers come from your own data, on this phone."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    talk.questions.forEachIndexed { i, (q, _) ->
+                        val on = i == picked
+                        Text(q, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) INVESTED.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant)
+                                .then(if (on) Modifier.border(2.dp, INVESTED, RoundedCornerShape(50)) else Modifier)
+                                .clickable { picked = i }.padding(horizontal = 14.dp, vertical = 9.dp).testTag("ask_$i"))
+                    }
+                }
+                if (picked in talk.questions.indices) Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFF6E4)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(tr("The owl says"), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Color(0xFFB8741F))
+                    Text(talk.questions[picked].second, style = MaterialTheme.typography.titleSmall, color = brown, modifier = Modifier.testTag("owl_answer"))
+                }
+            }
+        }
+    }
+}

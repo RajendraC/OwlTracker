@@ -373,6 +373,13 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun previousMonth() = monthOffset.update { (it - 1).coerceAtLeast(-24) }
     fun nextMonth() = monthOffset.update { (it + 1).coerceAtMost(0) }
 
+    /** 2.7: straight to a month from Home's title (0 this month, -1 the one before…). */
+    fun goToMonth(offset: Int) { monthOffset.value = offset.coerceIn(-24, 0) }
+
+    /** 2.7: the last [count] months for Home's month list: (offset, label), this month first. */
+    fun recentMonths(count: Int = 13): List<Pair<Int, String>> =
+        (0 downTo -(count - 1)).map { it to periodLabel(periodAt(settings.value?.budgetStartDay ?: 1, it)) }
+
     val periodTxns: StateFlow<List<Txn>> = period
         .flatMapLatest { p -> repo.observeTransactions(startMs(p.start), startMs(p.endExclusive)) }
         .catch { emit(emptyList()) }
