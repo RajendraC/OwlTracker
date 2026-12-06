@@ -1,8 +1,8 @@
 """Builds the Google Play promo video (1920x1080, 30 fps, about 55 s, no sound) from the raw
 emulator captures, using the same phone frame and Mango & Cocoa colours as the listing screenshots.
 It leads with privacy (no internet access, no account, data only on the phone and under the user's
-control), Home in each of the six Indian languages, then the app: gold coin stacks, each category's month under its weather, Paid by, fixing
-categories in one go, budgets, events and goals, bills and subscriptions, AutoPays found in bank
+control), the owl explaining SMS access before Android asks, Home and Ask the owl, Home in each of the six Indian languages, then the app: gold coin stacks, each category's month under its weather, Paid by, fixing
+categories in one go, sort-it-now for payments it can't place, budgets, events and goals, bills and subscriptions, AutoPays found in bank
 messages, reports, and sharing a report that opens on a computer. It ends on the
 price (7 days free, then ₹99 a year or ₹999 once).
 
@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_store_assets import (BEZEL, COCOA, COCOA_SOFT, INK, RIM, ROOT, SHADOW, balanced, font, mango,  # noqa: E402
+from make_store_assets import (BEZEL, COCOA, COCOA_SOFT, INK, RIM, ROOT, SHADOW, balanced, font, mango, put, tlen,  # noqa: E402
                                play_icon, rounded_mask, tidy_status_bar)
 
 W, H, FPS = 1920, 1080, 30
@@ -46,6 +46,9 @@ CAPTIONS = {
     "six": ("Six months at a glance", "Every group's trend, against your budget."),
     "paid": ("See what each card paid for", "Spending by card and bank account, by its last 4 digits."),
     "budgets": ("Budgets, events and goals", "Monthly budgets by group, Diwali or trip budgets, and savings jars."),
+    "explained": ("It asks, and says why", "Before Android asks, the owl shows what it reads, what it never opens, and where it stays."),
+    "ask": ("Ask the owl", "How am I doing? Can I spend today? Answers from your own numbers, on your phone."),
+    "sort": ("Nothing left unsorted", "A payment the owl can't place is asked about straight away, with two likely categories."),
     "languages": ("In 7 Indian languages", "English, Hindi, Marathi, Bengali, Tamil, Telugu and Kannada. Switch any time."),
     "coins": ("Where it went, in gold coins", "A stack of coins for each category. Past its budget, the coins turn rose gold."),
     "calendar": ("Each category's month", "Under its own weather: sun when spending is down, a storm when it's over budget."),
@@ -126,7 +129,8 @@ class Kit:
 
     SCREENS = ["01_welcome", "02_disclosure", "05_import_done", "70_backup", "75b_settings_reset", "10_home", "14_home_ring",
                "13d2_home_category_calendar", "15g_home_paid_by", "15i_home_paid_by_open", "34c_one_or_all", "34d_review_list",
-               "34f_review_changed", "20_budgets", "98a_bills_coming_up", "98g_autopay_found", "50_reports_top", "57_share_report"] + \
+               "34f_review_changed", "20_budgets", "98a_bills_coming_up", "98g_autopay_found", "50_reports_top", "57_share_report",
+               "10b_ask_owl", "10c_sort_note"] + \
               [f"10_home_{c}" for c, _ in LANGS]
 
     def __init__(self, src):
@@ -146,9 +150,9 @@ class Kit:
     @staticmethod
     def _line(text, size):
         f = font("Bold", size)
-        w = int(ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(text, font=f))
+        w = int(tlen(ImageDraw.Draw(Image.new("RGBA", (1, 1))), text, f))
         layer = Image.new("RGBA", (w + 4, size + 20), (0, 0, 0, 0))
-        ImageDraw.Draw(layer).text((2, 2), text, font=f, fill=COCOA_SOFT)
+        put(ImageDraw.Draw(layer), (2, 2), text, f, COCOA_SOFT)
         return layer
 
     @staticmethod
@@ -163,7 +167,7 @@ class Kit:
         for i, c in enumerate([(237, 106, 94), (245, 191, 79), (98, 197, 84)]):
             d.ellipse([18 + i * 26, bar / 2 - 7, 32 + i * 26, bar / 2 + 7], fill=c + (255,))
         d.rounded_rectangle([110, 9, width - 110, bar - 9], radius=13, fill=(255, 255, 255, 255))
-        d.text((128, 12), "owl-tracker-report.html", font=font("SemiBold", 18), fill=(120, 100, 85))
+        put(d, (128, 12), "owl-tracker-report.html", font("SemiBold", 18), (120, 100, 85))
         win.paste(page.resize((width, ph), Image.LANCZOS), (0, bar))
         win.putalpha(rounded_mask(win.size, r))
         out = Image.new("RGBA", (width + 2 * pad, ph + bar + 2 * pad), (0, 0, 0, 0))
@@ -191,11 +195,11 @@ class Kit:
         hf, sf = font("ExtraBold", 66), font("SemiBold", 36)
         y = 0
         for ln in balanced(d, head, hf, CAP_W):
-            d.text((0, y), ln, font=hf, fill=INK)
+            put(d, (0, y), ln, hf, INK)
             y += hf.size + 10
         y += 18
         for ln in balanced(d, sub, sf, CAP_W - 40):
-            d.text((0, y), ln, font=sf, fill=COCOA_SOFT)
+            put(d, (0, y), ln, sf, COCOA_SOFT)
             y += sf.size + 12
         return layer.crop((0, 0, layer.width, y + 10))
 
@@ -203,7 +207,7 @@ class Kit:
         layer = Image.new("RGBA", (420, 80), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         layer.alpha_composite(play_icon(64), (0, 6))
-        d.text((84, 14), "Owl Tracker", font=font("ExtraBold", 38), fill=INK)
+        put(d, (84, 14), "Owl Tracker", font("ExtraBold", 38), INK)
         return layer
 
     def _title_card(self, line1):
@@ -213,14 +217,14 @@ class Kit:
         layer.alpha_composite(play_icon(180), ((W - 180) // 2, 170))
         tf, f1 = font("ExtraBold", 100), font("Bold", 46)
         for text, f, y in (("Owl Tracker", tf, 382), (line1, f1, 526)):
-            d.text(((W - d.textlength(text, font=f)) / 2, y), text, font=f, fill=INK)
+            put(d, ((W - tlen(d, text, f)) / 2, y), text, f, INK)
         return layer
 
     @staticmethod
     def _badge(text):
         """A cream pill with a cocoa tick and [text]."""
         f = font("ExtraBold", 38)
-        tw = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(text, font=f)
+        tw = tlen(ImageDraw.Draw(Image.new("RGBA", (1, 1))), text, f)
         w, h, k = int(tw) + 130, 84, 3
         big = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
         d = ImageDraw.Draw(big)
@@ -230,7 +234,7 @@ class Kit:
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=COCOA + (255,))
         d.line([(cx - 11 * k, cy + 1 * k), (cx - 3 * k, cy + 9 * k), (cx + 12 * k, cy - 9 * k)], fill=(255, 210, 110, 255), width=6 * k, joint="curve")
         im = big.resize((w, h), Image.LANCZOS)
-        ImageDraw.Draw(im).text((88, (h - f.size) / 2 - 4), text, font=f, fill=INK)
+        put(ImageDraw.Draw(im), (88, (h - f.size) / 2 - 4), text, f, INK)
         return im
 
 
@@ -338,15 +342,15 @@ def scene_internet(kit, t):
         extra.alpha_composite(with_alpha(badges_layer(kit, 9, [0, 0, 0]), out))
     slide = ease_out(ramp(t, 0.2, 1.1))
     ca, cdy = caption_in(t, 0.6, 0.5)
-    z = zoom_at(t, 1.5, 4.2, 1.6)
-    full = Image.fromarray(kit.full["01_welcome"]) if z > 1.001 else None
+    z = 1.0  # 2.8: the festive welcome is shown whole (its promises sit below the doorway and languages)
+    full = None
     return compose(kit, kit.small["01_welcome"], "internet", ca, cdy, phone_dy=(1 - slide) * 1100,
                    brand_alpha=ease(ramp(t, 0.6, 1.1)), extra=extra, zoom=z, focus=(540, 1040), full=full)
 
 
 def scene_account(kit, t):
     """No sign-in: a tap on Get started goes straight in."""
-    before = ripple(kit.small["01_welcome"], 540, 1639, ramp(t, 0.9, 1.4))
+    before = ripple(kit.small["01_welcome"], 540, 2083, ramp(t, 0.9, 1.4))
     p = ramp(t, 1.25, 1.75)
     ca, cdy = caption_in(t)
     return compose(kit, crossfade(before, kit.small["02_disclosure"], p), "account", ca, cdy, old="internet",
@@ -430,7 +434,7 @@ def scene_languages(kit, t):
     """The welcome screen's language buttons, then Home in each language in turn, its name in a pill by the caption."""
     s = kit.small
     if t < LANG_HOLD:
-        screen = crossfade(s["10_home"], s["01_welcome"], ramp(t, 0.0, 0.5))
+        screen = crossfade(s["10b_ask_owl"], s["01_welcome"], ramp(t, 0.0, 0.5))
         name = None
     else:
         k = int((t - LANG_HOLD) // LANG_STEP)
@@ -446,7 +450,7 @@ def scene_languages(kit, t):
         extra = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         extra.alpha_composite(pill, (CAP_X, 760))
     ca, cdy = caption_in(t)
-    return compose(kit, screen, "languages", ca, cdy, old="home", old_alpha=1 - ease(ramp(t, 0, 0.25)), extra=extra)
+    return compose(kit, screen, "languages", ca, cdy, old="ask", old_alpha=1 - ease(ramp(t, 0, 0.25)), extra=extra)
 
 
 def scene_outro(kit, t):
@@ -471,22 +475,25 @@ def scenes(kit):
     s = kit.small
     return [
         ("01-intro", 4.2, lambda t: scene_intro(kit, t)),
-        ("02-internet", 5.4, lambda t: scene_internet(kit, t)),
+        ("02-internet", 5.0, lambda t: scene_internet(kit, t)),
         ("03-account", 4.6, lambda t: scene_account(kit, t)),
-        ("04-phone", 4.4, lambda t: switch(kit, t, s["02_disclosure"], s["05_import_done"], "account", "phone")),
-        ("05-control", 5.6, lambda t: scene_control(kit, t)),
-        ("06-home", 4.2, lambda t: switch(kit, t, s["75b_settings_reset"], s["10_home"], "control", "home")),
-        ("07-languages", LANG_HOLD + LANG_STEP * len(LANGS) + 0.5, lambda t: scene_languages(kit, t)),
-        ("08-coins", 4.6, lambda t: switch(kit, t, s[f"10_home_{LANGS[-1][0]}"], s["14_home_ring"], "languages", "coins")),
-        ("09-calendar", 4.6, lambda t: switch(kit, t, s["14_home_ring"], s["13d2_home_category_calendar"], "coins", "calendar")),
-        ("10-paid", 5.4, lambda t: scene_paid(kit, t)),
-        ("11-review", 5.6, lambda t: scene_review(kit, t)),
-        ("12-budgets", 4.2, lambda t: switch(kit, t, s["34f_review_changed"], s["20_budgets"], "review", "budgets")),
-        ("13-bills", 4.6, lambda t: switch(kit, t, s["20_budgets"], s["98a_bills_coming_up"], "budgets", "bills")),
-        ("14-autopays", 4.6, lambda t: switch(kit, t, s["98a_bills_coming_up"], s["98g_autopay_found"], "bills", "autopays")),
-        ("15-reports", 4.0, lambda t: switch(kit, t, s["98g_autopay_found"], s["50_reports_top"], "autopays", "reports")),
-        ("16-share", 6.6, lambda t: scene_share(kit, t)),
-        ("17-outro", 6.0, lambda t: scene_outro(kit, t)),
+        ("04-explained", 4.6, lambda t: switch(kit, t, s["02_disclosure"], s["02_disclosure"], "account", "explained")),
+        ("05-phone", 4.4, lambda t: switch(kit, t, s["02_disclosure"], s["05_import_done"], "explained", "phone")),
+        ("06-control", 5.6, lambda t: scene_control(kit, t)),
+        ("07-home", 4.2, lambda t: switch(kit, t, s["75b_settings_reset"], s["10_home"], "control", "home")),
+        ("08-ask", 4.6, lambda t: switch(kit, t, s["10_home"], s["10b_ask_owl"], "home", "ask")),
+        ("09-languages", LANG_HOLD + LANG_STEP * len(LANGS) + 0.5, lambda t: scene_languages(kit, t)),
+        ("10-coins", 4.6, lambda t: switch(kit, t, s[f"10_home_{LANGS[-1][0]}"], s["14_home_ring"], "languages", "coins")),
+        ("11-calendar", 4.6, lambda t: switch(kit, t, s["14_home_ring"], s["13d2_home_category_calendar"], "coins", "calendar")),
+        ("12-paid", 5.4, lambda t: scene_paid(kit, t)),
+        ("13-review", 5.6, lambda t: scene_review(kit, t)),
+        ("14-sort", 4.6, lambda t: switch(kit, t, s["34f_review_changed"], s["10c_sort_note"], "review", "sort")),
+        ("15-budgets", 4.2, lambda t: switch(kit, t, s["10c_sort_note"], s["20_budgets"], "sort", "budgets")),
+        ("16-bills", 4.6, lambda t: switch(kit, t, s["20_budgets"], s["98a_bills_coming_up"], "budgets", "bills")),
+        ("17-autopays", 4.6, lambda t: switch(kit, t, s["98a_bills_coming_up"], s["98g_autopay_found"], "bills", "autopays")),
+        ("18-reports", 4.0, lambda t: switch(kit, t, s["98g_autopay_found"], s["50_reports_top"], "autopays", "reports")),
+        ("19-share", 6.6, lambda t: scene_share(kit, t)),
+        ("20-outro", 6.0, lambda t: scene_outro(kit, t)),
     ]
 
 

@@ -101,7 +101,7 @@ SCREENS = [
     ("01_welcome", "No internet. No account.", "Your data stays on your phone, and you're in control"),
     ("languages", "In 7 Indian languages", "Pick yours when you start, and switch any time"),
     ("14_home_ring", "Where it went, in gold coins", "A stack for each category; past its budget, rose gold"),
-    ("13d2_home_category_calendar", "Each category's month", "Sun when spending is down, a storm when it's over"),
+    ("10b_ask_owl", "Ask the owl", "How am I doing? Can I spend today? Answered from your own numbers"),
     (("98a_bills_coming_up", "98g_autopay_found"), "Bills and AutoPays",
      "What's still to go out this month, and AutoPays found in your bank's messages"),
     ("20_budgets", "Budgets, events and goals", "Monthly budgets, Diwali or trip budgets, savings jars"),
@@ -109,7 +109,7 @@ SCREENS = [
 ]
 
 
-NAMES = ["home", "privacy", "languages", "coins", "calendar", "bills", "budgets", "reports"]
+NAMES = ["home", "privacy", "languages", "coins", "ask", "bills", "budgets", "reports"]
 
 # The languages screenshot: the left, middle and right phones for each listing's language.
 LANG_PHONES = {"en": ["ta", "hi", "bn"], "hi": ["ta", "hi", "bn"], "mr": ["bn", "mr", "te"], "bn": ["hi", "bn", "ta"],
