@@ -172,6 +172,14 @@ class StoreScreenshots {
                 tapTag("home_owl"); Thread.sleep(900); tapTag("ask_1"); Thread.sleep(600); shot("10b_ask_owl")
                 androidx.test.espresso.Espresso.pressBack(); Thread.sleep(700)
             }.onFailure { Log.w(TAG, "The owl: not shown", it) }
+            // 2.9: a payment the owl couldn't sort waits in the owl's notes (shown with Home offers on)
+            runCatching {
+                com.owl.tracker.ui.AppViewModel.homeOffersOn = true
+                tapTag("tab_more"); Thread.sleep(500); tapTag("tab_home")
+                compose.waitUntil(8_000) { exists(hasTestTag("note_sort")) }
+                scrollTo(hasTestTag("note_sort")); Thread.sleep(600); shot("10c_sort_note")
+            }.onFailure { Log.w(TAG, "Sort note: not shown", it) }
+            com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {
                 scrollTo(hasTestTag("whats_changing"), below = 40f)

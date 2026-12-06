@@ -185,3 +185,23 @@ private fun Chip(tag: String, title: String, big: String, sub: String?, bg: Colo
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/**
+ * 2.9: a bank payment the owl couldn't sort, on Home, for when the app picked it up itself (no notification then):
+ * two likely categories, More… for the full picker, or keep it in Others. The next one shows once this is sorted.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SortNote(vm: AppViewModel, t: com.owl.tracker.data.Txn, picks: List<com.owl.tracker.data.Category>, count: Int, done: () -> Unit, modifier: Modifier = Modifier) {
+    NoteCard("note_sort", if (count > 1) tr("{0} payments need a category", count) else tr("A payment needs a category"),
+        "${t.merchantName} · ${Money.formatInr(t.amountPaise)}", tr("The owl couldn't tell where it goes. Pick one so it's counted right."), Color(0xFFB26A00), modifier) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            picks.forEachIndexed { i, c ->
+                Button(onClick = { vm.sortInto(t.id, c.id, done) }, modifier = Modifier.testTag("note_sort_pick_$i")) { Text(c.name, maxLines = 1) }
+            }
+            OutlinedButton(onClick = { vm.openSheet(com.owl.tracker.ui.Sheet.QuickCheck(t.id)) }, modifier = Modifier.testTag("note_sort_more")) { Text(tr("More…"), maxLines = 1) }
+        }
+        Text(tr("Keep in Others"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.keepInOthers(t.id, done) }.padding(vertical = 6.dp).testTag("note_sort_keep"))
+    }
+}

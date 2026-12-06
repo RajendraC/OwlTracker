@@ -238,8 +238,16 @@ fun HomeScreen(vm: AppViewModel) {
         val ok = cats.filter { it.countsAsSpend && !it.archived && it.parent == null }.map { it.id }.toSet()
         changes != null && com.owl.tracker.core.Trends.biggestMoves(changes.byCategory.filterKeys { it in ok }).isNotEmpty()
     }
+    // 2.9: bank payments the owl couldn't sort, for when the app picked them up itself (no notification then)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var sortTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val toSort by androidx.compose.runtime.produceState(emptyList<Pair<com.owl.tracker.data.Txn, List<com.owl.tracker.data.Category>>>(), dash, sortTick) {
+        value = if (AppViewModel.homeOffersOn && dash.isCurrent && com.owl.tracker.nudge.Nudges.isOn(ctx, com.owl.tracker.nudge.Nudges.SORT))
+            runCatching { com.owl.tracker.nudge.PaymentChecks.waiting(ctx) }.getOrDefault(emptyList()) else emptyList()
+    }
     // 1.9.55: the small things in one card you swipe through, the most urgent first
     val notes = buildList {
+        toSort.firstOrNull()?.let { (t, picks) -> add(OwlNote("sort") { m -> SortNote(vm, t, picks, toSort.size, { sortTick++ }, m) }) }
         if (dash.isCurrent) dueSoon.filter { it.date == today || it.date == today.plusDays(1) }.take(2).forEach { b ->
             add(OwlNote("bill_${b.id}") { m -> BillDueNote(vm, b, today, m) })
         }

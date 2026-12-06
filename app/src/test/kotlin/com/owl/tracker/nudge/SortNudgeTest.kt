@@ -70,4 +70,47 @@ class SortNudgeTest {
         assertEquals("More…", ask.actions.last().title.toString())
         assertEquals(Nudges.SORT, ask.channelId)
     }
+
+    private fun onboard() = with(compose) {
+        tapTag("get_started"); tapTag("allow_sms"); waitForTag("import_all"); tapTag("import_all"); tapTag("import_continue")
+        setMonthlyTotal("20000"); tapTag("save_budget"); com.owl.tracker.ui.passSetupSteps(); waitForTag("budget_hero")
+    }
+
+    /** 2.9: one the app picked up itself (no notification then) is asked about in the owl's notes on Home. */
+    @Test
+    fun homeAsksAboutAPaymentTheAppPickedUpItself() {
+        com.owl.tracker.ui.AppViewModel.homeOffersOn = true
+        try {
+            onboard()
+            val app = compose.activity.application as TestApp
+            inbox += card(99_011, "KUMAR TRADERS", 640)
+            runBlocking { app.container.importEngine.syncNew(); PaymentChecks.markSeen(app) } // as when the app is open
+            val first = runBlocking { PaymentChecks.waiting(app) }.first().first
+            assertEquals("Kumar Traders", first.merchantName)
+            with(compose) {
+                // Home looks again when the month's numbers change
+                waitUntil(10_000) { onAllNodes(androidx.compose.ui.test.hasText("Kumar Traders · ₹640"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                waitForTag("note_sort_pick_0")
+                tapTag("note_sort_pick_0")
+                waitUntil(10_000) { runBlocking { PaymentChecks.waiting(app) }.none { it.first.id == first.id } }
+            }
+            val now = runBlocking { app.container.repo.transaction(first.id) }!!
+            assertTrue(now.categoryId != com.owl.tracker.core.Cat.OTHERS)
+        } finally { com.owl.tracker.ui.AppViewModel.homeOffersOn = false }
+    }
+
+    /** 2.9, Settings → "Show me an example": the same notification, for the newest unsorted payment. */
+    @Test
+    fun theExampleButtonSendsTheNotificationForTheNewestUnsortedPayment() {
+        onboard()
+        val app = compose.activity.application as TestApp
+        inbox += card(99_021, "KUMAR TRADERS", 640)
+        runBlocking { app.container.importEngine.syncNew(); PaymentChecks.markSeen(app) }
+        assertEquals(PaymentChecks.Example.SENT, runBlocking { PaymentChecks.showExample(app) })
+        val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
+        assertTrue(nm.allNotifications.any { it.extras.getCharSequence("android.title").toString().startsWith("Kumar Traders") })
+        // Kept in Others: not asked about again
+        PaymentChecks.keep(app, runBlocking { PaymentChecks.waiting(app) }.first { it.first.merchantName == "Kumar Traders" }.first.id)
+        assertTrue(runBlocking { PaymentChecks.waiting(app) }.none { it.first.merchantName == "Kumar Traders" })
+    }
 }

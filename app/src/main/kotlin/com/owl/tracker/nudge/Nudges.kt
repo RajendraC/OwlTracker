@@ -459,12 +459,7 @@ object PaymentChecks {
     ) {
         Nudges.channels(context)
         val nm = NotificationManagerCompat.from(context)
-        val repo = app.container.repo
-        val now = System.currentTimeMillis()
-        val used = repo.transactions(now - 90L * 86_400_000L, now).filter { it.direction == com.owl.tracker.core.Direction.DEBIT }
-            .groupingBy { it.categoryId }.eachCount()
-        fun leaf(c: com.owl.tracker.data.Category) = c.countsAsSpend && !c.archived && !tree.isGroup(c.id) && c.id != com.owl.tracker.core.Cat.OTHERS && c.id != com.owl.tracker.core.Cat.INCOME
-        val popular = all.filter { leaf(it) }.sortedByDescending { used[it.id] ?: 0 }
+        val pick = picker(app, all, tree)
         fun open(what: String, code: Int) = PendingIntent.getActivity(
             context, code, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(Nudges.EXTRA_OPEN, what),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -480,8 +475,7 @@ object PaymentChecks {
             return
         }
         for (t in list) {
-            val inGroup = t.categoryId.takeIf { tree.isGroup(it) }?.let { g -> tree.children(g).filter { leaf(it) }.sortedByDescending { used[it.id] ?: 0 } }.orEmpty()
-            val picks = (inGroup + popular).distinctBy { it.id }.take(2)
+            val picks = pick(t)
             val id = SORT_BASE + 1 + (t.id % 100_000).toInt()
             val b = NotificationCompat.Builder(context, Nudges.SORT).setSmallIcon(R.drawable.ic_notify_owl).setColor(0xFFFFB21A.toInt())
                 .setContentTitle(tr("{0} · {1}: which category?", t.merchantName, Money.formatInr(t.amountPaise)))
@@ -497,6 +491,62 @@ object PaymentChecks {
             b.addAction(0, tr("More…"), open("check:${t.id}", t.id.toInt() + 3))
             try { nm.notify(id, b.build()) } catch (_: SecurityException) { return }
         }
+    }
+
+    /** Two likely categories for an unsorted payment: a group's own categories first, else the ones used most lately. */
+    private suspend fun picker(app: OwlTrackerApp, all: List<com.owl.tracker.data.Category>, tree: com.owl.tracker.data.CategoryTree): (com.owl.tracker.data.Txn) -> List<com.owl.tracker.data.Category> {
+        val now = app.container.clock.millis()
+        val used = app.container.repo.transactions(now - 90L * 86_400_000L, now).filter { it.direction == com.owl.tracker.core.Direction.DEBIT }
+            .groupingBy { it.categoryId }.eachCount()
+        fun leaf(c: com.owl.tracker.data.Category) = c.countsAsSpend && !c.archived && !tree.isGroup(c.id) && c.id != com.owl.tracker.core.Cat.OTHERS && c.id != com.owl.tracker.core.Cat.INCOME
+        val popular = all.filter { leaf(it) }.sortedByDescending { used[it.id] ?: 0 }
+        return { t ->
+            val inGroup = t.categoryId.takeIf { tree.isGroup(it) }?.let { g -> tree.children(g).filter { leaf(it) }.sortedByDescending { used[it.id] ?: 0 } }.orEmpty()
+            (inGroup + popular).distinctBy { it.id }.take(2)
+        }
+    }
+
+    private const val KEPT = "sort_kept"
+
+    /**
+     * 2.9: bank-SMS payments of the last [days] days the owl couldn't sort (Others, no category, or only a group), newest
+     * first, each with two likely categories. Ones the user chose to keep in Others aren't brought up again.
+     */
+    suspend fun waiting(context: android.content.Context, days: Int = 7): List<Pair<com.owl.tracker.data.Txn, List<com.owl.tracker.data.Category>>> {
+        val app = context.applicationContext as? OwlTrackerApp ?: return emptyList()
+        val repo = app.container.repo
+        val all = repo.categories()
+        val cats = all.associateBy { it.id }
+        val tree = com.owl.tracker.data.CategoryTree(all)
+        val kept = Nudges.prefs(context).getStringSet(KEPT, emptySet()).orEmpty()
+        val now = app.container.clock.millis()
+        val list = repo.transactions(now - days * 86_400_000L, now + 86_400_000L)
+            .filter { it.source == com.owl.tracker.data.Source.SMS && it.isSpending(cats[it.categoryId]) && it.id.toString() !in kept }
+            .filter { it.categoryId == com.owl.tracker.core.Cat.OTHERS || cats[it.categoryId] == null || tree.isGroup(it.categoryId) }
+            .sortedByDescending { it.occurredAt }
+        if (list.isEmpty()) return emptyList()
+        val pick = picker(app, all, tree)
+        return list.map { it to pick(it) }
+    }
+
+    /** "Keep it in Others": the owl stops asking about this payment (the last 200 kept). */
+    fun keep(context: android.content.Context, txId: Long) {
+        val p = Nudges.prefs(context)
+        val kept = (p.getStringSet(KEPT, emptySet()).orEmpty().toList() + txId.toString()).takeLast(200).toSet()
+        p.edit().putStringSet(KEPT, kept).apply()
+    }
+
+    enum class Example { SENT, NOTHING_TO_SORT, NOT_ALLOWED, OFF }
+
+    /** 2.9, Settings → "Show me an example": the sort-it-now notification for the newest unsorted payment (last 60 days). */
+    suspend fun showExample(context: android.content.Context): Example {
+        val app = context.applicationContext as? OwlTrackerApp ?: return Example.NOTHING_TO_SORT
+        if (!Nudges.allowed(context)) return Example.NOT_ALLOWED
+        if (!Nudges.isOn(context, Nudges.SORT)) return Example.OFF
+        val t = waiting(context, 60).firstOrNull()?.first ?: return Example.NOTHING_TO_SORT
+        val all = app.container.repo.categories()
+        askToSort(context, app, listOf(t), all, all.associateBy { it.id }, com.owl.tracker.data.CategoryTree(all))
+        return Example.SENT
     }
 
     /** Everything stored so far has been seen (the app was open): only later payments get a nudge. */

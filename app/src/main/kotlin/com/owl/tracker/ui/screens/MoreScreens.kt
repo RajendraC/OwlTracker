@@ -382,7 +382,7 @@ fun SettingsScreen(vm: AppViewModel, platform: Platform) {
         }
 
         SectionLabel(tr("Owl nudges"))
-        NudgeSettings(vm.household.collectAsStateWithLifecycle().value != null)
+        NudgeSettings(vm, vm.household.collectAsStateWithLifecycle().value != null)
 
         SectionLabel(tr("Monthly report"))
         MonthlyReportSettings()
@@ -580,7 +580,7 @@ private fun ThemeChoice(mode: ThemeMode, onPick: (ThemeMode) -> Unit) {
  * permission to notify; until then the switches are shown but nothing is sent.
  */
 @Composable
-private fun NudgeSettings(inHousehold: Boolean = false) {
+private fun NudgeSettings(vm: AppViewModel, inHousehold: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var allowed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.owl.tracker.nudge.Nudges.allowed(context)) }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { allowed = it }
@@ -613,6 +613,12 @@ private fun NudgeSettings(inHousehold: Boolean = false) {
                 com.owl.tracker.nudge.Nudges.setOn(context, kind, v)
                 if (v && !allowed && android.os.Build.VERSION.SDK_INT >= 33) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }, if (i == 0) Ic.bell else null, Modifier.testTag("nudge_$kind"))
+            // 2.9: see the sort-it-now notification any time, with the newest unsorted payment
+            if (kind == com.owl.tracker.nudge.Nudges.SORT && on[kind] == true) {
+                androidx.compose.material3.TextButton(onClick = { vm.showSortExample() }, modifier = Modifier.padding(start = 8.dp).testTag("nudge_sort_example")) {
+                    Text(tr("Show me an example"))
+                }
+            }
         }
         // 2.7: the owl's morning check-in on Home (no notification; off unless turned on)
         Divider()

@@ -2034,6 +2034,34 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         say(if (remember) tr("Rule saved: {0} → {1}", t.merchantName, name) + (if (n > 1) tr(" ({0} updated)", n) else "") else tr("Moved to {0}", name))
     }
 
+    /** 2.9: sorted from the owl's note on Home (this payment only, as from the notification). */
+    fun sortInto(txId: Long, categoryId: String, done: () -> Unit = {}) = viewModelScope.launch {
+        if (!editable()) return@launch
+        repo.setCategory(txId, categoryId, false)
+        androidx.core.app.NotificationManagerCompat.from(c.context).cancel(com.owl.tracker.nudge.PaymentChecks.SORT_BASE + 1 + (txId % 100_000).toInt())
+        val name = categories.value.firstOrNull { it.id == categoryId }?.name ?: categoryId
+        say(tr("Moved to {0}", name))
+        runCatching { com.owl.tracker.nudge.OwlWidgets.refresh(c.context) }
+        done()
+    }
+
+    /** 2.9: "Keep in Others": the owl stops asking about this payment. */
+    fun keepInOthers(txId: Long, done: () -> Unit = {}) {
+        com.owl.tracker.nudge.PaymentChecks.keep(c.context, txId)
+        androidx.core.app.NotificationManagerCompat.from(c.context).cancel(com.owl.tracker.nudge.PaymentChecks.SORT_BASE + 1 + (txId % 100_000).toInt())
+        done()
+    }
+
+    /** 2.9, Settings: send the sort-it-now notification for the newest unsorted payment, to see how it looks. */
+    fun showSortExample() = viewModelScope.launch {
+        when (runCatching { com.owl.tracker.nudge.PaymentChecks.showExample(c.context) }.getOrDefault(com.owl.tracker.nudge.PaymentChecks.Example.NOTHING_TO_SORT)) {
+            com.owl.tracker.nudge.PaymentChecks.Example.SENT -> say(tr("Sent. Look in your notifications."))
+            com.owl.tracker.nudge.PaymentChecks.Example.NOT_ALLOWED -> say(tr("Allow nudges first, then try again."))
+            com.owl.tracker.nudge.PaymentChecks.Example.OFF -> say(tr("Turn on \"New payments with no category\" first."))
+            com.owl.tracker.nudge.PaymentChecks.Example.NOTHING_TO_SORT -> say(tr("Nothing needs a category right now. The example uses a bank payment that landed in Others."))
+        }
+    }
+
     fun sameMerchantCount(txId: Long): Flow<Int> = repo.observeSameMerchantCount(txId)
 
     /** For "Was this right?": the payment's own category first, then the three used most in the last three months. */
