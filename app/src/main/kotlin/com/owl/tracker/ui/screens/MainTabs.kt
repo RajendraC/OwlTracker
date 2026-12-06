@@ -718,12 +718,12 @@ private fun HomeHeader(
                 Column(Modifier.weight(1f)) {
                     Text(greeting(), style = MaterialTheme.typography.labelLarge, color = brand.onHeaderSoft)
                     Row(
-                        Modifier.clip(RoundedCornerShape(12.dp)).then(if (!weekMode) Modifier.clickable(onClickLabel = tr("Pick a month")) { months = true } else Modifier),
+                        Modifier.clip(RoundedCornerShape(12.dp)).testTag("month_menu").then(if (!weekMode) Modifier.clickable(onClickLabel = tr("Pick a month")) { months = true } else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         com.owl.tracker.ui.components.FirstThatFits(
                             shorterLabels(periodText), style = MaterialTheme.typography.headlineSmall, color = brand.onHeader,
-                            modifier = Modifier.weight(1f, fill = false).semantics { heading() }.testTag("period_label"),
+                            modifier = Modifier.weight(1f, fill = false).semantics(mergeDescendants = true) { heading() }.testTag("period_label"),
                         )
                         if (!weekMode) Icon(Ic.chevDown, contentDescription = null, tint = brand.onHeader, modifier = Modifier.padding(start = 4.dp).size(22.dp))
                         androidx.compose.material3.DropdownMenu(expanded = months, onDismissRequest = { months = false }) {
