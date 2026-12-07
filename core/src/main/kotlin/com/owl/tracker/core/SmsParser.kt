@@ -245,6 +245,9 @@ object SmsParser {
 
     private val TERMINATORS = """(?=\s*(?:\n|$|\bon\b|\bref\b|\brefno\b|\bupi\b|\bvia\b|\bavl\b|\bavbl\b|\bbal\b|\bfrom\b|\bthru\b|\busing\b|\bcredited\b|\bdebited\b|\(|\.\s|\.$|;|,\s|\bif\b|\bnot\s+you\b|-\s))"""
     private val MERCHANT_PATTERNS_DEBIT = listOf(
+        // 2.12, Axis: "Your A/c has been debited towards Icici Prudential Life Insurance Company Limited for INR 1489.00 …
+        // a2f0…@okaxis": the payee's name is longer than most, and the UPI ID after it says nothing
+        Regex("""(?i)\bdebited\s+towards\s+(.{2,64}?)\s+for\s+(?:inr|rs\.?|₹)"""),
         // ICICI: "debited Rs. 10,000.00 on 01-Dec-26 InfoACH*GROWW INV.Avl Bal…": the payee follows "Info"
         Regex("""(?i)\bon\s+\d{1,2}[-/][A-Za-z0-9]{2,3}[-/]\d{2,4}\s*info[:\s]*([A-Za-z0-9].{1,39}?)$TERMINATORS"""),
         Regex("""(?i)\btrf\s+to\s+(.{2,40}?)$TERMINATORS"""),

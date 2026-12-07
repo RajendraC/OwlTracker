@@ -21,6 +21,15 @@ class BillMatchTest {
     }
 
     @Test
+    fun theUsersAxisSmsNamesTheInsurerNotTheUpiId() {
+        val r = SmsParser.parse(SmsMessage(1, "AX-AXISBK-S",
+            "Your A/c has been debited towards Icici Prudential Life Insurance Company Limited for INR 1489.00 on 05-12-26. a2f0d57668d24814a696593ec3add1cb@okaxis - Axis Bank", 0))
+        val t = (r as ParseResult.Accepted).tx
+        assertEquals(1_489_00L, t.amountPaise)
+        assertTrue("payee was ${t.merchantRaw}", t.merchantRaw.orEmpty().lowercase().startsWith("icici prudential life"))
+    }
+
+    @Test
     fun aFixedBillWantsTheAmountWithinAboutTwoPercent() {
         assertTrue(Planned.amountFits(pru, 1_510_00))
         assertFalse(Planned.amountFits(pru, 1_600_00))

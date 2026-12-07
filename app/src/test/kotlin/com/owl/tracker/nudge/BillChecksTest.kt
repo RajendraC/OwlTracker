@@ -50,11 +50,11 @@ class BillChecksTest {
 
     /** The user's SMS (7 Dec), its date moved to the test clock's week. */
     private fun axis(id: Long) = SmsMessage(id, "AX-AXISBK-S",
-        "Your A/c has been debited towards Icici Prudential Life Insurance Company Limited for INR 1489.00 on 16-10-26. a2f0d57668d24814a696593ec3add1cb@okaxis - Axis Bank",
+        "Your A/c has been debited towards Icici Prudential Life Insurance Company Limited for INR 1489.00 on 18-10-26. a2f0d57668d24814a696593ec3add1cb@okaxis - Axis Bank",
         TEST_CLOCK.millis() - 2 * 3_600_000L)
 
     private fun upi(id: Long, rupees: String) = SmsMessage(id, "VM-HDFCBK",
-        "Rs $rupees debited from a/c **4321 on 16-10-26 to VPA a2f0d57668d24814a696593ec3add1cb@okaxis. Ref 999888777611 -HDFC Bank",
+        "Rs $rupees debited from a/c **4321 on 18-10-26 to VPA a2f0d57668d24814a696593ec3add1cb@okaxis. Ref 999888777611 -HDFC Bank",
         TEST_CLOCK.millis() - 3_600_000L)
 
     private val oct18: LocalDate = LocalDate.of(2026, 10, 18)
@@ -65,7 +65,7 @@ class BillChecksTest {
     }
 
     private fun addBill(app: TestApp, next: LocalDate, match: String = "") = runBlocking {
-        val b = PlannedPay("icici_pru", "Icici Prudential Life", 1_489_00, Every.MONTH, next, bill = true, how = PaidHow.AUTOPAY,
+        val b = PlannedPay("icicipru", "Icici Prudential Life", 1_489_00, Every.MONTH, next, bill = true, how = PaidHow.AUTOPAY,
             categoryId = Cat.INSURANCE, match = match)
         app.container.repo.updateSettings { s ->
             val st = PlannedStore.fromJson(s.planned)
@@ -102,13 +102,13 @@ class BillChecksTest {
         inbox += upi(99_212, "2300.00") // not close to ₹1,489: never asked
         runBlocking { app.container.importEngine.syncNew(); PaymentChecks.run(app) }
         val asked = titles(app).filter { it.contains("Was it your") }
-        assertEquals(listOf("₹1,489 paid on 16 Oct. Was it your Icici Prudential Life bill?"), asked)
+        assertEquals(listOf("₹1,489 paid on 18 Oct. Was it your Icici Prudential Life bill?"), asked)
 
         val t = runBlocking { app.container.repo.smsTransactionsSince(0) }.first { it.smsId == 99_211L }
         // On Home too, for one the app picked up itself
         assertEquals(listOf(t.id), runBlocking { BillChecks.asks(app) }.map { it.txn.id })
-        runBlocking { BillChecks.confirm(app, "icici_pru", t.id) }
-        val bill = runBlocking { PlannedStore.fromJson(app.container.repo.settings().planned).items.single { it.id == "icici_pru" } }
+        runBlocking { BillChecks.confirm(app, "icicipru", t.id) }
+        val bill = runBlocking { PlannedStore.fromJson(app.container.repo.settings().planned).items.single { it.id == "icicipru" } }
         assertEquals(t.merchantKey, bill.match)
         assertEquals(Cat.INSURANCE, runBlocking { app.container.repo.transaction(t.id) }!!.categoryId)
         assertTrue(runBlocking { BillChecks.asks(app) }.isEmpty())
@@ -122,7 +122,7 @@ class BillChecksTest {
         val app = compose.activity.application as TestApp
         addBill(app, oct18.minusDays(6)) // due 12 Oct, nothing seen
         val missed = runBlocking { BillChecks.missed(app) }
-        assertEquals(listOf("icici_pru|2026-10-12"), missed.map { it.key })
+        assertEquals(listOf("icicipru|2026-10-12"), missed.map { it.key })
         runBlocking { BillChecks.checkMissed(app) }
         assertTrue(titles(app).contains("Icici Prudential Life ₹1,489 was due on 12 Oct"))
         runBlocking { BillChecks.checkMissed(app) } // not again the same evening
