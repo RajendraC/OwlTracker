@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -503,6 +504,38 @@ class StoreScreenshots {
                 withVm { it.closeSheet() }
                 Thread.sleep(600)
                 runCatching { tapText("All") }
+            }
+
+            // 2.10: a FASTag recharge (counted) and a toll paid from the FASTag balance (a trip, not counted again)
+            section("tolls") {
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                val now = System.currentTimeMillis()
+                runBlocking {
+                    app.container.repo.insertAll(listOf(
+                        com.owl.tracker.data.NewTxn(500_00, com.owl.tracker.core.Direction.DEBIT, now - 26 * 3_600_000L,
+                            "FASTag", "fastag", null, null, com.owl.tracker.core.Cat.TOLLS, "HDFC Bank A/c XX4821", "HDFC Bank", "VM-HDFCBK-S", null,
+                            com.owl.tracker.data.Source.SMS, -96L, false,
+                            smsBody = "Rs.500.00 debited from A/c XX4821 to NETC FASTAG RECHARGE. -HDFC Bank"),
+                        com.owl.tracker.data.NewTxn(65_00, com.owl.tracker.core.Direction.DEBIT, now - 2 * 3_600_000L,
+                            "Attibele Toll Plaza", "fastag", null, null, com.owl.tracker.core.Cat.TOLLS, "HDFC Bank FASTag", "HDFC Bank", "VM-HDFCBK-S", null,
+                            com.owl.tracker.data.Source.SMS, -97L, false, excluded = true,
+                            smsBody = "Rs.65.00 deducted from your HDFC Bank FASTag for vehicle KA01XX1234 at ATTIBELE TOLL PLAZA. Avl Bal: Rs.435.00"),
+                    ))
+                }
+                tapTag("tab_activity"); Thread.sleep(1200)
+                runCatching { compose.onNodeWithTag("search").performTextInput("Toll") }
+                Thread.sleep(1500)
+                shot("30t_toll_trip")
+                runCatching { tapText("Attibele Toll Plaza") }
+                Thread.sleep(1200)
+                shot("30u_toll_trip_detail")
+                withVm { it.closeSheet() }
+                Thread.sleep(600)
+                runCatching { compose.onNodeWithTag("search").performTextClearance(); compose.onNodeWithTag("search").performTextInput("FASTag") }
+                Thread.sleep(1500)
+                shot("30v_fastag_recharge")
+                runCatching { compose.onNodeWithTag("search").performTextClearance() }
+                Thread.sleep(600)
             }
 
             // Amazon: the picker that moves one payment at a time, a split, then a rule on the Rules screen
