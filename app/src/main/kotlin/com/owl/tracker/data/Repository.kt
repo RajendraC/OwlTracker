@@ -724,7 +724,7 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
      * (empty [parts]; [joinTo] picks the category, else the biggest part's). The payment's own category becomes
      * the biggest part's, so lists that show one category show that one.
      */
-    suspend fun setParts(txId: Long, parts: List<TxnPart>, joinTo: String? = null): Boolean = write { d ->
+    suspend fun setParts(txId: Long, parts: List<TxnPart>, joinTo: String? = null, keepCategory: Boolean = false): Boolean = write { d ->
         val t = d.query("SELECT $TX_COLS FROM transactions WHERE id = ?", arrayOf<Any?>(txId)).use { c -> c.toTxns().firstOrNull() } ?: return@write false
         if (parts.isEmpty()) {
             val cat = joinTo ?: t.parts.maxByOrNull { it.paise }?.categoryId ?: t.categoryId
@@ -734,7 +734,8 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
         if (t.isMoneyIn || !Parts.valid(parts, t.amountPaise)) return@write false
         d.update(
             "transactions", CONFLICT_REPLACE,
-            contentValuesOf("parts" to Parts.encode(parts), "category_id" to parts.maxBy { it.paise }.categoryId, "needs_review" to 0),
+            // 2.11: a shared bill keeps its own category (Dining), even when the friends' shares are the bigger part
+            contentValuesOf("parts" to Parts.encode(parts), "category_id" to (if (keepCategory) t.categoryId else parts.maxBy { it.paise }.categoryId), "needs_review" to 0),
             "id = ?", arrayOf<Any?>(txId),
         )
         true

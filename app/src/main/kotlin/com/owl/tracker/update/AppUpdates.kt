@@ -241,6 +241,7 @@ object WhatsNew {
 
     private val NOTES: Map<String, List<Item>> = mapOf(
         "2.11" to listOf(
+            Item(tr("Shared bills: only your share counts"), tr("After a bigger bill at a restaurant or a food app, the owl asks if it was shared. Split it, and only your share counts; the rest waits in To get back. When a friend pays you back, the owl asks if it's for that bill, and Home shows what's still owed. Settings → Owl nudges → Shared bills sets the amount, or turns it off.")),
             Item(tr("Toll trips counted once, for every bank"), tr("Toll messages like HDFC's \"Toll Paid! … Wallet Bal\" are now seen as paid from your FASTag balance: they show as trips under Tolls & FASTag, named after the plaza, and only your recharges count as spending. Ones already counted are fixed once.")),
         ),
         "2.10" to listOf(

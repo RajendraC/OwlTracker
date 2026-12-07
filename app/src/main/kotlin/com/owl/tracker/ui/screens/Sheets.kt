@@ -103,6 +103,7 @@ fun SheetHost(vm: AppViewModel) {
                 is Sheet.TxnDetail -> TxnDetailSheet(vm, current.id)
                 is Sheet.CategoryPick -> CategoryPickSheet(vm, current.txId)
                 is Sheet.QuickCheck -> QuickCheckSheet(vm, current.txId)
+                is Sheet.SharedBill -> SharedBillSheet(vm, current.txId)
                 is Sheet.GoalEdit -> GoalEditSheet(vm, current.id)
                 is Sheet.PlannedEdit -> PlannedEditSheet(vm, current.id, current.bill)
                 is Sheet.GoalAdd -> GoalAddSheet(vm, current.id, current.suggest)

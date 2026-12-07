@@ -90,6 +90,8 @@ object Ic {
         "investments" to icon("M3 17l6-6 4 4 8-8M15 7h6v6"),
         "cash" to icon("M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10h.01M18 14h.01"),
         "transfer" to icon("M4 8h14l-3-3M20 16H6l3 3"),
+        // 2.11, To get back: two hands meeting
+        "handshake" to icon("M3 11l4-4 4 2 3-2 7 5M3 11l5 6 2-1 2 2 2-1 2 1 3-3M10 9l3 4M7 15l2-2M10 16l2-2"),
         "others" to icon("M6 12h.01M12 12h.01M18 12h.01", 2.6f),
         "income" to icon("M12 4v11M7 10l5 5 5-5M5 20h14"),
         "sports" to icon("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16M4 12h16M7 6.3c2.2 3.2 2.2 8.2 0 11.4M17 6.3c-2.2 3.2-2.2 8.2 0 11.4"),

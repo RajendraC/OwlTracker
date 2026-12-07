@@ -105,7 +105,7 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
 
 /** A note's card: the owl, a small title, the big line, a line under it, and its buttons. */
 @Composable
-private fun NoteCard(tag: String, title: String, big: String, sub: String?, tint: Color, modifier: Modifier, actions: @Composable () -> Unit) {
+internal fun NoteCard(tag: String, title: String, big: String, sub: String?, tint: Color, modifier: Modifier, actions: @Composable () -> Unit) {
     ClaySurface(RoundedCornerShape(28.dp), modifier.fillMaxWidth().testTag(tag), elevation = 10.dp) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OwlMark(46.dp)

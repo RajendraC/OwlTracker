@@ -105,6 +105,8 @@ sealed interface Sheet {
     data class CategoryPick(val txId: Long) : Sheet
     /** "Was this right?" for a new payment: its category, or one of a few others, in one tap. */
     data class QuickCheck(val txId: Long) : Sheet
+    /** 2.11: a bill shared with friends: how many people, and (if you like) who. */
+    data class SharedBill(val txId: Long) : Sheet
     /** A new savings goal, or changing one ([id]). */
     data class GoalEdit(val id: String?) : Sheet
     /** A subscription or bill added by hand, or changing one ([id]); [bill] for a new bill. */
@@ -1326,6 +1328,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         what.removePrefix("check:").toLongOrNull()?.takeIf { what.startsWith("check:") }?.let { id ->
             go(Screen.HOME); openSheet(Sheet.QuickCheck(id)); return
         }
+        // "share:<id>": a shared-bill nudge, tapped for more people or names
+        what.removePrefix("share:").toLongOrNull()?.takeIf { what.startsWith("share:") }?.let { id ->
+            go(Screen.HOME); openSheet(Sheet.SharedBill(id)); return
+        }
         when (what) {
             com.owl.tracker.nudge.Nudges.OPEN_BUDGETS -> go(Screen.BUDGETS)
             com.owl.tracker.nudge.Nudges.OPEN_ADD -> { go(Screen.HOME); openSheet(Sheet.AddExpense) }
@@ -2032,6 +2038,48 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val name = categories.value.firstOrNull { it.id == categoryId }?.name ?: "category"
         _sheet.value = Sheet.TxnDetail(txId)
         say(if (remember) tr("Rule saved: {0} → {1}", t.merchantName, name) + (if (n > 1) tr(" ({0} updated)", n) else "") else tr("Moved to {0}", name))
+    }
+
+    /** 2.11: a bill shared between [people] (you too); [names] are the friends', any blank. */
+    fun splitShared(txId: Long, people: Int, names: List<String?> = emptyList(), done: () -> Unit = {}) = viewModelScope.launch {
+        if (!editable()) return@launch
+        if (com.owl.tracker.nudge.SharedBills.split(c.context, txId, people, names)) {
+            val b = com.owl.tracker.nudge.SharedBills.bills(c.context).firstOrNull { it.txId == txId }
+            if (b != null) say(tr("Your share {0} counts. {1} to get back.", Money.formatInr(b.mine), Money.formatInr(b.owed)))
+        }
+        androidx.core.app.NotificationManagerCompat.from(c.context).cancel(com.owl.tracker.nudge.PaymentChecks.shareId(txId))
+        runCatching { com.owl.tracker.nudge.OwlWidgets.refresh(c.context) }
+        done()
+    }
+
+    /** 2.11: "Just me": not asked about this payment, nor this place, again. */
+    fun sharedJustMe(txId: Long, done: () -> Unit = {}) = viewModelScope.launch {
+        repo.transaction(txId)?.let { com.owl.tracker.nudge.SharedBills.justMe(c.context, it) }
+        androidx.core.app.NotificationManagerCompat.from(c.context).cancel(com.owl.tracker.nudge.PaymentChecks.shareId(txId))
+        done()
+    }
+
+    /** 2.11: not shared after all: back into one category, nothing to get back. */
+    fun unsplitShared(txId: Long, done: () -> Unit = {}) = viewModelScope.launch {
+        if (!editable()) return@launch
+        com.owl.tracker.nudge.SharedBills.unsplit(c.context, txId)
+        done()
+    }
+
+    /** 2.11: a friend's share paid back (or not, to undo); with [creditTxId], that money in is the payback. */
+    fun sharePaid(billTx: Long, index: Int, paid: Boolean, creditTxId: Long? = null, name: String? = null, done: () -> Unit = {}) = viewModelScope.launch {
+        if (!editable()) return@launch
+        com.owl.tracker.nudge.SharedBills.markPaid(c.context, billTx, index, paid, creditTxId, name)
+        if (creditTxId != null) androidx.core.app.NotificationManagerCompat.from(c.context).cancel(com.owl.tracker.nudge.PaymentChecks.paybackId(creditTxId))
+        if (paid) say(tr("Marked paid back"))
+        done()
+    }
+
+    /** 2.11: that money in isn't a share paid back. */
+    fun notPayback(creditTxId: Long, done: () -> Unit = {}) {
+        com.owl.tracker.nudge.SharedBills.notPayback(c.context, creditTxId)
+        androidx.core.app.NotificationManagerCompat.from(c.context).cancel(com.owl.tracker.nudge.PaymentChecks.paybackId(creditTxId))
+        done()
     }
 
     /** 2.9: sorted from the owl's note on Home (this payment only, as from the notification). */

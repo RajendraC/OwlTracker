@@ -598,6 +598,7 @@ private fun NudgeSettings(vm: AppViewModel, inHousehold: Boolean = false) {
             Triple(com.owl.tracker.nudge.Nudges.WEEKLY, tr("Sunday: your week"), tr("The week's total, against the week before")),
             Triple(com.owl.tracker.nudge.Nudges.RECAP, tr("Month recap"), tr("On the 1st: your month in a few cards")),
             Triple(com.owl.tracker.nudge.Nudges.SORT, tr("New payments with no category"), tr("Straight away, so you can pick one")),
+            Triple(com.owl.tracker.nudge.Nudges.SHARED, tr("Shared bills"), tr("A bigger bill at a restaurant or a food app: the owl asks if it was split, then matches friends paying you back")),
             Triple(com.owl.tracker.nudge.Nudges.CHECK, tr("New payments: was it right?"), tr("Confirm or change a new payment's category from the nudge")),
             Triple(com.owl.tracker.nudge.Nudges.REPORT, tr("Monthly report"), tr("On the 2nd: last month's report, to look through on a computer")),
             Triple(com.owl.tracker.nudge.Nudges.SALARY, tr("Salary day"), tr("When your salary comes in: a nudge to set some aside")),
@@ -613,6 +614,8 @@ private fun NudgeSettings(vm: AppViewModel, inHousehold: Boolean = false) {
                 com.owl.tracker.nudge.Nudges.setOn(context, kind, v)
                 if (v && !allowed && android.os.Build.VERSION.SDK_INT >= 33) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }, if (i == 0) Ic.bell else null, Modifier.testTag("nudge_$kind"))
+            // 2.11: from how much a restaurant or food-app bill is asked about
+            if (kind == com.owl.tracker.nudge.Nudges.SHARED && on[kind] == true) SharedMinChips()
             // 2.9: see the sort-it-now notification any time, with the newest unsorted payment
             if (kind == com.owl.tracker.nudge.Nudges.SORT && on[kind] == true) {
                 androidx.compose.material3.TextButton(onClick = { vm.showSortExample() }, modifier = Modifier.padding(start = 8.dp).testTag("nudge_sort_example")) {
@@ -691,6 +694,25 @@ private fun PaletteChoice(picked: com.owl.tracker.ui.theme.Palette, onPick: (com
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 2.11: Settings → Owl nudges → Shared bills: from how much the owl asks. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SharedMinChips() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var min by remember { androidx.compose.runtime.mutableLongStateOf(com.owl.tracker.nudge.SharedBills.minPaise(ctx)) }
+    Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
+        Text(tr("Ask from"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.owl.tracker.nudge.SharedBills.MIN_CHOICES.forEach { p ->
+                androidx.compose.material3.FilterChip(
+                    selected = min == p, onClick = { min = p; com.owl.tracker.nudge.SharedBills.setMinPaise(ctx, p) },
+                    label = { Text(com.owl.tracker.core.Money.formatInr(p)) }, modifier = Modifier.testTag("shared_min_${p / 100}"),
+                )
             }
         }
     }

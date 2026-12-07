@@ -52,7 +52,9 @@ object Nudges {
     const val GOALS = "goals"
     /** 2.5: a new payment the owl couldn't put in a category, asked about straight away (the user, 5 Dec). */
     const val SORT = "sort"
-    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, SORT, CHECK, REPORT, SALARY, HOUSE, GOALS)
+    /** 2.11: a bigger restaurant or food-app bill: shared? And a friend's share paid back. */
+    const val SHARED = "shared"
+    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, SORT, SHARED, CHECK, REPORT, SALARY, HOUSE, GOALS)
 
     /** A goal behind this budget month: its name, what's still to put in, and its date. */
     data class GoalBehind(val name: String, val stillPaise: Long, val by: LocalDate?)
@@ -76,6 +78,13 @@ object Nudges {
     const val OPEN_HOUSE = "house"
     const val ACTION_CHECK_YES = "com.owl.tracker.CHECK_YES"
     const val ACTION_SORT_INTO = "com.owl.tracker.SORT_INTO"
+    const val ACTION_SHARE_SPLIT = "com.owl.tracker.SHARE_SPLIT"
+    const val ACTION_SHARE_JUST_ME = "com.owl.tracker.SHARE_JUST_ME"
+    const val ACTION_PAYBACK_YES = "com.owl.tracker.PAYBACK_YES"
+    const val ACTION_PAYBACK_NO = "com.owl.tracker.PAYBACK_NO"
+    const val EXTRA_PEOPLE = "people"
+    const val EXTRA_BILL = "bill"
+    const val EXTRA_SHARE = "share"
     const val EXTRA_CAT = "cat"
     const val EXTRA_TX = "tx"
 
@@ -96,6 +105,7 @@ object Nudges {
             NotificationChannel(WEEKLY, "Sunday: your week", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(RECAP, "Month recap", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(SORT, "New payments with no category", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(SHARED, "Shared bills", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHECK, "New payments: was the category right?", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(REPORT, "Monthly report", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(SALARY, "Salary day", NotificationManager.IMPORTANCE_DEFAULT),
@@ -413,6 +423,12 @@ object PaymentChecks {
         fun unsorted(t: com.owl.tracker.data.Txn) = t.categoryId == com.owl.tracker.core.Cat.OTHERS || cats[t.categoryId] == null || tree.isGroup(t.categoryId)
         val (toSort, sorted) = news.partition { unsorted(it) }
         if (toSort.isNotEmpty() && Nudges.isOn(context, Nudges.SORT)) askToSort(context, app, toSort, all, cats, tree)
+        // 2.11: a bigger restaurant or food-app bill: shared? And money in that looks like a friend's share paid back.
+        if (Nudges.isOn(context, Nudges.SHARED)) {
+            sorted.filter { SharedBills.shouldAsk(context, it, cats) }.take(3).forEach { askShared(context, it) }
+            repo.transactionsAfter(last).filter { it.direction == com.owl.tracker.core.Direction.CREDIT && it.source == com.owl.tracker.data.Source.SMS }
+                .mapNotNull { SharedBills.matchPayback(context, it) }.distinctBy { it.bill.txId to it.index }.take(3).forEach { askPayback(context, it) }
+        }
         if (!Nudges.isOn(context, Nudges.CHECK)) return
         val fresh = sorted
         if (fresh.isEmpty()) return
@@ -493,6 +509,55 @@ object PaymentChecks {
         }
     }
 
+    const val SHARE_BASE = 150_000
+    const val PAYBACK_BASE = 160_000
+    fun shareId(txId: Long) = SHARE_BASE + (txId % 9_999).toInt()
+    fun paybackId(txId: Long) = PAYBACK_BASE + (txId % 9_999).toInt()
+
+    private fun openApp(context: android.content.Context, what: String, code: Int) = PendingIntent.getActivity(
+        context, code, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(Nudges.EXTRA_OPEN, what),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun broadcast(context: android.content.Context, action: String, code: Int, fill: Intent.() -> Unit) = PendingIntent.getBroadcast(
+        context, code, Intent(context, CheckReceiver::class.java).setAction(action).apply(fill), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** 2.11: "₹3,200 at Truffles: shared?" Split 2 · Split 3 · Just me; a tap opens the split for more people or names. */
+    fun askShared(context: android.content.Context, t: com.owl.tracker.data.Txn) {
+        Nudges.channels(context)
+        val public = NotificationCompat.Builder(context, Nudges.SHARED).setSmallIcon(R.drawable.ic_notify_owl).setContentTitle(tr("Owl Tracker")).setContentText(tr("Was a bill shared?")).build()
+        val code = (t.id % 100_000).toInt() * 8
+        val b = NotificationCompat.Builder(context, Nudges.SHARED).setSmallIcon(R.drawable.ic_notify_owl).setColor(0xFFFFB21A.toInt())
+            .setContentTitle(tr("{0} at {1}: shared?", Money.formatInr(t.amountPaise), t.merchantName))
+            .setContentText(tr("Only your share counts. The rest waits in To get back till friends pay you."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(tr("Only your share counts. The rest waits in To get back till friends pay you.") + " " + tr("Tap for more people or names.")))
+            .setContentIntent(openApp(context, "share:${t.id}", code))
+            .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setGroup("shared")
+        for (n in 2..3) b.addAction(0, tr("Split {0}", n), broadcast(context, Nudges.ACTION_SHARE_SPLIT, code + n) { putExtra(Nudges.EXTRA_TX, t.id); putExtra(Nudges.EXTRA_PEOPLE, n) })
+        b.addAction(0, tr("Just me"), broadcast(context, Nudges.ACTION_SHARE_JUST_ME, code + 4) { putExtra(Nudges.EXTRA_TX, t.id) })
+        try { NotificationManagerCompat.from(context).notify(shareId(t.id), b.build()) } catch (_: SecurityException) {}
+    }
+
+    /** 2.11: "₹1,067 from Rahul: for Truffles?" Yes marks that share paid back. */
+    fun askPayback(context: android.content.Context, m: SharedBills.Match) {
+        Nudges.channels(context)
+        val t = m.credit
+        val public = NotificationCompat.Builder(context, Nudges.SHARED).setSmallIcon(R.drawable.ic_notify_owl).setContentTitle(tr("Owl Tracker")).setContentText(tr("Money back for a shared bill?")).build()
+        val code = (t.id % 100_000).toInt() * 8 + 5
+        val who = t.merchantName.ifBlank { tr("a friend") }
+        val b = NotificationCompat.Builder(context, Nudges.SHARED).setSmallIcon(R.drawable.ic_notify_owl).setColor(0xFFFFB21A.toInt())
+            .setContentTitle(tr("{0} from {1}: for {2}?", Money.formatInr(t.amountPaise), who, m.bill.merchant))
+            .setContentText(tr("Yes marks that share paid back. It isn't counted as income."))
+            .setContentIntent(openApp(context, Nudges.OPEN_HOME, code))
+            .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setGroup("shared")
+        b.addAction(0, tr("Yes, paid back"), broadcast(context, Nudges.ACTION_PAYBACK_YES, code + 1) {
+            putExtra(Nudges.EXTRA_TX, t.id); putExtra(Nudges.EXTRA_BILL, m.bill.txId); putExtra(Nudges.EXTRA_SHARE, m.index)
+        })
+        b.addAction(0, tr("No"), broadcast(context, Nudges.ACTION_PAYBACK_NO, code + 2) { putExtra(Nudges.EXTRA_TX, t.id) })
+        try { NotificationManagerCompat.from(context).notify(paybackId(t.id), b.build()) } catch (_: SecurityException) {}
+    }
+
     /** Two likely categories for an unsorted payment: a group's own categories first, else the ones used most lately. */
     private suspend fun picker(app: OwlTrackerApp, all: List<com.owl.tracker.data.Category>, tree: com.owl.tracker.data.CategoryTree): (com.owl.tracker.data.Txn) -> List<com.owl.tracker.data.Category> {
         val now = app.container.clock.millis()
@@ -562,6 +627,7 @@ object PaymentChecks {
 /** ✓ Yes on a new payment's nudge: keeps its category and marks it checked, without opening the app. */
 class CheckReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: android.content.Context, intent: Intent) {
+        if (intent.action in setOf(Nudges.ACTION_SHARE_SPLIT, Nudges.ACTION_SHARE_JUST_ME, Nudges.ACTION_PAYBACK_YES, Nudges.ACTION_PAYBACK_NO)) { shared(context, intent); return }
         if (intent.action != Nudges.ACTION_CHECK_YES && intent.action != Nudges.ACTION_SORT_INTO) return
         val id = intent.getLongExtra(Nudges.EXTRA_TX, -1).takeIf { it > 0 } ?: return
         val cat = intent.getStringExtra(Nudges.EXTRA_CAT)
@@ -579,6 +645,40 @@ class CheckReceiver : android.content.BroadcastReceiver() {
                 }
                 if (canEdit) app.container.repo.confirmReview(id)
                 NotificationManagerCompat.from(context).cancel(PaymentChecks.CHECK_BASE + (id % 100_000).toInt())
+            } finally { pending.finish() }
+        }
+    }
+
+    /** 2.11: Split 2 / Split 3 / Just me on a shared-bill nudge; Yes / No on a payback. */
+    private fun shared(context: android.content.Context, intent: Intent) {
+        val id = intent.getLongExtra(Nudges.EXTRA_TX, -1).takeIf { it > 0 } ?: return
+        val pending = goAsync()
+        val app = context.applicationContext as? OwlTrackerApp ?: run { pending.finish(); return }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                val canEdit = app.container.licence.current().canEdit
+                val nm = NotificationManagerCompat.from(context)
+                when (intent.action) {
+                    Nudges.ACTION_SHARE_SPLIT -> {
+                        if (canEdit) SharedBills.split(context, id, intent.getIntExtra(Nudges.EXTRA_PEOPLE, 2))
+                        nm.cancel(PaymentChecks.shareId(id))
+                    }
+                    Nudges.ACTION_SHARE_JUST_ME -> {
+                        app.container.repo.transaction(id)?.let { SharedBills.justMe(context, it) }
+                        nm.cancel(PaymentChecks.shareId(id))
+                    }
+                    Nudges.ACTION_PAYBACK_YES -> {
+                        val bill = intent.getLongExtra(Nudges.EXTRA_BILL, -1)
+                        val credit = app.container.repo.transaction(id)
+                        if (canEdit) SharedBills.markPaid(context, bill, intent.getIntExtra(Nudges.EXTRA_SHARE, 0), true, id, credit?.merchantName)
+                        nm.cancel(PaymentChecks.paybackId(id))
+                    }
+                    Nudges.ACTION_PAYBACK_NO -> {
+                        SharedBills.notPayback(context, id)
+                        nm.cancel(PaymentChecks.paybackId(id))
+                    }
+                }
+                runCatching { OwlWidgets.refresh(context) }
             } finally { pending.finish() }
         }
     }

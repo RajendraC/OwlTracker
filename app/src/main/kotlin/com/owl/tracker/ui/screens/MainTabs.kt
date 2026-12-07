@@ -245,9 +245,18 @@ fun HomeScreen(vm: AppViewModel) {
         value = if (AppViewModel.homeOffersOn && dash.isCurrent && com.owl.tracker.nudge.Nudges.isOn(ctx, com.owl.tracker.nudge.Nudges.SORT))
             runCatching { com.owl.tracker.nudge.PaymentChecks.waiting(ctx) }.getOrDefault(emptyList()) else emptyList()
     }
+    // 2.11: a bigger restaurant or food-app bill the app picked up itself: shared? And what friends owe you.
+    val sharedAsk by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.data.Txn>(), dash, sortTick) {
+        value = if (AppViewModel.homeOffersOn && dash.isCurrent) runCatching { com.owl.tracker.nudge.SharedBills.waiting(ctx) }.getOrDefault(emptyList()) else emptyList()
+    }
+    val owed by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.nudge.SharedBills.Bill>() to emptyList<com.owl.tracker.nudge.SharedBills.Match>(), dash, sortTick) {
+        value = runCatching { com.owl.tracker.nudge.SharedBills.owed(ctx) to com.owl.tracker.nudge.SharedBills.paybacks(ctx) }.getOrDefault(emptyList<com.owl.tracker.nudge.SharedBills.Bill>() to emptyList())
+    }
     // 1.9.55: the small things in one card you swipe through, the most urgent first
     val notes = buildList {
         toSort.firstOrNull()?.let { (t, picks) -> add(OwlNote("sort") { m -> SortNote(vm, t, picks, toSort.size, { sortTick++ }, m) }) }
+        sharedAsk.firstOrNull()?.let { t -> add(OwlNote("shared") { m -> SharedAskNote(vm, t, { sortTick++ }, m) }) }
+        if (owed.first.isNotEmpty()) add(OwlNote("owed") { m -> OwedNote(vm, owed.first, owed.second, { sortTick++ }, m) })
         if (dash.isCurrent) dueSoon.filter { it.date == today || it.date == today.plusDays(1) }.take(2).forEach { b ->
             add(OwlNote("bill_${b.id}") { m -> BillDueNote(vm, b, today, m) })
         }

@@ -83,6 +83,7 @@ class Db(
             if (oldVersion < 9) Schema.upgradeTo9(db)
             if (oldVersion < 10) Schema.upgradeTo10(db)
             if (oldVersion < 11) Schema.upgradeTo11(db)
+            if (oldVersion < 12) Schema.upgradeTo12(db)
         }
     }
 }
@@ -95,7 +96,7 @@ object Schema {
      * 7: Sports & Fitness in Health instead of Fun & Travel. 8: more Kids categories (Baby Essentials and the rest).
      * 9: Metro. 10: Cabs & Bike Taxis.
      */
-    const val VERSION = 11
+    const val VERSION = 12
     const val OVERALL = "__overall__"
     /** 2.3: the month's invest goal, kept apart from the spending budget (an amount the person sets; private on Home). */
     const val INVEST_GOAL = "__invest__"
@@ -239,6 +240,7 @@ object Schema {
         e(Cat.OTHERS, "Others", "others", 0xFF7F8682),
         SeedCategory(Cat.INVESTMENTS, "Investments", "investments", 0xFF2E7D5B, CategoryKind.SAVING),
         SeedCategory(Cat.TRANSFERS, "Transfers", "transfer", 0xFF6F787D, CategoryKind.TRANSFER),
+        SeedCategory(Cat.TO_GET_BACK, "To get back", "handshake", 0xFFB26A00, CategoryKind.TRANSFER),
         SeedCategory(Cat.INCOME, "Income", "income", 0xFF0F6B4F, CategoryKind.INCOME),
     )
 
@@ -328,6 +330,18 @@ object Schema {
     /** Version 10 to 11 (2.10): Tolls & FASTag, in Getting around (hidden if that is). */
     fun upgradeTo11(db: SupportSQLiteDatabase) {
         addBuiltIns(db, Cat.TRANSPORT, listOf(Cat.TOLLS))
+    }
+
+    /** Version 11 to 12 (2.11): To get back, a category of its own that never counts as spending or income. */
+    fun upgradeTo12(db: SupportSQLiteDatabase) {
+        val exists = db.query("SELECT COUNT(*) FROM categories WHERE id = ?", arrayOf<Any?>(Cat.TO_GET_BACK)).use { c -> c.moveToFirst() && c.getInt(0) > 0 }
+        if (!exists) {
+            val s = DEFAULT_CATEGORIES.first { it.id == Cat.TO_GET_BACK }
+            db.execSQL(
+                "INSERT INTO categories(id, name, icon, color, kind, sort_order, is_system, archived, parent) VALUES(?,?,?,?,?,?,1,0,NULL)",
+                arrayOf<Any?>(s.id, s.name, s.icon, s.color, s.kind.name, DEFAULT_CATEGORIES.indexOf(s)),
+            )
+        }
     }
 
     /**

@@ -187,6 +187,32 @@ class StoreScreenshots {
                 compose.waitUntil(8_000) { exists(hasTestTag("note_sort")) }
                 scrollTo(hasTestTag("note_sort")); Thread.sleep(600); shot("10c_sort_note")
             }.onFailure { Log.w(TAG, "Sort note: not shown", it) }
+            // 2.11: a bigger restaurant bill: shared? Then what friends owe you, and the split sheet
+            runCatching {
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                val now = System.currentTimeMillis()
+                runBlocking {
+                    app.container.repo.insertAll(listOf(
+                        com.owl.tracker.data.NewTxn(3_200_00, com.owl.tracker.core.Direction.DEBIT, now - 1_800_000L,
+                            "Truffles", "truffles", null, null, com.owl.tracker.core.Cat.DINING, "ICICI Card XX1234", "ICICI", "VM-ICICIT-T", null,
+                            com.owl.tracker.data.Source.SMS, -98L, false),
+                        com.owl.tracker.data.NewTxn(2_400_00, com.owl.tracker.core.Direction.DEBIT, now - 3_600_000L,
+                            "Toit", "toit", null, null, com.owl.tracker.core.Cat.DINING, "ICICI Card XX1234", "ICICI", "VM-ICICIT-T", null,
+                            com.owl.tracker.data.Source.SMS, -99L, false),
+                    ))
+                }
+                tapTag("tab_more"); Thread.sleep(500); tapTag("tab_home")
+                compose.waitUntil(8_000) { exists(hasTestTag("note_shared")) }
+                scrollTo(hasTestTag("note_shared")); Thread.sleep(600); shot("10d_shared_ask")
+                tapTag("note_shared_3"); Thread.sleep(1500)
+                compose.waitUntil(8_000) { exists(hasTestTag("note_owed")) }
+                scrollTo(hasTestTag("note_owed")); Thread.sleep(600); shot("10e_friends_owe")
+                val toit = runBlocking { app.container.repo.smsTransactionsSince(0) }.first { it.smsId == -99L }
+                withVm { it.openSheet(com.owl.tracker.ui.Sheet.SharedBill(toit.id)) }
+                Thread.sleep(1200); shot("10f_shared_sheet")
+                withVm { it.closeSheet() }
+                Thread.sleep(600)
+            }.onFailure { Log.w(TAG, "Shared bills: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {

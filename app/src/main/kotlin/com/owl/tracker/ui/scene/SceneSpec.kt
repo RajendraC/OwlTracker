@@ -67,7 +67,7 @@ object Scenes {
         "food" to "food", "coffee" to "food", "groceries" to "groceries", "shopping" to "shopping", "transport" to "transport",
         "fuel" to "fuel", "bills" to "bills", "recharge" to "recharge", "entertainment" to "entertainment", "sports" to "sports",
         "health" to "health", "travel" to "travel", "holiday" to "travel", "education" to "education", "rent" to "rent", "emi" to "emi",
-        "investments" to "investments", "cash" to "cash", "transfer" to "transfers", "income" to "income",
+        "investments" to "investments", "cash" to "cash", "transfer" to "transfers", "handshake" to "transfers", "income" to "income",
         // The finer categories (1.8) borrow their group's picture
         "commute" to "transport", "cabs" to "transport", "car" to "transport", "toll" to "transport", "delivery" to "food", "fashion" to "shopping", "electronics" to "shopping",
         "furniture" to "shopping", "beauty" to "shopping", "jewellery" to "shopping", "school" to "education",

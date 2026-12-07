@@ -124,6 +124,9 @@ object Cat {
     const val OTHERS = "others"
     const val INVESTMENTS = "investments"
     const val TRANSFERS = "transfers"
+
+    /** 2.11, To get back: friends' shares of a bill you paid, until they pay you (never spending, never income). */
+    const val TO_GET_BACK = "to_get_back"
     const val INCOME = "income"
 }
 

@@ -172,7 +172,7 @@ private val SOFT3D = mapOf(
     "travel" to R.drawable.soft3d_travel, "holiday" to R.drawable.soft3d_holiday,
     "education" to R.drawable.soft3d_education, "fun" to R.drawable.soft3d_fun, "rent" to R.drawable.soft3d_rent,
     "emi" to R.drawable.soft3d_emi, "investments" to R.drawable.soft3d_investments, "cash" to R.drawable.soft3d_cash,
-    "income" to R.drawable.soft3d_income, "transfer" to R.drawable.soft3d_transfer,
+    "income" to R.drawable.soft3d_income, "transfer" to R.drawable.soft3d_transfer, "handshake" to R.drawable.soft3d_transfer,
     "wallet" to R.drawable.soft3d_wallet, "coins" to R.drawable.soft3d_coins, "gift" to R.drawable.soft3d_gift,
     "temple" to R.drawable.soft3d_temple, "pet" to R.drawable.soft3d_pet, "others" to R.drawable.soft3d_others,
 )
