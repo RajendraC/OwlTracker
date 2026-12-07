@@ -355,6 +355,8 @@ class ImportEngine(
         if (s.categoriesVersion < 7) moved += investmentsOnce(s.kids)
         // FASTag recharges, toll plazas and the NHAI annual pass were in Car & Bike (2.10)
         if (s.categoriesVersion < 8) moved += tollsOnce(s.kids)
+        // HDFC's "Toll Paid! … Wallet Bal" (no "FASTag" in it) was missed by 2.10: look again (2.11)
+        if (s.categoriesVersion in 8 until 9) moved += tollsOnce(s.kids)
         repo.updateSettings { it.copy(categoriesVersion = CATEGORIES_VERSION) }
         return moved
     }
@@ -515,7 +517,7 @@ class ImportEngine(
         const val MAX_MONTHS = 12
 
         /** See [AppSettings.categoriesVersion]: 2 since Holiday, 3 since groups (1.8), 4 since more Kids categories (1.9.12), 5 since Metro (1.9.13), 6 since Cabs & Bike Taxis (1.9.15), 7 since investments are read better (1.9.42). */
-        const val CATEGORIES_VERSION = 8
+        const val CATEGORIES_VERSION = 9
 
         /**
          * Where payments for the 1.9.12 Kids categories were before: FirstCry and toy shops in Kids' Shopping & Care,

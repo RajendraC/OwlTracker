@@ -1638,6 +1638,8 @@
  "Today's share is used up": "இன்றைய பங்கு முடிந்தது",
  "Today's summary": "இன்றைய சுருக்கம்",
  "Today: {0}{1}": "இன்று: {0}{1}",
+ "Toll messages like HDFC's \"Toll Paid! … Wallet Bal\" are now seen as paid from your FASTag balance: they show as trips under Tolls & FASTag, named after the plaza, and only your recharges count as spending. Ones already counted are fixed once.": "HDFC-இன் \"Toll Paid! … Wallet Bal\" போன்ற சுங்க மெசேஜ்கள் இப்போது FASTag இருப்பிலிருந்து செலுத்தியவையாகக் கருதப்படும்: அவை சுங்கம் & FASTag-இல் சுங்கச்சாவடியின் பெயரில் பயணமாகக் காட்டப்படும், உங்கள் ரீசார்ஜ் மட்டுமே செலவாகக் கணக்கிடப்படும். ஏற்கனவே கணக்கிடப்பட்டவை ஒருமுறை சரிசெய்யப்படும்.",
+ "Toll trips counted once, for every bank": "சுங்கப் பயணங்கள் ஒருமுறையே, எல்லா வங்கிகளுக்கும்",
  "Tolls & FASTag": "சுங்கம் & FASTag",
  "Tools": "கருவிகள்",
  "Top merchants": "அதிகம் செலவிட்ட வணிகர்",

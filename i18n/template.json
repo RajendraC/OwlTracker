@@ -1570,6 +1570,8 @@
  "Today's share is used up": "",
  "Today's summary": "",
  "Today: {0}{1}": "",
+ "Toll messages like HDFC's \"Toll Paid! … Wallet Bal\" are now seen as paid from your FASTag balance: they show as trips under Tolls & FASTag, named after the plaza, and only your recharges count as spending. Ones already counted are fixed once.": "",
+ "Toll trips counted once, for every bank": "",
  "Tolls & FASTag": "",
  "Tools": "",
  "Top merchants": "",

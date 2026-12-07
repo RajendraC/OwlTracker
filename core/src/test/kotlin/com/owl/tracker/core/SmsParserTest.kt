@@ -249,6 +249,16 @@ class SmsParserTest {
         accepted("VM-ICICIB-S", "Rs.90 paid at Kherki Daula Toll Plaza for vehicle HR26XX0001 from your ICICI Bank FASTag.").let { t ->
             assertTrue(t.fromFastagBalance)
         }
+        // The user's HDFC messages (7 Dec): no "FASTag" in them at all
+        accepted("VM-HDFCBK-S", "Toll Paid! Rs.83 for KA01XX3325 At Clever Leaf (P4) Plaza On 2026-12-06 17:13:12 Wallet Bal: Rs.701.00 Not you? Visit https://1.hdfc.bank.in/HDFCBK/v/JcWAMF  HDFC Bank").let { t ->
+            assertEquals(8300L, t.amountPaise)
+            assertTrue(t.fromFastagBalance)
+            assertEquals("Clever Leaf Plaza", t.merchantRaw)
+        }
+        accepted("VM-HDFCBK-S", "Toll Paid! Rs.83 for KA01XX3325 At Link Road (L1) Toll On 2026-12-06 19:54:37 Wallet Bal: Rs.618.00 Not you? Visit https://1.hdfc.bank.in/HDFCBK/a/y3MfdE  HDFC Bank").let { t ->
+            assertTrue(t.fromFastagBalance)
+            assertEquals("Link Road Toll", t.merchantRaw)
+        }
     }
 
     private fun accepted(address: String, body: String): ParsedTransaction {

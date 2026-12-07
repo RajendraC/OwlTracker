@@ -517,16 +517,16 @@ class StoreScreenshots {
                             com.owl.tracker.data.Source.SMS, -96L, false,
                             smsBody = "Rs.500.00 debited from A/c XX4821 to NETC FASTAG RECHARGE. -HDFC Bank"),
                         com.owl.tracker.data.NewTxn(65_00, com.owl.tracker.core.Direction.DEBIT, now - 2 * 3_600_000L,
-                            "Attibele Toll Plaza", "fastag", null, null, com.owl.tracker.core.Cat.TOLLS, "HDFC Bank FASTag", "HDFC Bank", "VM-HDFCBK-S", null,
+                            "Clever Leaf Plaza", "fastag", null, null, com.owl.tracker.core.Cat.TOLLS, "HDFC Bank FASTag", "HDFC Bank", "VM-HDFCBK-S", null,
                             com.owl.tracker.data.Source.SMS, -97L, false, excluded = true,
-                            smsBody = "Rs.65.00 deducted from your HDFC Bank FASTag for vehicle KA01XX1234 at ATTIBELE TOLL PLAZA. Avl Bal: Rs.435.00"),
+                            smsBody = "Toll Paid! Rs.65 for KA01XX1234 At Clever Leaf (P4) Plaza On 2026-12-06 17:13:12 Wallet Bal: Rs.435.00 HDFC Bank"),
                     ))
                 }
                 tapTag("tab_activity"); Thread.sleep(1200)
-                runCatching { compose.onNodeWithTag("search").performTextInput("Toll") }
+                runCatching { compose.onNodeWithTag("search").performTextInput("Plaza") }
                 Thread.sleep(1500)
                 shot("30t_toll_trip")
-                runCatching { tapText("Attibele Toll Plaza") }
+                runCatching { tapText("Clever Leaf Plaza") }
                 Thread.sleep(1200)
                 shot("30u_toll_trip_detail")
                 withVm { it.closeSheet() }

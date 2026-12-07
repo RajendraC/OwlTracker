@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.11" to listOf(
+            Item(tr("Toll trips counted once, for every bank"), tr("Toll messages like HDFC's \"Toll Paid! … Wallet Bal\" are now seen as paid from your FASTag balance: they show as trips under Tolls & FASTag, named after the plaza, and only your recharges count as spending. Ones already counted are fixed once.")),
+        ),
         "2.10" to listOf(
             Item(tr("Tolls & FASTag"), tr("FASTag recharges, toll plazas and the NHAI annual pass now have their own category in Getting around. A toll paid from your FASTag balance shows as a trip but isn't counted again: the recharge from your bank already was.")),
         ),

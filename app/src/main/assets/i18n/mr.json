@@ -1638,6 +1638,8 @@
  "Today's share is used up": "आजचा वाटा संपला",
  "Today's summary": "आजचा सारांश",
  "Today: {0}{1}": "आज: {0}{1}",
+ "Toll messages like HDFC's \"Toll Paid! … Wallet Bal\" are now seen as paid from your FASTag balance: they show as trips under Tolls & FASTag, named after the plaza, and only your recharges count as spending. Ones already counted are fixed once.": "HDFC च्या \"Toll Paid! … Wallet Bal\" सारखे टोल मेसेज आता FASTag शिलकीतून भरलेले मानले जातात: ते टोल आणि FASTag मध्ये नाक्याच्या नावाने प्रवास म्हणून दिसतात, आणि फक्त तुमचे रिचार्ज खर्चात मोजले जातात. आधी मोजलेले एकदा दुरुस्त केले जातात.",
+ "Toll trips counted once, for every bank": "टोल प्रवास एकदाच मोजले जातात, प्रत्येक बँकेसाठी",
  "Tolls & FASTag": "टोल आणि FASTag",
  "Tools": "साधने",
  "Top merchants": "सर्वाधिक खर्चाची दुकाने",

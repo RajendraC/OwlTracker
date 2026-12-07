@@ -239,10 +239,15 @@ class ImportEngineTest {
         inbox += SmsMessage(6601, "VM-HDFCBK-S", "Rs.500.00 debited from A/c XX4821 to NETC FASTAG RECHARGE on 05-10-26. -HDFC Bank", TEST_CLOCK.millis() - 6 * DAY_MS)
         inbox += SmsMessage(6602, "VM-HDFCBK-S", "Rs.65.00 deducted from your HDFC Bank FASTag for vehicle KA01XX1234 at ATTIBELE TOLL PLAZA on 05-10-2026 15:40. Avl Bal: Rs.435.00", TEST_CLOCK.millis() - 6 * DAY_MS + 3_600_000L)
         inbox += SmsMessage(6603, "VM-HDFCBK-S", "FASTag Alert Rs.500 added to HDFC Bank NETC FASTag 19000013507133 on 2026-10-05 15:10:09.0. Activate Auto-Recharge: https://1.hdfc.bank.in/HDFCBK/s/a/yoa5KNA6", TEST_CLOCK.millis() - 6 * DAY_MS + 60_000L)
+        // HDFC's own toll message has no "FASTag" in it (user, 7 Dec)
+        inbox += SmsMessage(6604, "VM-HDFCBK-S", "Toll Paid! Rs.83 for KA01XX3325 At Clever Leaf (P4) Plaza On 2026-10-05 17:13:12 Wallet Bal: Rs.701.00 Not you? Visit https://1.hdfc.bank.in/HDFCBK/v/JcWAMF  HDFC Bank", TEST_CLOCK.millis() - 6 * DAY_MS + 7_200_000L)
         val c = testContainer(context, inbox)
         val e = c.importEngine
         e.commit(e.selectable(e.scan(), ImportFilters()), ImportFilters(), 0, false)
         fun tx(sms: Long) = runBlocking { c.repo.smsTransactionsSince(0).firstOrNull { it.smsId == sms } }
+        assertEquals(Cat.TOLLS, tx(6604)!!.categoryId)
+        assertEquals(true, tx(6604)!!.excluded)
+        assertEquals("Clever Leaf Plaza", tx(6604)!!.merchantName)
         assertEquals(Cat.TOLLS, tx(6601)!!.categoryId)
         assertEquals(false, tx(6601)!!.excluded)
         assertEquals(Cat.TOLLS, tx(6602)!!.categoryId)
@@ -258,6 +263,14 @@ class ImportEngineTest {
         assertEquals(Cat.TOLLS, tx(6602)!!.categoryId)
         assertEquals(true, tx(6602)!!.excluded)
         assertEquals(false, tx(6601)!!.excluded)
+
+        // As 2.10 left HDFC's "Toll Paid!": counted. 2.11 looks again once.
+        c.repo.moveTo(listOf(tx(6604)!!.id), Cat.CAR_BIKE)
+        c.repo.setExcluded(tx(6604)!!.id, false)
+        c.repo.updateSettings { it.copy(categoriesVersion = 8) }
+        e.sortIntoNewCategories()
+        assertEquals(Cat.TOLLS, tx(6604)!!.categoryId)
+        assertEquals(true, tx(6604)!!.excluded)
     }
 
     @Test

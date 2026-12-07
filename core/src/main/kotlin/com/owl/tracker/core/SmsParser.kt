@@ -118,7 +118,19 @@ object SmsParser {
     private val FASTAG = Regex("""(?i)fastag""")
     private val TOLL_PLACE = Regex("""(?i)\btoll\b|\bplaza\b""")
     private val TOPUP = Regex("""(?i)\b(?:recharge[ds]?|top[\s-]?up|added|load(?:ed)?)\b""")
-    fun isFastagToll(body: String): Boolean = FASTAG.containsMatchIn(body) && TOLL_PLACE.containsMatchIn(body) && !TOPUP.containsMatchIn(body.replace(Regex("(?i)auto[\\s-]?recharge"), ""))
+    // HDFC's own wording (user, 7 Dec): "Toll Paid! Rs.83 for KA01XX0000 At Clever Leaf (P4) Plaza On … Wallet Bal: Rs.701.00"
+    private val TOLL_PAID = Regex("""(?i)\btoll\s+paid\b""")
+    private val WALLET_BAL = Regex("""(?i)\bwallet\s+bal""")
+    fun isFastagToll(body: String): Boolean {
+        if (TOPUP.containsMatchIn(body.replace(Regex("(?i)auto[\\s-]?recharge"), ""))) return false
+        return TOLL_PAID.containsMatchIn(body) ||
+            (TOLL_PLACE.containsMatchIn(body) && (FASTAG.containsMatchIn(body) || WALLET_BAL.containsMatchIn(body)))
+    }
+
+    /** The plaza's name in a toll message, "(P4)" and the like dropped: "At Clever Leaf (P4) Plaza On …" → "Clever Leaf Plaza". */
+    private val TOLL_AT = Regex("""(?i)\bat\s+(.{2,60}?)\s+on\s+\d""")
+    fun tollPlaza(body: String): String? = TOLL_AT.find(body)?.groupValues?.get(1)
+        ?.replace(Regex("""\s*\([^)]*\)"""), "")?.trim()?.takeIf { it.length >= 2 }
 
     fun parse(sms: SmsMessage): ParseResult {
         val header = SenderParser.parse(sms.address) ?: return reject(RejectReason.PERSONAL_SENDER)
@@ -173,7 +185,8 @@ object SmsParser {
         val upiPath = UPI_PATH.find(body)
         val vpa = VPA.findAll(body).map { it.groupValues[1] }.firstOrNull { !it.contains("..") }
         val reference = upiPath?.groupValues?.get(1) ?: REFERENCE.find(body)?.groupValues?.get(1)
-        val merchant = cleanMerchant(upiPath?.groupValues?.get(2) ?: extractMerchant(body, direction))
+        val merchant = (if (direction == Direction.DEBIT && isFastagToll(body)) cleanMerchant(tollPlaza(body)) else null)
+            ?: cleanMerchant(upiPath?.groupValues?.get(2) ?: extractMerchant(body, direction))
             ?: vpa?.substringBefore('@')?.let { cleanMerchant(it) }
 
         val kind = when {

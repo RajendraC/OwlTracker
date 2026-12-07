@@ -35,6 +35,8 @@ class Categorizer(private val userRules: List<CategoryRule> = emptyList(), priva
     }
 
     private fun builtIn(merchantName: String?, vpa: String?, direction: Direction, kind: TxKind, known: KnownMerchant?, body: String): String {
+        // 2.10: a toll paid from the FASTag balance, whatever the plaza is called
+        if (direction == Direction.DEBIT && body.isNotEmpty() && SmsParser.isFastagToll(body)) return Cat.TOLLS
         when (kind) {
             TxKind.CASH_WITHDRAWAL -> return Cat.CASH
             TxKind.CARD_BILL_PAYMENT -> return Cat.TRANSFERS
