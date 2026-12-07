@@ -52,8 +52,8 @@ object BillChecks {
 
     private fun day(app: OwlTrackerApp, ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(app.container.clock.zone).toLocalDate()
     private fun today(app: OwlTrackerApp): LocalDate = LocalDate.now(app.container.clock)
-    private val dayFmt = DateTimeFormatter.ofPattern("d MMM")
-    fun dayWords(d: LocalDate): String = d.format(dayFmt)
+    /** "5 Dec", in the app's language ("5 दिस॰"), as the Bills list shows it. */
+    fun dayWords(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale))
 
     /** The bills you added that are counted (not ones inside another plan). */
     suspend fun bills(app: OwlTrackerApp): List<PlannedPay> =
