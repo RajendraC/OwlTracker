@@ -213,6 +213,53 @@ class StoreScreenshots {
                 withVm { it.closeSheet() }
                 Thread.sleep(600)
             }.onFailure { Log.w(TAG, "Shared bills: not shown", it) }
+            // 2.12: bills against payments: the notifications, "was it your … bill?" and a missed one on Home, "paid on" in Bills
+            runCatching {
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                val now = System.currentTimeMillis()
+                withVm { vm ->
+                    val t = vm.today()
+                    vm.savePlanned(com.owl.tracker.core.PlannedPay("cap-icici-pru", "Icici Prudential Life", 1_489_00, com.owl.tracker.core.Every.MONTH, t.minusDays(2),
+                        bill = true, how = com.owl.tracker.core.PaidHow.AUTOPAY, categoryId = Cat.INSURANCE), quiet = true)
+                    vm.savePlanned(com.owl.tracker.core.PlannedPay("cap-home-loan", "Home loan EMI", 24_500_00, com.owl.tracker.core.Every.MONTH, t.minusDays(5),
+                        bill = true, how = com.owl.tracker.core.PaidHow.AUTOPAY, categoryId = Cat.EMI), quiet = true)
+                }
+                runBlocking {
+                    app.container.repo.insertAll(listOf(com.owl.tracker.data.NewTxn(1_489_00, com.owl.tracker.core.Direction.DEBIT, now - 2 * 3_600_000L,
+                        "a2f0d57668d2@okaxis", "a2f0d57668d2@okaxis", null, null, Cat.OTHERS, "Axis A/c XX4321", "Axis", "AX-AXISBK-S", null,
+                        com.owl.tracker.data.Source.SMS, -97L, false)))
+                }
+                Thread.sleep(1500)
+                val pay = runBlocking { app.container.repo.smsTransactionsSince(0) }.first { it.smsId == -97L }
+                val bills = runBlocking { com.owl.tracker.nudge.BillChecks.bills(app) }
+                // The three notifications, in the shade
+                runCatching {
+                    val t = java.time.LocalDate.now()
+                    com.owl.tracker.nudge.BillChecks.notifyPaid(app, bills.first { it.id == "cap-icici-pru" }, pay, t.plusMonths(1).minusDays(2))
+                    com.owl.tracker.nudge.BillChecks.notifyAsk(app, bills.first { it.id == "cap-icici-pru" }, pay)
+                    com.owl.tracker.nudge.BillChecks.notifyMissed(app, com.owl.tracker.nudge.BillChecks.Missed(bills.first { it.id == "cap-home-loan" }, t.minusDays(5)))
+                    Thread.sleep(800)
+                    shell("cmd statusbar expand-notifications"); Thread.sleep(1800)
+                    shot("10g_bill_notifications")
+                    shell("cmd statusbar collapse"); Thread.sleep(800)
+                    (app.getSystemService(android.app.NotificationManager::class.java)).cancelAll()
+                }.onFailure { Log.w(TAG, "Bill notifications: not shown", it) }
+                tapTag("tab_more"); Thread.sleep(500); tapTag("tab_home")
+                compose.waitUntil(8_000) { exists(hasTestTag("note_bill_ask")) }
+                scrollTo(hasTestTag("note_bill_ask")); Thread.sleep(600); shot("10h_bill_ask")
+                tapTag("note_bill_yes"); Thread.sleep(1500)
+                compose.waitUntil(8_000) { exists(hasTestTag("note_bill_missed")) }
+                scrollTo(hasTestTag("note_bill_missed")); Thread.sleep(600); shot("10i_bill_missed")
+                tapTag("note_bill_elsewhere"); Thread.sleep(800)
+                nav(com.owl.tracker.ui.Screen.BILLS)
+                waitForTag("bills_screen", 20_000)
+                Thread.sleep(1200)
+                runCatching { scrollTo(hasText("Icici Prudential Life", substring = true)) }
+                Thread.sleep(600); shot("10j_bill_paid_on")
+                withVm { it.deletePlanned("cap-icici-pru"); it.deletePlanned("cap-home-loan") }
+                nav(com.owl.tracker.ui.Screen.HOME)
+                Thread.sleep(800)
+            }.onFailure { Log.w(TAG, "Bills paid: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {

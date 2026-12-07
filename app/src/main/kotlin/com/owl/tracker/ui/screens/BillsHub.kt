@@ -534,7 +534,9 @@ private fun BillsPart(vm: AppViewModel, pic: BillsPicture, catMap: Map<String, C
         ) else ClaySurface(RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), elevation = 8.dp) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
                 rows.forEach { i ->
-                    val sub = (if (i.planned != null) tr("Added by you") else tr("Found in your payments")) + " · " + whenWords(i.date, today) + " · " + everyWords(i.every)
+                    val paidOn = i.planned?.let { pic.paidOn[it.id] }
+                    val sub = (if (i.planned != null) tr("Added by you") else tr("Found in your payments")) + " · " + whenWords(i.date, today) + " · " + everyWords(i.every) +
+                        (paidOn?.let { " · " + tr("paid on {0} ✓", it.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale))) } ?: "")
                     DueRow(i, catMap[i.categoryId], today, sub) { if (i.planned != null) vm.openSheet(Sheet.PlannedEdit(i.planned.id, true)) else asking = i.found }
                 }
             }

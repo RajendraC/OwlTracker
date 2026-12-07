@@ -54,7 +54,11 @@ object Nudges {
     const val SORT = "sort"
     /** 2.11: a bigger restaurant or food-app bill: shared? And a friend's share paid back. */
     const val SHARED = "shared"
-    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, SORT, SHARED, CHECK, REPORT, SALARY, HOUSE, GOALS)
+    /** 2.12: a bill you added: paid ✓, "was it your … bill?", and one gone past its date unpaid. */
+    const val BILLS_PAID = "bills_paid"
+    /** The questions about bills (the "paid ✓" ones go quietly on [BILLS_PAID]). */
+    const val BILL_ASK = "bill_ask"
+    val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, SORT, SHARED, BILLS_PAID, CHECK, REPORT, SALARY, HOUSE, GOALS)
 
     /** A goal behind this budget month: its name, what's still to put in, and its date. */
     data class GoalBehind(val name: String, val stillPaise: Long, val by: LocalDate?)
@@ -79,6 +83,12 @@ object Nudges {
     const val ACTION_CHECK_YES = "com.owl.tracker.CHECK_YES"
     const val ACTION_SORT_INTO = "com.owl.tracker.SORT_INTO"
     const val ACTION_SHARE_SPLIT = "com.owl.tracker.SHARE_SPLIT"
+    const val ACTION_BILL_YES = "com.owl.tracker.BILL_YES"
+    const val ACTION_BILL_NO = "com.owl.tracker.BILL_NO"
+    const val ACTION_BILL_ELSEWHERE = "com.owl.tracker.BILL_ELSEWHERE"
+    const val ACTION_BILL_NOT_YET = "com.owl.tracker.BILL_NOT_YET"
+    const val EXTRA_BILL_ID = "bill_id"
+    const val EXTRA_KEY = "key"
     const val ACTION_SHARE_JUST_ME = "com.owl.tracker.SHARE_JUST_ME"
     const val ACTION_PAYBACK_YES = "com.owl.tracker.PAYBACK_YES"
     const val ACTION_PAYBACK_NO = "com.owl.tracker.PAYBACK_NO"
@@ -106,6 +116,8 @@ object Nudges {
             NotificationChannel(RECAP, "Month recap", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(SORT, "New payments with no category", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(SHARED, "Shared bills", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(BILLS_PAID, "Bills paid", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(BILL_ASK, "Bills to check", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHECK, "New payments: was the category right?", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(REPORT, "Monthly report", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(SALARY, "Salary day", NotificationManager.IMPORTANCE_DEFAULT),
@@ -422,7 +434,10 @@ object PaymentChecks {
         // 2.5: one the owl couldn't sort (no category, Others, or only a group like Shopping) is asked about right away
         fun unsorted(t: com.owl.tracker.data.Txn) = t.categoryId == com.owl.tracker.core.Cat.OTHERS || cats[t.categoryId] == null || tree.isGroup(t.categoryId)
         val (toSort, sorted) = news.partition { unsorted(it) }
-        if (toSort.isNotEmpty() && Nudges.isOn(context, Nudges.SORT)) askToSort(context, app, toSort, all, cats, tree)
+        // 2.12: bills you added: paid ✓, "was it your … bill?" (then not asked to sort too), one gone past its date unpaid
+        val billAsked = runCatching { BillChecks.check(context, news) }.getOrDefault(emptySet())
+        val toSortNow = toSort.filterNot { it.id in billAsked }
+        if (toSortNow.isNotEmpty() && Nudges.isOn(context, Nudges.SORT)) askToSort(context, app, toSortNow, all, cats, tree)
         // 2.11: a bigger restaurant or food-app bill: shared? And money in that looks like a friend's share paid back.
         if (Nudges.isOn(context, Nudges.SHARED)) {
             sorted.filter { SharedBills.shouldAsk(context, it, cats) }.take(3).forEach { askShared(context, it) }
@@ -628,6 +643,7 @@ object PaymentChecks {
 class CheckReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: android.content.Context, intent: Intent) {
         if (intent.action in setOf(Nudges.ACTION_SHARE_SPLIT, Nudges.ACTION_SHARE_JUST_ME, Nudges.ACTION_PAYBACK_YES, Nudges.ACTION_PAYBACK_NO)) { shared(context, intent); return }
+        if (intent.action in setOf(Nudges.ACTION_BILL_YES, Nudges.ACTION_BILL_NO, Nudges.ACTION_BILL_ELSEWHERE, Nudges.ACTION_BILL_NOT_YET)) { bills(context, intent); return }
         if (intent.action != Nudges.ACTION_CHECK_YES && intent.action != Nudges.ACTION_SORT_INTO) return
         val id = intent.getLongExtra(Nudges.EXTRA_TX, -1).takeIf { it > 0 } ?: return
         val cat = intent.getStringExtra(Nudges.EXTRA_CAT)
@@ -645,6 +661,24 @@ class CheckReceiver : android.content.BroadcastReceiver() {
                 }
                 if (canEdit) app.container.repo.confirmReview(id)
                 NotificationManagerCompat.from(context).cancel(PaymentChecks.CHECK_BASE + (id % 100_000).toInt())
+            } finally { pending.finish() }
+        }
+    }
+
+    /** 2.12: Yes / No on "was it your … bill?"; Paid another way / Not yet on a bill gone past its date. */
+    private fun bills(context: android.content.Context, intent: Intent) {
+        val pending = goAsync()
+        val app = context.applicationContext as? OwlTrackerApp ?: run { pending.finish(); return }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                val tx = intent.getLongExtra(Nudges.EXTRA_TX, -1)
+                val key = intent.getStringExtra(Nudges.EXTRA_KEY).orEmpty()
+                when (intent.action) {
+                    Nudges.ACTION_BILL_YES -> if (tx > 0 && app.container.licence.current().canEdit) BillChecks.confirm(context, intent.getStringExtra(Nudges.EXTRA_BILL_ID).orEmpty(), tx) else if (tx > 0) BillChecks.notThisBill(context, tx)
+                    Nudges.ACTION_BILL_NO -> if (tx > 0) BillChecks.notThisBill(context, tx)
+                    Nudges.ACTION_BILL_ELSEWHERE -> if (key.isNotEmpty()) BillChecks.paidElsewhere(context, key)
+                    Nudges.ACTION_BILL_NOT_YET -> if (key.isNotEmpty()) BillChecks.notYet(context, key)
+                }
             } finally { pending.finish() }
         }
     }
@@ -688,6 +722,8 @@ class CheckReceiver : android.content.BroadcastReceiver() {
 class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         runCatching { Nudges.run(applicationContext) }
+        // 2.12: a bill gone a few days past its date with no payment seen
+        runCatching { if (Nudges.allowed(applicationContext)) BillChecks.checkMissed(applicationContext) }
         runCatching { OwlWidgets.refresh(applicationContext) }
         return Result.success()
     }

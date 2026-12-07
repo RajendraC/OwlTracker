@@ -73,13 +73,58 @@ object Planned {
 
     fun advance(d: LocalDate, every: Every): LocalDate = d.plusMonths(every.months.toLong())
 
-    /** Whether [p] is a payment of [item]: its merchant (or its name in the payee) and an amount within 40%. */
-    fun matches(item: PlannedPay, p: PaidSeen): Boolean {
-        val near = item.paise <= 0 || abs(p.paise - item.paise) * 10 <= item.paise * 4
-        if (!near) return false
+    /** Bills whose amount changes month to month (electricity, phone, "other bill"): matched within 40%, as before. */
+    val VARIES = setOf(Cat.UTILITIES, Cat.RECHARGE, Cat.BILLS)
+
+    /** 2.12: a fixed bill (rent, EMI, insurance, fees…) has a fixed amount: within 2% (at least ₹2). */
+    fun fixed(item: PlannedPay): Boolean = item.bill && item.categoryId !in VARIES
+
+    /** Whether [paise] is this item's amount: within 2% for a fixed bill, 40% for anything else. */
+    fun amountFits(item: PlannedPay, paise: Long): Boolean {
+        if (item.paise <= 0) return true
+        val diff = abs(paise - item.paise)
+        return if (fixed(item)) diff <= maxOf(2_00L, item.paise / 50) else diff * 10 <= item.paise * 4
+    }
+
+    /** Just the amount, closely (within 2%, at least ₹2): enough to ask, never enough to decide alone. */
+    fun amountClose(item: PlannedPay, paise: Long): Boolean = item.paise > 0 && abs(paise - item.paise) <= maxOf(2_00L, item.paise / 50)
+
+    /** Whether the payee is this item's: its saved merchant key, or its name in the payee's name. */
+    fun payeeFits(item: PlannedPay, p: PaidSeen): Boolean {
         if (item.match.isNotBlank() && p.key == item.match) return true
         val n = item.name.trim().lowercase()
         return n.length >= 4 && p.name.lowercase().contains(n)
+    }
+
+    /** The renewal of [item] within [EARLY_DAYS] of [date] (before or after), or null. */
+    fun dueNear(item: PlannedPay, date: LocalDate): LocalDate? {
+        var d = item.next
+        var guard = 0
+        while (d.isAfter(date.plusDays(EARLY_DAYS)) && guard++ < 600) d = d.minusMonths(item.every.months.toLong())
+        while (d.isBefore(date.minusDays(EARLY_DAYS)) && guard++ < 1200) d = advance(d, item.every)
+        return d.takeIf { abs(ChronoUnit.DAYS.between(d, date)) <= EARLY_DAYS }
+    }
+
+    /**
+     * 2.12: a payment that may be [item] but can't be told by its payee (only a UPI ID, an ACH code): the amount is
+     * close and it came within ten days of a renewal. Worth asking, once.
+     */
+    fun mayBe(item: PlannedPay, p: PaidSeen): Boolean =
+        item.counted && !matches(item, p) && amountClose(item, p.paise) && dueNear(item, p.date) != null
+
+    /** The latest renewal of [item] on or before [day]. */
+    fun lastDueOnOrBefore(item: PlannedPay, day: LocalDate): LocalDate {
+        var d = item.next
+        var guard = 0
+        while (d.isAfter(day) && guard++ < 600) d = d.minusMonths(item.every.months.toLong())
+        while (!advance(d, item.every).isAfter(day) && guard++ < 1200) d = advance(d, item.every)
+        return d
+    }
+
+    /** Whether [p] is a payment of [item]: its payee, and its amount (within 2% for a fixed bill, else 40%). */
+    fun matches(item: PlannedPay, p: PaidSeen): Boolean {
+        if (!amountFits(item, p.paise)) return false
+        return payeeFits(item, p)
     }
 
     /**

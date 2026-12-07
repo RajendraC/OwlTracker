@@ -252,9 +252,18 @@ fun HomeScreen(vm: AppViewModel) {
     val owed by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.nudge.SharedBills.Bill>() to emptyList<com.owl.tracker.nudge.SharedBills.Match>(), dash, sortTick) {
         value = runCatching { com.owl.tracker.nudge.SharedBills.owed(ctx) to com.owl.tracker.nudge.SharedBills.paybacks(ctx) }.getOrDefault(emptyList<com.owl.tracker.nudge.SharedBills.Bill>() to emptyList())
     }
+    // 2.12: a payment that may be one of your bills; a bill gone past its date with nothing seen
+    val billAsks by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.nudge.BillChecks.Ask>(), dash, sortTick) {
+        value = if (AppViewModel.homeOffersOn && dash.isCurrent) runCatching { com.owl.tracker.nudge.BillChecks.asks(ctx) }.getOrDefault(emptyList()) else emptyList()
+    }
+    val billMissed by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.nudge.BillChecks.Missed>(), dash, sortTick) {
+        value = if (AppViewModel.homeOffersOn && dash.isCurrent) runCatching { com.owl.tracker.nudge.BillChecks.missed(ctx) }.getOrDefault(emptyList()) else emptyList()
+    }
     // 1.9.55: the small things in one card you swipe through, the most urgent first
     val notes = buildList {
         toSort.firstOrNull()?.let { (t, picks) -> add(OwlNote("sort") { m -> SortNote(vm, t, picks, toSort.size, { sortTick++ }, m) }) }
+        billMissed.firstOrNull()?.let { b -> add(OwlNote("bill_missed") { m -> MissedBillNote(vm, b, { sortTick++ }, m) }) }
+        billAsks.firstOrNull()?.let { a -> add(OwlNote("bill_ask") { m -> BillAskNote(vm, a, { sortTick++ }, m) }) }
         sharedAsk.firstOrNull()?.let { t -> add(OwlNote("shared") { m -> SharedAskNote(vm, t, { sortTick++ }, m) }) }
         if (owed.first.isNotEmpty()) add(OwlNote("owed") { m -> OwedNote(vm, owed.first, owed.second, { sortTick++ }, m) })
         if (dash.isCurrent) dueSoon.filter { it.date == today || it.date == today.plusDays(1) }.take(2).forEach { b ->

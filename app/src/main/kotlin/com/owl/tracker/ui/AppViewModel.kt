@@ -2040,6 +2040,25 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         say(if (remember) tr("Rule saved: {0} → {1}", t.merchantName, name) + (if (n > 1) tr(" ({0} updated)", n) else "") else tr("Moved to {0}", name))
     }
 
+    /** 2.12: "Yes, it's the bill": that payee is this bill's from now on. */
+    fun confirmBill(billId: String, txId: Long, done: () -> Unit = {}) = viewModelScope.launch {
+        if (!editable()) return@launch
+        com.owl.tracker.nudge.BillChecks.confirm(c.context, billId, txId)
+        say(tr("Got it. I'll know it next time."))
+        done()
+    }
+
+    /** 2.12: not that bill: not asked about this payment again. */
+    fun notThisBill(txId: Long, done: () -> Unit = {}) { com.owl.tracker.nudge.BillChecks.notThisBill(c.context, txId); done() }
+
+    /** 2.12: a bill gone past its date: "Paid another way" or "Not yet". */
+    fun billPaidElsewhere(key: String, done: () -> Unit = {}) { com.owl.tracker.nudge.BillChecks.paidElsewhere(c.context, key); done() }
+    fun billNotYet(key: String, done: () -> Unit = {}) {
+        com.owl.tracker.nudge.BillChecks.notYet(c.context, key)
+        say(tr("I'll ask again in two days."))
+        done()
+    }
+
     /** 2.11: a bill shared between [people] (you too); [names] are the friends', any blank. */
     fun splitShared(txId: Long, people: Int, names: List<String?> = emptyList(), done: () -> Unit = {}) = viewModelScope.launch {
         if (!editable()) return@launch

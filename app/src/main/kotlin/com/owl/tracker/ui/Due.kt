@@ -53,6 +53,8 @@ data class BillsPicture(
     val news: List<MandateNews> = emptyList(),
     /** Each AutoPay payee's likely category. */
     val mandateCats: Map<String, String> = emptyMap(),
+    /** 2.12: the day each added one's last renewal was seen paid ("Paid on 5 Dec"). */
+    val paidOn: Map<String, LocalDate> = emptyMap(),
 ) {
     /** Every payment due from [from] up to (not including) [until]. */
     fun dueBetween(from: LocalDate, until: LocalDate): List<DueItem> {
@@ -121,7 +123,8 @@ data class BillsPicture(
             }
             val left = found.filterNot(::covered)
             val sugg = left.filter { it.categoryId == Cat.SUBSCRIPTIONS && it.key !in notSubs }
-            return BillsPicture(planned, nexts, left, sugg, mandates, news, cats)
+            val paidOn = planned.mapNotNull { p -> nexts[p.id]?.let { n -> Planned.lastPaid(p, n, paid)?.let { p.id to it } } }.toMap()
+            return BillsPicture(planned, nexts, left, sugg, mandates, news, cats, paidOn)
         }
     }
 }

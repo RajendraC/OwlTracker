@@ -598,6 +598,7 @@ private fun NudgeSettings(vm: AppViewModel, inHousehold: Boolean = false) {
             Triple(com.owl.tracker.nudge.Nudges.WEEKLY, tr("Sunday: your week"), tr("The week's total, against the week before")),
             Triple(com.owl.tracker.nudge.Nudges.RECAP, tr("Month recap"), tr("On the 1st: your month in a few cards")),
             Triple(com.owl.tracker.nudge.Nudges.SORT, tr("New payments with no category"), tr("Straight away, so you can pick one")),
+            Triple(com.owl.tracker.nudge.Nudges.BILLS_PAID, tr("Your bills, paid or not"), tr("A quiet tick when a bill you added is paid; a question when a payment may be one, or a bill's date passes unpaid")),
             Triple(com.owl.tracker.nudge.Nudges.SHARED, tr("Shared bills"), tr("A bigger bill at a restaurant or a food app: the owl asks if it was split, then matches friends paying you back")),
             Triple(com.owl.tracker.nudge.Nudges.CHECK, tr("New payments: was it right?"), tr("Confirm or change a new payment's category from the nudge")),
             Triple(com.owl.tracker.nudge.Nudges.REPORT, tr("Monthly report"), tr("On the 2nd: last month's report, to look through on a computer")),
