@@ -155,7 +155,7 @@ private fun RootContent(vm: AppViewModel, platform: Platform) {
         },
         snackbarHost = {
             // Above the tab bar's + button, which stands up out of the bar
-            SnackbarHost(snackbar, Modifier.padding(bottom = if (tab != null) 30.dp else 0.dp)) { data ->
+            SnackbarHost(snackbar, Modifier.padding(bottom = if (tab != null) 30.dp else 0.dp).testTag("snackbar")) { data ->
                 val m = showing
                 if (m?.owl != null && m.text == data.visuals.message) com.owl.tracker.ui.screens.OwlReactionBar(m, data)
                 else androidx.compose.material3.Snackbar(data)

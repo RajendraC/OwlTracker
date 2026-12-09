@@ -258,7 +258,7 @@ class StoreScreenshots {
                 Thread.sleep(600); shot("10j_bill_paid_on")
                 withVm { it.deletePlanned("cap-icici-pru"); it.deletePlanned("cap-home-loan") }
                 nav(com.owl.tracker.ui.Screen.HOME)
-                Thread.sleep(4500) // the "removed" note gone before the next shots
+                quiet() // the "removed" notes gone before the next shots
             }.onFailure { Log.w(TAG, "Bills paid: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
@@ -939,7 +939,7 @@ class StoreScreenshots {
                 Thread.sleep(800)
                 nav(com.owl.tracker.ui.Screen.GOALS)
                 waitForTag("goals_screen", 20_000)
-                Thread.sleep(4500) // the "Goal added" note gone: this one is a store screenshot
+                quiet() // the "Goal added" notes gone: this one is a store screenshot
                 shot("99b_goals")
                 withVm { it.budgetsTab.value = 0 }
                 withVm { vm -> vm.goals.value.forEach { vm.deleteGoal(it.id) } }
@@ -1491,6 +1491,12 @@ class StoreScreenshots {
         val repo = app.container.repo
         repo.observeBudgets().first().keys.filter { it !in b }.forEach { repo.setBudget(it, null) }
         b.forEach { (k, v) -> repo.setBudget(k, v) }
+    }
+
+    /** Waits (up to 40 s) until no note is showing at the bottom: queued notes show 4 s each. */
+    private fun quiet() {
+        runCatching { compose.waitUntil(40_000) { compose.onAllNodes(hasTestTag("snackbar")).fetchSemanticsNodes().none { it.children.isNotEmpty() } } }
+        Thread.sleep(500)
     }
 
     private fun exists(m: SemanticsMatcher) = compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
