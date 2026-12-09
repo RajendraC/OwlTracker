@@ -80,7 +80,9 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
                     }.coerceIn(0f, (count.value - 1).toFloat())
                     val delta = (page * step).coerceAtMost(scroll.maxValue.toFloat()) - scroll.value
                     var done = 0f
-                    androidx.compose.animation.core.animate(0f, delta, initialVelocity) { v, _ -> scrollBy(v - done); done = v }
+                    // Count only what was scrolled: a spring that overshoots the end is held there, so on its way back it lands on
+                    // the note, not short of it (2.13: the last note sat a few dp off)
+                    androidx.compose.animation.core.animate(0f, delta, initialVelocity) { v, _ -> done += scrollBy(v - done) }
                     return 0f
                 }
             }
