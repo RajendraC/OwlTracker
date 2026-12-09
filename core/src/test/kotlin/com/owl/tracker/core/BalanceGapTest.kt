@@ -11,8 +11,8 @@ class BalanceGapTest {
 
     @Test
     fun theBalanceFellMoreThanThePaymentsSeen() {
-        // 20,000 left; ₹1,200 paid (seen); then small payments with no SMS; ₹800 paid, 17,560 left: ₹440 unseen
-        val seen = listOf(d(1, 1200, 20_000), d(2, 800, 17_560))
+        // 20,000 left; then small payments with no SMS; ₹800 paid, 18,760 left: ₹440 unseen
+        val seen = listOf(d(1, 1200, 20_000), d(2, 800, 18_760))
         assertEquals(listOf(BalanceGap.Gap("HDFC ••1234", 440_00)), BalanceGap.perAccount(seen))
         assertEquals(340_00L, BalanceGap.total(seen, otherwiseSeen = 100_00)) // ₹100 read from a notification
     }
