@@ -271,7 +271,7 @@ class StoreScreenshots {
                     smsBody = "Rs.${paise / 100}.00 debited from A/c **7777 to VPA shop@ybl. Avl Bal Rs $bal",
                 )
                 runBlocking {
-                    app.container.repo.insertAll(listOf(sms(1_200_00, now - 30 * 3_600_000L, "Reliance Smart", "24000.00", -98L), sms(900_00, now - 2 * 3_600_000L, "Apollo Pharmacy", "21860.00", -99L)))
+                    app.container.repo.insertAll(listOf(sms(1_200_00, now - 30 * 3_600_000L, "Reliance Smart", "24000.00", -120L), sms(900_00, now - 2 * 3_600_000L, "Apollo Pharmacy", "21860.00", -121L)))
                     app.container.importEngine.addFromNotification(com.owl.tracker.core.PaymentNotifications.parse("com.phonepe.app", "Paid ₹120 to Chai Point", "Payment successful", now - 5 * 3_600_000L)!!)
                 }
                 Thread.sleep(1000)
