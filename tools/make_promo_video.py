@@ -1,12 +1,11 @@
-"""Builds the Google Play promo video (1920x1080, 30 fps, about 55 s, no sound) from the raw
-emulator captures, using the same phone frame and Mango & Cocoa colours as the listing screenshots.
-It leads with privacy (no internet access, no account, data only on the phone and under the user's
-control), the owl explaining SMS access before Android asks, Home and Ask the owl, Home in each of the six Indian languages, then the app: gold coin stacks, each category's month under its weather, Paid by, fixing
-categories in one go, sort-it-now for payments it can't place, budgets, events and goals, bills and subscriptions, AutoPays found in bank
-messages, reports, and sharing a report that opens on a computer. It ends on the
+"""Builds the Google Play promo video (1920x1080, 30 fps, about 75 s, no sound) from the raw emulator captures, using
+the same phone frame and Mango & Cocoa colours as the listing screenshots. 9 Dec 2026: the listing's story. "Money runs
+out before the month does?", Home, even the ₹20 chai (small UPI payments banks stop texting about from 1 Jan 2027),
+Ask the owl and the coins; then starting out (split a bill, subscriptions, goals) and running a home (household,
+bills, Diwali and wedding budgets); then the data staying on the phone, never uploaded, the seven languages, and the
 price (7 days free, then ₹99 a year or ₹999 once).
 
-CAPTURES_DIR also needs report_page_desktop.png: the shared report page as a browser shows it (1500x1000).
+CAPTURES_DIR is a store-screens folder plus 10_home_<code>.png for each language in LANGS.
 
     python3 tools/make_promo_video.py CAPTURES_DIR OUT.mp4            # full render
     python3 tools/make_promo_video.py CAPTURES_DIR OUT_DIR --preview 2.0,5.1,14.5
@@ -32,33 +31,25 @@ PHONE_CX, PHONE_TOP = 1335, 50  # phone centre x and top of the phone body
 CAP_X, CAP_W = 210, 700         # caption column
 
 CAPTIONS = {
-    "internet": ("No internet access", "Owl Tracker has no internet permission, so your SMS and spending can't leave your phone."),
-    "account": ("No account, no user ID", "No sign-up, no email, no password. Open it and start."),
-    "phone": ("Stays on your phone, encrypted", "Stored only here, locked with a key in your phone's secure hardware."),
+    "home": ("See where it went", "Every bank, card and UPI spend, sorted for you, down to the last chai."),
+    "chai": ("Even the ₹20 chai counts", "From 1 Jan banks stop SMS for ₹500 and less. Your owl reads your UPI apps' payment notifications instead, on your phone."),
+    "ask": ("A kind owl, not a lecture", "How am I doing? Can I spend today? Answered from your own numbers."),
+    "coins": ("Spot where money slips away", "A stack of coins for each category. Past its budget, the coins turn rose gold."),
+    "split": ("Split the bill, not the friendship", "Paid for the gang? Split it in a tap and see who still owes you."),
+    "subs": ("Netflix, Spotify, Swiggy One…", "Every subscription in one place, and a heads-up before each renews."),
+    "goals": ("Goa trip? New phone? Save for it", "Goals you fill bit by bit, kept apart from what you spend."),
+    "house": ("Run the house together", "Share the month's totals with your family by file. Nothing goes online."),
+    "bills": ("EMIs, insurance, rent: nothing missed", "What's due this month, and a tick when each one is paid."),
+    "events": ("Diwali, weddings, school trips", "A budget for each, without wrecking the month."),
+    "private": ("Your data stays with you", "Stored only on your phone, never uploaded to any server. No account, no password."),
     "control": ("You're in full control", "Back up to your own file, delete by bank or by date, or erase it all."),
-    "home": ("See where your money goes", "An expense tracker that fills itself in from your bank, card and UPI SMS."),
-    "orbit": ("The orbit is your budget", "Your categories circle the owl, and the ring fills as you spend."),
-    "pick": ("Tap a category", "See how much went there and how it's doing, then open it."),
-    "review": ("Fix categories in one go", "Moving a payment? Tick the payee's other payments and choose where each one goes."),
-    "anyday": ("Add cash for any day", "Pick the date from a calendar."),
-    "share": ("Share a report with family", "An interactive page that opens in any browser, or an Excel file."),
-    "groups": ("Tap a group to go deeper", "Shopping into Fashion, Phones & Electronics and more, then each shop."),
-    "six": ("Six months at a glance", "Every group's trend, against your budget."),
-    "paid": ("See what each card paid for", "Spending by card and bank account, by its last 4 digits."),
-    "budgets": ("Budgets, events and goals", "Monthly budgets by group, Diwali or trip budgets, and savings jars."),
-    "explained": ("It asks, and says why", "Before Android asks, the owl shows what it reads, what it never opens, and where it stays."),
-    "ask": ("Ask the owl", "How am I doing? Can I spend today? Answers from your own numbers, on your phone."),
-    "sort": ("Nothing left unsorted", "A payment the owl can't place is asked about straight away, with two likely categories."),
     "languages": ("In 7 Indian languages", "English, Hindi, Marathi, Bengali, Tamil, Telugu and Kannada. Switch any time."),
-    "coins": ("Where it went, in gold coins", "A stack of coins for each category. Past its budget, the coins turn rose gold."),
-    "calendar": ("Each category's month", "Under its own weather: sun when spending is down, a storm when it's over budget."),
-    "bills": ("Bills before they're due", "What's still to go out this month, with yearly plans counted in their own month."),
-    "autopays": ("AutoPays found for you", "New, due and cancelled AutoPays from your bank's messages, added in a tap."),
-    "reports": ("Reports you can tap into", "Trends, categories and shops over 1 to 12 months."),
 }
+SECTIONS = {"split": "Starting out", "subs": "Starting out", "goals": "Starting out",
+            "house": "Running a home", "bills": "Running a home", "events": "Running a home"}
 # Home in each Indian language the app speaks (captures from the store-screens-<code> pre-releases, saved as 10_home_<code>.png)
 LANGS = [("hi", "Hindi"), ("mr", "Marathi"), ("bn", "Bengali"), ("ta", "Tamil"), ("te", "Telugu"), ("kn", "Kannada")]
-PROMISES = ["No internet access", "No account or user ID", "Your data stays on your phone"]
+PROMISES = ["Stays on your phone", "Never uploaded", "No account needed"]
 
 
 def ease(t):  # ease-in-out cubic, t in [0, 1]
@@ -127,10 +118,9 @@ class PhoneBody:
 class Kit:
     """Everything drawn once: background, phone body, scaled screens, caption and title layers."""
 
-    SCREENS = ["01_welcome", "02_disclosure", "05_import_done", "70_backup", "75b_settings_reset", "10_home", "14_home_ring",
-               "13d2_home_category_calendar", "15g_home_paid_by", "15i_home_paid_by_open", "34c_one_or_all", "34d_review_list",
-               "34f_review_changed", "20_budgets", "98a_bills_coming_up", "98g_autopay_found", "50_reports_top", "57_share_report",
-               "10b_ask_owl", "10c_sort_note"] + \
+    SCREENS = ["10_home", "10k_nosms_gap", "10m_paynotifs_sheet", "10b_ask_owl", "14_home_ring", "10d_shared_ask", "10e_friends_owe",
+               "98c_subscriptions_list", "99b_goals", "99f_house_home", "99g_house_screen", "10j_bill_paid_on", "98a_bills_coming_up",
+               "99b1_budgets_events", "99b_event_screen", "02_disclosure", "70_backup", "75b_settings_reset", "01_welcome"] + \
               [f"10_home_{c}" for c, _ in LANGS]
 
     def __init__(self, src):
@@ -140,12 +130,12 @@ class Kit:
         self._phone_body()
         self.captions = {k: self._caption(*v) for k, v in CAPTIONS.items()}
         self.brand = self._brand_mark()
-        self.title = self._title_card("The expense tracker that reads your bank SMS")
-        self.outro = self._title_card("The private expense tracker.")
+        self.title = self._title_card("Money runs out before the month does?")
+        self.outro = self._title_card("See where it went. Save for what matters.")
         self.badges = [self._badge(t) for t in PROMISES]
         self.lang_pills = {name: self._badge(name) for _, name in LANGS}
+        self.section_pills = {n: self._badge(n) for n in set(SECTIONS.values())}
         self.price = self._line("7 days free, then ₹99 a year or ₹999 once", 44)
-        self.window = self._browser(Image.open(os.path.join(src, "report_page_desktop.png")).convert("RGB"), 960)
 
     @staticmethod
     def _line(text, size):
@@ -453,15 +443,71 @@ def scene_languages(kit, t):
     return compose(kit, screen, "languages", ca, cdy, old="ask", old_alpha=1 - ease(ramp(t, 0, 0.25)), extra=extra)
 
 
+def section_layer(kit, cap, a):
+    """"Starting out" / "Running a home" above the caption, for the scenes in [SECTIONS]."""
+    name = SECTIONS.get(cap)
+    if name is None or a <= 0:
+        return None
+    pill = kit.section_pills[name]
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    top = int(540 - kit.captions[cap].height / 2) - pill.height - 26
+    layer.alpha_composite(with_alpha(pill, a), (CAP_X, top))
+    return layer
+
+
+def show(kit, t, prev, a, b, prev_cap, cap, swap=2.5):
+    """[a] comes in from [prev]; with [b], it changes to [b] at [swap] s. The caption, and its section pill if any."""
+    s = kit.small
+    screen = crossfade(s[prev], s[a], ramp(t, 0.0, 0.5))
+    if b is not None:
+        screen = crossfade(screen, s[b], ramp(t, swap, swap + 0.5))
+    ca, cdy = caption_in(t)
+    same = SECTIONS.get(prev_cap) == SECTIONS.get(cap)
+    extra = section_layer(kit, cap, 1.0 if same else ca)
+    return compose(kit, screen, cap, ca, cdy, old=prev_cap, old_alpha=1 - ease(ramp(t, 0, 0.25)), extra=extra)
+
+
+def scene_open(kit, t):
+    """The title and promises go; Home rises in."""
+    out = 1 - ease(ramp(t, 0.0, 0.35))
+    extra = None
+    if out > 0:
+        extra = with_alpha(kit.title, out)
+        extra.alpha_composite(with_alpha(badges_layer(kit, 9, [0, 0, 0]), out))
+    slide = ease_out(ramp(t, 0.2, 1.1))
+    ca, cdy = caption_in(t, 0.6, 0.5)
+    return compose(kit, kit.small["10_home"], "home", ca, cdy, phone_dy=(1 - slide) * 1100, brand_alpha=ease(ramp(t, 0.6, 1.1)), extra=extra)
+
+
+def scene_langs(kit, t):
+    """Home in each language in turn, its name in a pill under the caption."""
+    s = kit.small
+    if t < LANG_HOLD:
+        screen = crossfade(s["75b_settings_reset"], s["01_welcome"], ramp(t, 0.0, 0.5))
+        name = None
+    else:
+        k = min(int((t - LANG_HOLD) // LANG_STEP), len(LANGS) - 1)
+        prev = s["01_welcome"] if k == 0 else s[f"10_home_{LANGS[k - 1][0]}"]
+        local = t - LANG_HOLD - k * LANG_STEP
+        screen = crossfade(prev, s[f"10_home_{LANGS[k][0]}"], ramp(local, 0.0, 0.35))
+        name = LANGS[k][1] if local >= 0.18 or k == 0 else LANGS[k - 1][1]
+    extra = None
+    if name is not None:
+        extra = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        extra.alpha_composite(kit.lang_pills[name], (CAP_X, 760))
+    ca, cdy = caption_in(t)
+    return compose(kit, screen, "languages", ca, cdy, old="control", old_alpha=1 - ease(ramp(t, 0, 0.25)), extra=extra)
+
+
 def scene_outro(kit, t):
-    """The report window and caption fade; the name, the three promises and the price."""
+    """Home in the last language and the caption fade; the name, the three promises and the price."""
     fade = 1 - ease(ramp(t, 0.0, 0.5))
     a = ease_out(ramp(t, 0.5, 1.3))
     frame = kit.bg.copy()
     if fade > 0:
-        w = kit.window
-        frame.alpha_composite(with_alpha(w, fade), (1370 - w.width // 2, int(540 - w.height / 2)))
-        frame.alpha_composite(with_alpha(kit.captions["share"], fade), (CAP_X, int(540 - kit.captions["share"].height / 2)))
+        ph = kit.phone(kit.small[f"10_home_{LANGS[-1][0]}"])
+        frame.alpha_composite(with_alpha(ph, fade), (PHONE_CX - ph.width // 2, int(PHONE_TOP - kit.pad + 400 * (1 - fade))))
+        frame.alpha_composite(with_alpha(kit.captions["languages"], fade), (CAP_X, int(540 - kit.captions["languages"].height / 2)))
         frame.alpha_composite(with_alpha(kit.brand, fade), (CAP_X, 84))
     frame.alpha_composite(with_alpha(kit.outro, a), (0, int(26 * (1 - a))))
     frame.alpha_composite(badges_layer(kit, t, [1.3, 1.7, 2.1]))
@@ -472,28 +518,22 @@ def scene_outro(kit, t):
 
 
 def scenes(kit):
-    s = kit.small
     return [
         ("01-intro", 4.2, lambda t: scene_intro(kit, t)),
-        ("02-internet", 5.0, lambda t: scene_internet(kit, t)),
-        ("03-account", 4.6, lambda t: scene_account(kit, t)),
-        ("04-explained", 4.6, lambda t: switch(kit, t, s["02_disclosure"], s["02_disclosure"], "account", "explained")),
-        ("05-phone", 4.4, lambda t: switch(kit, t, s["02_disclosure"], s["05_import_done"], "explained", "phone")),
-        ("06-control", 5.6, lambda t: scene_control(kit, t)),
-        ("07-home", 4.2, lambda t: switch(kit, t, s["75b_settings_reset"], s["10_home"], "control", "home")),
-        ("08-ask", 4.6, lambda t: switch(kit, t, s["10_home"], s["10b_ask_owl"], "home", "ask")),
-        ("09-languages", LANG_HOLD + LANG_STEP * len(LANGS) + 0.5, lambda t: scene_languages(kit, t)),
-        ("10-coins", 4.6, lambda t: switch(kit, t, s[f"10_home_{LANGS[-1][0]}"], s["14_home_ring"], "languages", "coins")),
-        ("11-calendar", 4.6, lambda t: switch(kit, t, s["14_home_ring"], s["13d2_home_category_calendar"], "coins", "calendar")),
-        ("12-paid", 5.4, lambda t: scene_paid(kit, t)),
-        ("13-review", 5.6, lambda t: scene_review(kit, t)),
-        ("14-sort", 4.6, lambda t: switch(kit, t, s["34f_review_changed"], s["10c_sort_note"], "review", "sort")),
-        ("15-budgets", 4.2, lambda t: switch(kit, t, s["10c_sort_note"], s["20_budgets"], "sort", "budgets")),
-        ("16-bills", 4.6, lambda t: switch(kit, t, s["20_budgets"], s["98a_bills_coming_up"], "budgets", "bills")),
-        ("17-autopays", 4.6, lambda t: switch(kit, t, s["98a_bills_coming_up"], s["98g_autopay_found"], "bills", "autopays")),
-        ("18-reports", 4.0, lambda t: switch(kit, t, s["98g_autopay_found"], s["50_reports_top"], "autopays", "reports")),
-        ("19-share", 6.6, lambda t: scene_share(kit, t)),
-        ("20-outro", 6.0, lambda t: scene_outro(kit, t)),
+        ("02-home", 4.6, lambda t: scene_open(kit, t)),
+        ("03-chai", 6.4, lambda t: show(kit, t, "10_home", "10k_nosms_gap", "10m_paynotifs_sheet", "home", "chai", swap=3.2)),
+        ("04-ask", 4.4, lambda t: show(kit, t, "10m_paynotifs_sheet", "10b_ask_owl", None, "chai", "ask")),
+        ("05-coins", 4.4, lambda t: show(kit, t, "10b_ask_owl", "14_home_ring", None, "ask", "coins")),
+        ("06-split", 5.4, lambda t: show(kit, t, "14_home_ring", "10d_shared_ask", "10e_friends_owe", "coins", "split")),
+        ("07-subs", 4.4, lambda t: show(kit, t, "10e_friends_owe", "98c_subscriptions_list", None, "split", "subs")),
+        ("08-goals", 4.4, lambda t: show(kit, t, "98c_subscriptions_list", "99b_goals", None, "subs", "goals")),
+        ("09-house", 5.4, lambda t: show(kit, t, "99b_goals", "99f_house_home", "99g_house_screen", "goals", "house")),
+        ("10-bills", 5.4, lambda t: show(kit, t, "99g_house_screen", "10j_bill_paid_on", "98a_bills_coming_up", "house", "bills")),
+        ("11-events", 5.4, lambda t: show(kit, t, "98a_bills_coming_up", "99b1_budgets_events", "99b_event_screen", "bills", "events")),
+        ("12-private", 4.8, lambda t: show(kit, t, "99b_event_screen", "02_disclosure", None, "events", "private")),
+        ("13-control", 5.0, lambda t: show(kit, t, "02_disclosure", "70_backup", "75b_settings_reset", "private", "control")),
+        ("14-languages", LANG_HOLD + LANG_STEP * len(LANGS) + 0.5, lambda t: scene_langs(kit, t)),
+        ("15-outro", 6.0, lambda t: scene_outro(kit, t)),
     ]
 
 
