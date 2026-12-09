@@ -81,6 +81,19 @@ class ManifestSecurityTest {
         assertEquals(listOf("com.owl.tracker.nudge.WidgetSetupActivity", "com.owl.tracker.ui.MainActivity"), exported.filter { it.startsWith("com.owl.tracker") }.sorted())
     }
 
+    /**
+     * 2.14: the one service other apps can reach is the payment-notification reader, and only Android (holding
+     * BIND_NOTIFICATION_LISTENER_SERVICE) can bind to it.
+     */
+    @Test
+    fun onlyAndroidCanBindTheNotificationReader() {
+        @Suppress("DEPRECATION")
+        val services = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SERVICES).services.orEmpty()
+        val exported = services.filter { it.exported && it.name.startsWith("com.owl.tracker") }
+        assertEquals(listOf("com.owl.tracker.sms.PaymentNotificationService"), exported.map { it.name })
+        assertEquals("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE", exported.single().permission)
+    }
+
     /** Android 11+ hides other apps unless they are listed in <queries>; a missing entry means no icon. */
     @Test
     fun everyMerchantAppIsDeclaredForIconLookup() {

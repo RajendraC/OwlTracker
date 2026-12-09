@@ -292,6 +292,17 @@
         -->
         <!-- ✓ Yes on a new payment's nudge -->
         <receiver android:name=".nudge.CheckReceiver" android:exported="false" />
+        <!-- 2.14: payment notifications of UPI and bank apps, for payments banks no longer text about (₹500 or less).
+             Only Android can bind to it, once the user turns it on under Notification access. -->
+        <service
+            android:name=".sms.PaymentNotificationService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Home-screen widgets: this month's ring, and today -->
         <receiver android:name=".nudge.BudgetWidget" android:exported="false" android:label="@string/widget_budget_name">

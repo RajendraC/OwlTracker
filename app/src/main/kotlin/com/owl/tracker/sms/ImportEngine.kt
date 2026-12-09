@@ -247,7 +247,16 @@ class ImportEngine(
             val chosenNames = repo.merchantOverrides()
             val accountFor = repo.settings().accountFor
             val rows = fresh.sortedBy { it.tx.timestamp }.filter { deduper.offer(Deduper.entryOf(it.tx)) }.map { it.toNewTxn(categorizer, chosenNames, accountFor) }
-            added = repo.insertAll(rows)
+            // 2.14: a payment already read from a payment app's notification: its SMS takes its place, not a second one
+            val fromApps = repo.notificationTransactionsSince(oldest - NOTIFICATION_WINDOW_MS).toMutableList()
+            val toAdd = rows.filter { r ->
+                val n = fromApps.firstOrNull { it.amountPaise == r.amountPaise && it.direction == r.direction && kotlin.math.abs(it.occurredAt - r.occurredAt) <= NOTIFICATION_WINDOW_MS }
+                    ?: return@filter true
+                fromApps.remove(n)
+                repo.becomeSms(n.id, r)
+                false
+            }
+            added = repo.insertAll(toAdd)
         }
         // AutoPay news (1.9.42): set up, coming debits, cancelled. The first time, over the whole import period.
         runCatching {
@@ -260,6 +269,21 @@ class ImportEngine(
         val latest = messages.maxOfOrNull { it.timestamp } ?: s.lastSmsTimestamp
         repo.updateSettings { it.copy(lastSyncAt = clock.millis(), lastSmsTimestamp = maxOf(it.lastSmsTimestamp, latest), parserVersion = SmsParser.VERSION) }
         return added
+    }
+
+    /**
+     * 2.14: a payment read from a UPI or bank app's notification ([PaymentNotifications]), for the small ones banks no
+     * longer text about. Not added if one like it is already there (its SMS came first); if its SMS comes later, the SMS
+     * takes its place (see [syncNew]). Returns the new payment's id, or null.
+     */
+    suspend fun addFromNotification(p: ParsedTransaction): Long? = SYNC.withLock {
+        val s = repo.settings()
+        if (!s.onboarded) return@withLock null
+        if (repo.anySimilar(p.amountPaise, p.direction, p.timestamp - NOTIFICATION_WINDOW_MS, p.timestamp + NOTIFICATION_WINDOW_MS)) return@withLock null
+        val c = toCandidate(p)
+        val row = c.toNewTxn(Categorizer(repo.rules(), s.kids), repo.merchantOverrides(), emptyMap())
+            .copy(source = Source.NOTIFICATION, smsId = null, sender = p.sender)
+        repo.addManual(row).takeIf { it > 0 }
     }
 
     /**
@@ -513,6 +537,8 @@ class ImportEngine(
     companion object {
         /** 2.5: one sync at a time (a new SMS, the 6-hourly sync and opening the app can all start one). */
         private val SYNC = kotlinx.coroutines.sync.Mutex()
+        /** 2.14: a notification and the SMS for the same payment arrive within minutes of each other. */
+        const val NOTIFICATION_WINDOW_MS = 20 * 60_000L
 
         const val MAX_MONTHS = 12
 

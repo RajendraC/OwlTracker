@@ -260,6 +260,30 @@ class StoreScreenshots {
                 nav(com.owl.tracker.ui.Screen.HOME)
                 quiet() // the "removed" notes gone before the next shots
             }.onFailure { Log.w(TAG, "Bills paid: not shown", it) }
+            // 2.14: small payments with no SMS: the note for money gone without a message, the ask, and the sheet
+            runCatching {
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                val now = System.currentTimeMillis()
+                fun sms(paise: Long, at: Long, payee: String, bal: String, id: Long) = com.owl.tracker.data.NewTxn(
+                    amountPaise = paise, direction = com.owl.tracker.core.Direction.DEBIT, occurredAt = at, merchantName = payee, merchantKey = payee.lowercase(),
+                    merchantPackage = null, vpa = null, categoryId = Cat.OTHERS, accountLabel = "HDFC Bank ••7777", senderGroup = "hdfc", sender = "VM-HDFCBK",
+                    refNo = null, source = com.owl.tracker.data.Source.SMS, smsId = id, needsReview = false,
+                    smsBody = "Rs.${paise / 100}.00 debited from A/c **7777 to VPA shop@ybl. Avl Bal Rs $bal",
+                )
+                runBlocking {
+                    app.container.repo.insertAll(listOf(sms(1_200_00, now - 30 * 3_600_000L, "Reliance Smart", "24000.00", -98L), sms(900_00, now - 2 * 3_600_000L, "Apollo Pharmacy", "21860.00", -99L)))
+                    app.container.importEngine.addFromNotification(com.owl.tracker.core.PaymentNotifications.parse("com.phonepe.app", "Paid ₹120 to Chai Point", "Payment successful", now - 5 * 3_600_000L)!!)
+                }
+                Thread.sleep(1000)
+                tapTag("tab_more"); Thread.sleep(500); tapTag("tab_home")
+                compose.waitUntil(8_000) { exists(hasTestTag("note_gap")) }
+                scrollTo(hasTestTag("note_gap")); Thread.sleep(600); shot("10k_nosms_gap")
+                runCatching { scrollTo(hasTestTag("note_paynotifs")); Thread.sleep(600); shot("10l_paynotifs_ask") }
+                withVm { it.openSheet(com.owl.tracker.ui.Sheet.PayNotifs) }
+                waitForTag("paynotifs_sheet", 10_000); Thread.sleep(900); shot("10m_paynotifs_sheet")
+                withVm { it.closeSheet() }
+                Thread.sleep(600)
+            }.onFailure { Log.w(TAG, "No-SMS payments: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {

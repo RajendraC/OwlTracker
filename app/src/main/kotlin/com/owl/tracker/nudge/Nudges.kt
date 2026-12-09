@@ -1,5 +1,6 @@
 package com.owl.tracker.nudge
 
+import com.owl.tracker.data.pickedUp
 import com.owl.tracker.i18n.tr
 import android.Manifest
 import android.app.NotificationChannel
@@ -430,7 +431,7 @@ object PaymentChecks {
         val all = repo.categories()
         val cats = all.associateBy { it.id }
         val tree = com.owl.tracker.data.CategoryTree(all)
-        val news = repo.transactionsAfter(last).filter { it.source == com.owl.tracker.data.Source.SMS && it.isSpending(cats[it.categoryId]) }
+        val news = repo.transactionsAfter(last).filter { it.source.pickedUp && it.isSpending(cats[it.categoryId]) }
         // 2.5: one the owl couldn't sort (no category, Others, or only a group like Shopping) is asked about right away
         fun unsorted(t: com.owl.tracker.data.Txn) = t.categoryId == com.owl.tracker.core.Cat.OTHERS || cats[t.categoryId] == null || tree.isGroup(t.categoryId)
         val (toSort, sorted) = news.partition { unsorted(it) }
@@ -441,7 +442,7 @@ object PaymentChecks {
         // 2.11: a bigger restaurant or food-app bill: shared? And money in that looks like a friend's share paid back.
         if (Nudges.isOn(context, Nudges.SHARED)) {
             sorted.filter { SharedBills.shouldAsk(context, it, cats) }.take(3).forEach { askShared(context, it) }
-            repo.transactionsAfter(last).filter { it.direction == com.owl.tracker.core.Direction.CREDIT && it.source == com.owl.tracker.data.Source.SMS }
+            repo.transactionsAfter(last).filter { it.direction == com.owl.tracker.core.Direction.CREDIT && it.source.pickedUp }
                 .mapNotNull { SharedBills.matchPayback(context, it) }.distinctBy { it.bill.txId to it.index }.take(3).forEach { askPayback(context, it) }
         }
         if (!Nudges.isOn(context, Nudges.CHECK)) return
@@ -601,7 +602,7 @@ object PaymentChecks {
         val kept = Nudges.prefs(context).getStringSet(KEPT, emptySet()).orEmpty()
         val now = app.container.clock.millis()
         val list = repo.transactions(now - days * 86_400_000L, now + 86_400_000L)
-            .filter { it.source == com.owl.tracker.data.Source.SMS && it.isSpending(cats[it.categoryId]) && it.id.toString() !in kept }
+            .filter { it.source.pickedUp && it.isSpending(cats[it.categoryId]) && it.id.toString() !in kept }
             .filter { it.categoryId == com.owl.tracker.core.Cat.OTHERS || cats[it.categoryId] == null || tree.isGroup(it.categoryId) }
             .sortedByDescending { it.occurredAt }
         if (list.isEmpty()) return emptyList()

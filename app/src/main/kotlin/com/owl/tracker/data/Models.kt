@@ -23,7 +23,10 @@ enum class ThemeMode(val key: String, val label: String) {
 }
 
 /** Where a transaction came from. BACKUP: restored from a backup file (originally an SMS, with the SMS details left out). */
-enum class Source { SMS, MANUAL, BACKUP }
+enum class Source { SMS, MANUAL, BACKUP, NOTIFICATION }
+
+/** 2.14: picked up by itself, from a bank SMS or (for small payments banks no longer text about) a payment app's notification. */
+val Source.pickedUp: Boolean get() = this == Source.SMS || this == Source.NOTIFICATION
 
 /** EXPENSE and SAVING (investments: money going out, flagged as invested) count toward budgets. TRANSFER and INCOME never do. */
 enum class CategoryKind { EXPENSE, SAVING, TRANSFER, INCOME }

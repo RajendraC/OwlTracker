@@ -104,6 +104,7 @@ fun SheetHost(vm: AppViewModel) {
                 is Sheet.CategoryPick -> CategoryPickSheet(vm, current.txId)
                 is Sheet.QuickCheck -> QuickCheckSheet(vm, current.txId)
                 is Sheet.SharedBill -> SharedBillSheet(vm, current.txId)
+                is Sheet.PayNotifs -> PayNotifsSheet(vm)
                 is Sheet.GoalEdit -> GoalEditSheet(vm, current.id)
                 is Sheet.PlannedEdit -> PlannedEditSheet(vm, current.id, current.bill)
                 is Sheet.GoalAdd -> GoalAddSheet(vm, current.id, current.suggest)
@@ -171,7 +172,7 @@ private fun TxnDetailSheet(vm: AppViewModel, id: Long) {
             color = if (credit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("detail_amount"),
         )
-        val pickable = tx.source == com.owl.tracker.data.Source.SMS
+        val pickable = tx.source == com.owl.tracker.data.Source.SMS || tx.source == com.owl.tracker.data.Source.NOTIFICATION
         Row(
             Modifier.then(
                 if (pickable) Modifier.clip(RoundedCornerShape(12.dp))
@@ -189,6 +190,8 @@ private fun TxnDetailSheet(vm: AppViewModel, id: Long) {
                 when {
                     tx.source == com.owl.tracker.data.Source.BACKUP -> tr("Restored from a backup")
                     tx.source == com.owl.tracker.data.Source.MANUAL && tx.accountLabel == null -> tr("Added by you")
+                    // 2.14: from a UPI app's notification: no account in it until you choose one
+                    tx.source == com.owl.tracker.data.Source.NOTIFICATION && tx.accountLabel == null -> tr("From a {0} notification", tx.sender ?: "UPI")
                     else -> (if (credit) tr("Credited to ") else tr("Paid from ")) + (tx.accountLabel ?: tr("an account"))
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

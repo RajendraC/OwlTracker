@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.14" to listOf(
+            Item(tr("Small payments, without an SMS"), tr("From 1 January, many banks stop sending an SMS for payments of ₹500 or less. Owl Tracker can now read the payment notifications from your UPI and bank apps instead, on your phone only; turn it on in Settings → Payment app notifications. If your bank balance falls by more than the payments seen, the owl tells you how much went without a message, so your month still adds up.")),
+        ),
         "2.13" to listOf(
             Item(tr("Owl's notes fit"), tr("The owl's notes on Home are now as tall as the note you're on, so the calendar sits right under a short note. What's changing shows its biggest move in full and the rest one line each; tap one to open it. The household note says when the others last sent an update, with Send my update right there.")),
         ),

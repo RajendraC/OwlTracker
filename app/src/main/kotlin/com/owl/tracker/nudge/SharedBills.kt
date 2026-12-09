@@ -1,5 +1,6 @@
 package com.owl.tracker.nudge
 
+import com.owl.tracker.data.pickedUp
 import android.content.Context
 import com.owl.tracker.OwlTrackerApp
 import com.owl.tracker.core.Cat
@@ -106,7 +107,7 @@ object SharedBills {
 
     /** A bigger bank payment at a restaurant or a food app, not split yet, not asked about, not at a "just me" place. */
     fun shouldAsk(c: Context, t: Txn, cats: Map<String, Category>): Boolean =
-        t.direction == Direction.DEBIT && t.source == Source.SMS && !t.excluded && !t.isSplit &&
+        t.direction == Direction.DEBIT && t.source.pickedUp && !t.excluded && !t.isSplit &&
             t.categoryId in FOOD_OUT && t.isSpending(cats[t.categoryId]) &&
             t.amountPaise >= minPaise(c) && !asked(c, t.id) && t.merchantKey !in set(c, JUST_ME)
 
@@ -173,7 +174,7 @@ object SharedBills {
      * still owed (within ₹10, or 5% for bigger ones): offered as that share paid back.
      */
     fun matchPayback(c: Context, credit: Txn): Match? {
-        if (credit.direction != Direction.CREDIT || credit.source != Source.SMS || credit.excluded) return null
+        if (credit.direction != Direction.CREDIT || !credit.source.pickedUp || credit.excluded) return null
         if (credit.id.toString() in set(c, NOT_PAYBACK)) return null
         if (credit.categoryId == Cat.TO_GET_BACK) return null
         if (credit.vpa.isNullOrBlank() && credit.merchantName.isBlank()) return null

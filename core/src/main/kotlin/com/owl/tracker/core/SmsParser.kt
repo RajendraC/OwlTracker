@@ -284,6 +284,9 @@ object SmsParser {
     private val NOISE = Regex("""(?i)\b(pvt|private|ltd|limited|llp|india|technologies|tech|services|systems|solutions|enterprises?|corporation|corp|retail|payments?|online)\b\.?""")
 
     /** "SWIGGY*BLR", "VPA swiggy@icici", "UBER INDIA SYSTEMS PVT LTD" -> "Swiggy", "Uber". */
+    /** 2.14: the balance a message says is left ("Avl Bal Rs 12,340.50"), for working out payments that came with no SMS. */
+    fun balanceOf(body: String): Long? = BALANCE.find(body)?.groupValues?.get(1)?.let { Money.parseRupeesToPaise(it) }
+
     fun cleanMerchant(raw: String?): String? {
         if (raw == null) return null
         var s = raw.replace('\n', ' ').trim().trim('.', ',', ';', ':', '-', '*')

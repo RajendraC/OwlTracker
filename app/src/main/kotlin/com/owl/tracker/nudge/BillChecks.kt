@@ -1,5 +1,6 @@
 package com.owl.tracker.nudge
 
+import com.owl.tracker.data.pickedUp
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -70,7 +71,7 @@ object BillChecks {
 
     /** A bank payment that may be one of [bills]: close amount near a due date, a payee that can't tell. */
     fun maybeBill(app: OwlTrackerApp, bills: List<PlannedPay>, t: Txn): PlannedPay? {
-        if (t.direction != Direction.DEBIT || t.excluded || t.source != Source.SMS) return null
+        if (t.direction != Direction.DEBIT || t.excluded || !t.source.pickedUp) return null
         val p = seen(app, t)
         if (bills.any { Planned.matches(it, p) }) return null
         return bills.firstOrNull { Planned.mayBe(it, p) }

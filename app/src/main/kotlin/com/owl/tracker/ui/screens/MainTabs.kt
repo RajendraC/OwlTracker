@@ -252,6 +252,14 @@ fun HomeScreen(vm: AppViewModel) {
     val owed by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.nudge.SharedBills.Bill>() to emptyList<com.owl.tracker.nudge.SharedBills.Match>(), dash, sortTick) {
         value = runCatching { com.owl.tracker.nudge.SharedBills.owed(ctx) to com.owl.tracker.nudge.SharedBills.paybacks(ctx) }.getOrDefault(emptyList<com.owl.tracker.nudge.SharedBills.Bill>() to emptyList())
     }
+    // 2.14: money gone with no message for it; and, until answered, reading payment app notifications
+    val resumeTick = rememberResumeTick()
+    val noSmsGap by androidx.compose.runtime.produceState<com.owl.tracker.sms.NoSmsGap.Gap?>(null, dash, sortTick) {
+        value = if (AppViewModel.homeOffersOn && dash.isCurrent) runCatching { com.owl.tracker.sms.NoSmsGap.now(ctx) }.getOrNull() else null
+    }
+    val askPayNotifs = androidx.compose.runtime.remember(sortTick, resumeTick) {
+        AppViewModel.homeOffersOn && !com.owl.tracker.sms.PayNotifs.granted(ctx) && !com.owl.tracker.sms.PayNotifs.asked(ctx)
+    }
     // 2.12: a payment that may be one of your bills; a bill gone past its date with nothing seen
     val billAsks by androidx.compose.runtime.produceState(emptyList<com.owl.tracker.nudge.BillChecks.Ask>(), dash, sortTick) {
         value = if (AppViewModel.homeOffersOn && dash.isCurrent) runCatching { com.owl.tracker.nudge.BillChecks.asks(ctx) }.getOrDefault(emptyList()) else emptyList()
@@ -262,6 +270,8 @@ fun HomeScreen(vm: AppViewModel) {
     // 1.9.55: the small things in one card you swipe through, the most urgent first
     val notes = buildList {
         toSort.firstOrNull()?.let { (t, picks) -> add(OwlNote("sort") { m -> SortNote(vm, t, picks, toSort.size, { sortTick++ }, m) }) }
+        noSmsGap?.let { g -> add(OwlNote("nosms_gap") { m -> NoSmsGapNote(vm, g, { sortTick++ }, m) }) }
+        if (askPayNotifs) add(OwlNote("paynotifs") { m -> PayNotifsAskNote(vm, { sortTick++ }, m) })
         billMissed.firstOrNull()?.let { b -> add(OwlNote("bill_missed") { m -> MissedBillNote(vm, b, { sortTick++ }, m) }) }
         billAsks.firstOrNull()?.let { a -> add(OwlNote("bill_ask") { m -> BillAskNote(vm, a, { sortTick++ }, m) }) }
         sharedAsk.firstOrNull()?.let { t -> add(OwlNote("shared") { m -> SharedAskNote(vm, t, { sortTick++ }, m) }) }

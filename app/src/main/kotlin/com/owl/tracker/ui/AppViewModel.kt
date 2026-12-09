@@ -117,6 +117,8 @@ sealed interface Sheet {
     data class EventEdit(val id: String?) : Sheet
     /** Starting a household, or joining one from an invite that was opened. */
     data object HouseSetup : Sheet
+    /** 2.14: reading payment app notifications, for payments banks no longer text about. */
+    data object PayNotifs : Sheet
     data class Split(val txId: Long) : Sheet
     data class Rename(val txId: Long) : Sheet
     data class MerchantIcon(val txId: Long) : Sheet
@@ -2039,6 +2041,16 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         val name = categories.value.firstOrNull { it.id == categoryId }?.name ?: "category"
         _sheet.value = Sheet.TxnDetail(txId)
         say(if (remember) tr("Rule saved: {0} → {1}", t.merchantName, name) + (if (n > 1) tr(" ({0} updated)", n) else "") else tr("Moved to {0}", name))
+    }
+
+    /** 2.14: what went without a message, added as one payment (Others), so the month adds up. */
+    fun addNoSmsGap(paise: Long, done: () -> Unit = {}) = viewModelScope.launch {
+        if (!editable()) return@launch
+        val row = com.owl.tracker.sms.ImportEngine.manual(paise, tr("Small payments (no SMS)"), com.owl.tracker.core.Cat.OTHERS, c.clock.millis())
+            .copy(merchantKey = com.owl.tracker.sms.NoSmsGap.KEY, accountLabel = null)
+        c.repo.addManual(row)
+        say(tr("Added. Tap it in Activity to change its category."))
+        done()
     }
 
     /** 2.12: "Yes, it's the bill": that payee is this bill's from now on. */

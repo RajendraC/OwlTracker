@@ -414,6 +414,16 @@ fun SettingsScreen(vm: AppViewModel, platform: Platform) {
                 },
             ) { if (settings.smsEnabled && granted) platform.openAppSettings() else vm.go(Screen.DISCLOSURE) }
             Divider()
+            // 2.14: small payments banks no longer text about, from UPI and bank apps' notifications
+            val resume = rememberResumeTick()
+            val ctxN = androidx.compose.ui.platform.LocalContext.current
+            val notifsOn = androidx.compose.runtime.remember(resume) { com.owl.tracker.sms.PayNotifs.isOn(ctxN) }
+            NavRow(
+                Ic.bell, tr("Payment app notifications"),
+                if (notifsOn) tr("On · for payments of ₹500 and less without an SMS") else tr("Off · small payments may be missed from 1 Jan"),
+                modifier = Modifier.testTag("settings_paynotifs"),
+            ) { vm.openSheet(com.owl.tracker.ui.Sheet.PayNotifs) }
+            Divider()
             NavRow(
                 Ic.filter, tr("What to import"),
                 tr("{0} months · ", f.rangeMonths) + (if (f.disabledSenders.isEmpty()) tr("all senders") else (if (f.disabledSenders.size == 1) tr("1 sender left out") else tr("{0} senders left out", f.disabledSenders.size))) +

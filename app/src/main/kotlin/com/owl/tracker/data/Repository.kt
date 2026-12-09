@@ -283,6 +283,29 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
         added
     }
 
+    /** 2.14: payments read from notifications since [fromMs] (an SMS for one of them takes its place). */
+    suspend fun notificationTransactionsSince(fromMs: Long): List<Txn> = read { d ->
+        d.query("SELECT $TX_COLS FROM transactions WHERE source = 'NOTIFICATION' AND occurred_at >= ?", arrayOf<Any?>(fromMs)).use { c -> c.toTxns() }
+    }
+
+    /** 2.14: anything of this amount and direction from [fromMs] to [toMs], however it was added. */
+    suspend fun anySimilar(amountPaise: Long, direction: Direction, fromMs: Long, toMs: Long): Boolean = read { d ->
+        d.query("SELECT 1 FROM transactions WHERE amount_paise = ? AND direction = ? AND occurred_at BETWEEN ? AND ? LIMIT 1",
+            arrayOf<Any?>(amountPaise, direction.name, fromMs, toMs)).use { it.moveToFirst() }
+    }
+
+    /**
+     * 2.14: the bank's SMS for a payment first read from a notification: the payment becomes the SMS's (account,
+     * reference, message), keeping its name and category, which the user may have changed.
+     */
+    suspend fun becomeSms(txId: Long, sms: NewTxn): Int = write { d ->
+        d.update("transactions", CONFLICT_REPLACE, contentValuesOf(
+            "source" to Source.SMS.name, "sms_id" to sms.smsId, "sms_body" to sms.smsBody, "account_label" to sms.accountLabel,
+            "sender_group" to sms.senderGroup, "sender" to sms.sender, "ref_no" to sms.refNo, "kind" to sms.kind.name,
+            "excluded" to (if (sms.excluded) 1 else 0), "vpa" to sms.vpa,
+        ), "id = ? AND source = 'NOTIFICATION'", arrayOf<Any?>(txId))
+    }
+
     suspend fun addManual(row: NewTxn): Long = write { d -> d.insert("transactions", CONFLICT_IGNORE, row.toValues()) }
 
     /** Re-import: removes SMS transactions from [fromMs] onward whose message is not in [keepSmsIds]. */
