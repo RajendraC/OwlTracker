@@ -105,7 +105,8 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
             val heights = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
             val shadow = with(density) { 14.dp.toPx() }
             val fit: Int? = run {
-                val pos = (scroll.value / step).coerceIn(0f, (notes.size - 1).toFloat())
+                // At the end of the row it's the last note, even when the row can't scroll a whole step there
+                val pos = if (scroll.maxValue in 1..scroll.value) (notes.size - 1).toFloat() else (scroll.value / step).coerceIn(0f, (notes.size - 1).toFloat())
                 val i = kotlin.math.floor(pos).toInt()
                 val a = heights[notes[i].key] ?: return@run null
                 val b = heights[notes.getOrNull(i + 1)?.key ?: notes[i].key] ?: return@run null
