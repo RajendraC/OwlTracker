@@ -115,7 +115,7 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
                 Modifier.fillMaxWidth()
                     .then(if (fit != null) Modifier.layout { m, c ->
                         val p = m.measure(c)
-                        val h = (fit + shadow.toInt()).coerceAtMost(p.height)
+                        val h = fit + shadow.toInt()
                         layout(p.width, h) { p.placeRelative(0, 0) }
                     }.clipToBounds() else Modifier)
                     .horizontalScroll(scroll, flingBehavior = fling).padding(horizontal = 16.dp),
