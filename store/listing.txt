@@ -1,59 +1,59 @@
 APP NAME (28/30)
 Owl Tracker: Expense Manager
 
-SHORT DESCRIPTION (76/80)
-Offline expense tracker from bank & UPI SMS. No internet, no account needed.
+SHORT DESCRIPTION (79/80)
+Know where your money goes, stick to a budget, reach your goals. Fully offline.
 
-FULL DESCRIPTION (3673/4000)
-Owl Tracker is an expense tracker and budget planner that turns the bank, card and UPI SMS already on your phone into a clear picture of your spending, your bills and your subscriptions. It works completely offline: the app has no internet permission, needs no account or user ID, and keeps your data only on your phone. In English, Hindi, Marathi, Bengali, Tamil, Telugu and Kannada.
+FULL DESCRIPTION (3628/4000)
+Salary comes in, and by the 20th it's gone? You're not bad with money. You just can't see where it goes. Owl Tracker reads the bank, card and UPI messages already on your phone and shows you, clearly and kindly, where your money went, what's still due, and how close you are to your goals. It works fully offline, needs no account, and speaks English, Hindi, Marathi, Bengali, Tamil, Telugu and Kannada.
 
-PRIVATE BY DESIGN
-• No internet access: your messages and spending can never leave your phone.
-• No account and no user ID: no sign-up, no email, no password.
-• Your data stays on your phone, in an encrypted database (AES-256) whose key is held by Android Keystore.
-• You are in full control: back up to your own file, delete by bank or by age, or erase everything at any time.
-• OTPs, promotions and messages from people are skipped and never stored. No ads, no analytics.
+SEE IT. PLAN IT. SAVE FOR IT.
+• See: every spend sorted for you, so you finally know where it goes.
+• Plan: a monthly budget, the safe amount to spend each day, and gentle nudges from the owl before you go over.
+• Save: goals you fill step by step, kept apart from your budget, so savings come first.
 
-AN EXPENSE TRACKER THAT FILLS ITSELF IN
-• Allow SMS access once. Owl Tracker finds debit and credit alerts from banks, cards, wallets and UPI apps.
-• Choose the banks and cards, how far back (3, 6 or 12 months) and what to skip, then import.
-• New alerts are picked up when you open the app and every few hours.
+FOR EVERY STAGE OF LIFE
+• Students and first jobs: your first budget, and your first savings goal.
+• Young families: rent, EMIs, school fees and insurance on one calendar, so nothing comes as a surprise.
+• Households: share monthly totals with family by file, with no cloud and no account.
+• Retirees on a fixed income: pension in, bills and medicines out, in your language and in large text.
+
+A KIND OWL, NOT A LECTURE
+• Ask the owl: How am I doing? Can I spend today? Any bills soon? Answered from your own numbers.
+• It tells you which category is running ahead this month, and where you could save.
+• It celebrates no-spend days and investing streaks, and never shames you.
+
+NO BILL TAKES YOU BY SURPRISE
+• Coming up: rent, EMIs, insurance and subscriptions still to go out this month.
+• When a bill you added is paid, the owl ticks it off. If one passes its date unpaid, it asks.
+• AutoPays found in your bank's messages, added in a tap. Yearly plans counted in the month they renew.
+
+GOALS AND BUDGETS THAT FIT REAL LIFE
+• Monthly budgets by group, starting on your salary day if you like.
+• Budgets for Diwali, a wedding or a trip, and savings jars for what matters to you.
+• Investments to Groww, Zerodha and mutual funds kept apart from spending, as a good money move.
+• Shared a restaurant bill? Split it, and the owl remembers who still owes you.
+
+FILLS ITSELF IN
+• Allow SMS access once. Owl Tracker reads debit and credit alerts from banks, cards, wallets and UPI apps, on your phone only.
+• New payments are picked up within minutes; anything it can't place, it asks you about once.
+• Tolls, FASTag recharges, splits and transfers are handled so nothing is counted twice.
 • Prefer not to share SMS? Add your expenses yourself.
 
-SEE WHERE YOUR MONEY GOES
-• Where it went: a stack of gold coins for each category; past its budget the coins turn rose gold.
-• Open a category and see its month under its own weather: sun when spending is down, a storm when it's over budget.
-• Groups such as Shopping, Food, Getting around, Home & Bills, Health and Kids, each with finer categories.
-• Investments to Groww, Zerodha, mutual funds and other brokers are kept apart from spending.
-• Paid by: what each card and bank account was used for, by its last 4 digits.
+PRIVATE BY DESIGN
+• No internet permission: your messages and spending can never leave your phone.
+• No account, email or password.
+• Data encrypted on your phone (AES-256, key held by Android Keystore).
+• OTPs, promotions and personal messages are skipped and never stored. No ads, no analytics.
+• Back up to your own password-protected file, and move to a new phone in a few taps.
 
-BILLS AND SUBSCRIPTIONS
-• Coming up: what's still to go out this month, bills and subscriptions together.
-• Add any subscription, even yearly plans, free trials and ones inside your phone plan.
-• A yearly plan counts in full in the month it renews, and the owl warns you 10 days before.
-• AutoPays found for you: when your bank sets up, announces or cancels an AutoPay, add it in a tap.
-
-BUDGETS, EVENTS AND GOALS
-• Monthly budgets by group, with the safe amount to spend a day.
-• Event budgets for Diwali, a wedding or a trip, and savings goals as jars.
-• Start your budget month on your salary day if you like.
-• Share a household budget with up to four people, by file, with no internet.
-
-REPORTS YOU CAN TAP THROUGH
-• This month, or the last 3, 6 or 12 months, compared with the period before.
-• Income and expenses, category trends, top merchants and ways to save.
-• Share a report with family as a page that opens in any browser, or an Excel file.
-
-SORTED THE WAY YOU WANT
-• Split one payment across categories, and fix many payments in one go.
-• Fix a category once and Owl Tracker can remember it; see and undo your rules any time.
-
-BACK UP AND MOVE TO A NEW PHONE
-• Save a password-protected backup file and restore it on your new phone in a few taps.
-• Backups never contain SMS text, account or card numbers, UPI IDs or bank references.
+WATCH YOURSELF GET BETTER
+• Reports for this month or the last 3, 6 or 12 months, compared with the period before.
+• Category trends, top shops and ways to save. Share a report with family as a web page or Excel file.
+• A home-screen widget with the owl's mood for your month.
 
 FREE FOR 7 DAYS, THEN ₹99 A YEAR OR ₹999 ONCE
-• Try everything free for 7 days, with no payment details needed. Then subscribe for ₹99 a year (cancel anytime in the Play Store), or pay ₹999 once and keep it for life. No ads.
-• If you don't subscribe, nothing is lost: everything stays visible and you can still back it up. New imports pause until you subscribe.
+• Try everything free for 7 days, with no payment details. Then ₹99 a year (cancel anytime in the Play Store), or ₹999 once for life. No ads.
+• If you don't subscribe, nothing is lost: everything stays visible and you can back it up. New imports pause until you subscribe.
 
-Owl Tracker supports SMS formats from major Indian banks, cards and UPI apps. Tap "Explore with sample data" to try it with example messages. Questions or a bank format we miss? Write to sutra.apk@gmail.com.
+Owl Tracker helps you track and plan. It does not give financial or investment advice. Try it with sample data first if you like. Questions, or a bank message we miss? Write to sutra.apk@gmail.com.

@@ -258,7 +258,7 @@ class StoreScreenshots {
                 Thread.sleep(600); shot("10j_bill_paid_on")
                 withVm { it.deletePlanned("cap-icici-pru"); it.deletePlanned("cap-home-loan") }
                 nav(com.owl.tracker.ui.Screen.HOME)
-                Thread.sleep(800)
+                Thread.sleep(4500) // the "removed" note gone before the next shots
             }.onFailure { Log.w(TAG, "Bills paid: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
@@ -939,7 +939,7 @@ class StoreScreenshots {
                 Thread.sleep(800)
                 nav(com.owl.tracker.ui.Screen.GOALS)
                 waitForTag("goals_screen", 20_000)
-                Thread.sleep(1200)
+                Thread.sleep(4500) // the "Goal added" note gone: this one is a store screenshot
                 shot("99b_goals")
                 withVm { it.budgetsTab.value = 0 }
                 withVm { vm -> vm.goals.value.forEach { vm.deleteGoal(it.id) } }

@@ -97,15 +97,14 @@ def put(draw, xy, text, f, fill):
 # Phone screenshots, in listing order (Google Play takes at most 8): capture file(s), headline, line under it.
 # "languages" is the home screen in three languages; a pair of captures is drawn as two phones.
 SCREENS = [
-    ("10_home", "Your expense tracker", "Bank, card and UPI spending, sorted from your SMS"),
-    ("01_welcome", "No internet. No account.", "Your data stays on your phone, and you're in control"),
-    ("languages", "In 7 Indian languages", "Pick yours when you start, and switch any time"),
-    ("14_home_ring", "Where it went, in gold coins", "A stack for each category; past its budget, rose gold"),
-    ("10b_ask_owl", "Ask the owl", "How am I doing? Can I spend today? Answered from your own numbers"),
-    (("98a_bills_coming_up", "98g_autopay_found"), "Bills and AutoPays",
-     "What's still to go out this month, and AutoPays found in your bank's messages"),
-    ("20_budgets", "Budgets, events and goals", "Monthly budgets, Diwali or trip budgets, savings jars"),
-    ("50_reports_top", "Reports you can tap into", "Trends, categories and shops over 1 to 12 months"),
+    ("10_home", "Where did the salary go?", "Now you'll know: every bank, card and UPI spend, sorted from your SMS"),
+    ("01_welcome", "Your money, your business", "No internet, no account. Everything stays on your phone"),
+    ("languages", "Every age, your language", "7 Indian languages, from first job to retirement"),
+    ("14_home_ring", "Spot where money slips away", "A stack for each category; past its budget, the coins turn rose gold"),
+    ("10b_ask_owl", "A kind owl, not a lecture", "How am I doing? Can I spend today? Answered from your own numbers"),
+    (("98a_bills_coming_up", "98g_autopay_found"), "No bill takes you by surprise", "What's due, AutoPays found, and a tick when each bill is paid"),
+    ("99b_goals", "Save for what matters", "Budgets for the month, Diwali or a trip, and goals you fill step by step"),
+    ("50_reports_top", "Watch yourself get better", "Month by month: what went down, what went up, where to save"),
 ]
 
 
@@ -331,7 +330,7 @@ def headline_size(screens):
     return min(fitted(d, head, "ExtraBold", 70, 48, 980).size for _, head, _ in screens)
 
 
-FEATURE_EN = [["Expense tracker for", "your bank & UPI SMS"], "No internet. No account. On your phone only."]
+FEATURE_EN = [["Know where it goes.", "Save for what matters."], "Private expense tracker for every age. No internet."]
 
 
 def feature_graphic(home_raw, dest, words=FEATURE_EN):
