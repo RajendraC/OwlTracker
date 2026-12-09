@@ -203,10 +203,10 @@ class StoreScreenshots {
                 }
                 tapTag("tab_more"); Thread.sleep(500); tapTag("tab_home")
                 compose.waitUntil(8_000) { exists(hasTestTag("note_shared")) }
-                scrollTo(hasTestTag("note_shared")); Thread.sleep(600); shot("10d_shared_ask")
+                scrollTo(hasTestTag("note_shared")); Thread.sleep(600); quiet(); shot("10d_shared_ask")
                 tapTag("note_shared_3"); Thread.sleep(1500)
                 compose.waitUntil(8_000) { exists(hasTestTag("note_owed")) }
-                scrollTo(hasTestTag("note_owed")); Thread.sleep(600); shot("10e_friends_owe")
+                scrollTo(hasTestTag("note_owed")); Thread.sleep(600); quiet(); shot("10e_friends_owe")
                 val toit = runBlocking { app.container.repo.smsTransactionsSince(0) }.first { it.smsId == -99L }
                 withVm { it.openSheet(com.owl.tracker.ui.Sheet.SharedBill(toit.id)) }
                 Thread.sleep(1200); shot("10f_shared_sheet")
@@ -255,7 +255,7 @@ class StoreScreenshots {
                 waitForTag("bills_screen", 20_000)
                 Thread.sleep(1200)
                 runCatching { scrollTo(hasText("Icici Prudential Life", substring = true)) }
-                Thread.sleep(600); shot("10j_bill_paid_on")
+                Thread.sleep(600); quiet(); shot("10j_bill_paid_on")
                 withVm { it.deletePlanned("cap-icici-pru"); it.deletePlanned("cap-home-loan") }
                 nav(com.owl.tracker.ui.Screen.HOME)
                 quiet() // the "removed" notes gone before the next shots
@@ -906,12 +906,12 @@ class StoreScreenshots {
                 nav(com.owl.tracker.ui.Screen.MORE)
                 waitForTag("coming_up", 20_000)
                 Thread.sleep(1000)
-                shot("98a_bills_coming_up")
+                quiet(); shot("98a_bills_coming_up")
                 tapTag("bills_tab_subs")
                 waitForTag("subs_summary", 20_000)
                 Thread.sleep(1000)
                 shot("98b_subscriptions")
-                runCatching { scrollTo(hasTestTag("subs_list"), below = 40f); Thread.sleep(600); shot("98c_subscriptions_list") }
+                runCatching { scrollTo(hasTestTag("subs_list"), below = 40f); Thread.sleep(600); quiet(); shot("98c_subscriptions_list") }
                 // 1.9.42: AutoPay messages (the user's own, masked) bring up news to answer, and the AutoPays list
                 withVm { vm ->
                     val t = vm.today()
@@ -1153,11 +1153,11 @@ class StoreScreenshots {
                 withVm { it.openEvent(id) }
                 waitForTag("event_screen", 20_000)
                 Thread.sleep(800)
-                shot("99b_event_screen")
+                quiet(); shot("99b_event_screen")
                 withVm { it.openEvents() }
                 waitForTag("events_on_badge", 20_000)
                 Thread.sleep(800)
-                shot("99b1_budgets_events")
+                quiet(); shot("99b1_budgets_events")
                 withVm { it.budgetsTab.value = 0 }
                 withVm { it.openSheet(com.owl.tracker.ui.Sheet.EventEdit(null)) }
                 waitForTag("event_template_diwali", 20_000)
@@ -1210,13 +1210,13 @@ class StoreScreenshots {
                 waitForTag("house_card", 20_000)
                 scrollTo(hasTestTag("house_card"), below = 60f)
                 Thread.sleep(800)
-                shot("99f_house_home")
+                quiet(); shot("99f_house_home")
                 nav(com.owl.tracker.ui.Screen.HOUSEHOLD)
                 waitForTag("house_person_1", 20_000)
                 withVm { it.houseAdded.value = "Priya" } // 1.9.47: the green note, as after opening her update
                 onNode(hasTestTag("house_person_1")).performClick()
                 Thread.sleep(800)
-                shot("99g_house_screen")
+                quiet(); shot("99g_house_screen")
                 runCatching { scrollTo(hasTestTag("house_send"), below = 200f) }
                 Thread.sleep(800)
                 shot("99h_house_send")

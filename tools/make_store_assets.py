@@ -97,18 +97,18 @@ def put(draw, xy, text, f, fill):
 # Phone screenshots, in listing order (Google Play takes at most 8): capture file(s), headline, line under it.
 # "languages" is the home screen in three languages; a pair of captures is drawn as two phones.
 SCREENS = [
-    ("10_home", "Where did the salary go?", "Now you'll know: every bank, card and UPI spend, sorted from your SMS"),
-    ("01_welcome", "Your money, your business", "No internet, no account. Everything stays on your phone"),
-    ("languages", "Every age, your language", "7 Indian languages, from first job to retirement"),
-    ("14_home_ring", "Spot where money slips away", "A stack for each category; past its budget, the coins turn rose gold"),
-    ("10b_ask_owl", "A kind owl, not a lecture", "How am I doing? Can I spend today? Answered from your own numbers"),
-    (("98a_bills_coming_up", "98g_autopay_found"), "No bill takes you by surprise", "What's due, AutoPays found, and a tick when each bill is paid"),
-    ("99b_goals", "Save for what matters", "Budgets for the month, Diwali or a trip, and goals you fill step by step"),
-    ("50_reports_top", "Watch yourself get better", "Month by month: what went down, what went up, where to save"),
+    ("10_home", "Where did the money go?", "Every bank, card and UPI spend, sorted for you, down to the last chai"),
+    (("10k_nosms_gap", "10m_paynotifs_sheet"), "Even the ₹20 chai counts", "Banks stop SMS for ₹500 and less from 1 Jan. Your owl still counts them"),
+    (("10d_shared_ask", "10e_friends_owe"), "Split the bill, not the friendship", "Paid for the gang? Split it in a tap and see who still owes you"),
+    ("98c_subscriptions_list", "Netflix, Spotify, Swiggy One…", "Every subscription in one place, and a heads-up before each renews"),
+    ("99b_goals", "Goa trip? New phone? Save for it", "Goals you fill bit by bit, kept apart from what you spend"),
+    (("99f_house_home", "99g_house_screen"), "Run the house together", "Share the month's totals with your family by file. Nothing goes online"),
+    (("10j_bill_paid_on", "98a_bills_coming_up"), "EMIs, insurance, rent: nothing missed", "What's due this month, and a tick when each one is paid"),
+    (("99b1_budgets_events", "99b_event_screen"), "Diwali, weddings, school trips", "A budget for each, without wrecking the month"),
 ]
 
 
-NAMES = ["home", "privacy", "languages", "coins", "ask", "bills", "budgets", "reports"]
+NAMES = ["home", "small-payments", "split", "subscriptions", "goals", "household", "bills", "events"]
 
 # The languages screenshot: the left, middle and right phones for each listing's language.
 LANG_PHONES = {"en": ["ta", "hi", "bn"], "hi": ["ta", "hi", "bn"], "mr": ["bn", "mr", "te"], "bn": ["hi", "bn", "ta"],
@@ -330,7 +330,7 @@ def headline_size(screens):
     return min(fitted(d, head, "ExtraBold", 70, 48, 980).size for _, head, _ in screens)
 
 
-FEATURE_EN = [["Know where it goes.", "Save for what matters."], "Private expense tracker for every age. No internet."]
+FEATURE_EN = [["Money runs out before", "the month does?"], "See where it went. Your data stays on your phone, never uploaded."]
 
 
 def feature_graphic(home_raw, dest, words=FEATURE_EN):
