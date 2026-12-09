@@ -209,7 +209,7 @@ fun WhatsChangingCard(h: MonthHistory, cats: List<Category>, budgets: Map<String
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(tr("What's changing"), style = MaterialTheme.typography.titleMedium)
-                Text(tr("Biggest moves over the last {0} months · tap one", h.knownCount), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(tr("Biggest moves over the last {0} months · tap one", h.knownCount), maxLines = 2, style = MaterialTheme.typography.bodySmall, color = muted)
             }
             TextButton(onClick = { vm.openCategoryTrends() }, modifier = Modifier.testTag("changes_all")) { Text(tr("All ›")) }
         }
@@ -219,6 +219,19 @@ fun WhatsChangingCard(h: MonthHistory, cats: List<Category>, budgets: Map<String
             val now = h.now[id] ?: 0L
             val budget = budgets[id]
             val isOpen = open == id
+            val tone = when (mv.kind) { MoveKind.RISING, MoveKind.ABOVE -> sc.overFg; MoveKind.FALLING, MoveKind.BELOW -> sc.okFg; MoveKind.NEW -> muted }
+            // 2.13 (the user, 9 Dec: a gap under shorter notes): the biggest move in full, the others one line each,
+            // so the card is about as tall as the other notes. Tap a line to open it here.
+            if (i > 0 && !isOpen) {
+                Text(
+                    "${c.name} · ${movePhrase(mv, months, h.labels)}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = tone, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { open = id }
+                        .padding(vertical = 6.dp, horizontal = 4.dp).testTag("change_$id"),
+                )
+                return@forEachIndexed
+            }
             if (i > 0) Divider()
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { open = if (isOpen) null else id }

@@ -274,6 +274,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     private val engine = c.importEngine
     private val zone: ZoneId get() = c.clock.zone
     fun today(): LocalDate = LocalDate.now(c.clock)
+    fun nowMillis(): Long = c.clock.millis()
 
     /** A new version from Google Play (the card on Home), and What's new after updating. */
     val appUpdate get() = c.updates.state

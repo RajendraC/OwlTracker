@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -96,8 +99,33 @@ fun OwlNotes(notes: List<OwlNote>, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(scroll, flingBehavior = fling).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top) {
-                notes.forEach { n -> androidx.compose.runtime.key(n.key) { Box(Modifier.width(page)) { n.draw(Modifier.fillMaxWidth()) } } }
+            // 2.13 (the user, 9 Dec: a gap between a short note and the calendar): the row is as tall as the note you're
+            // on, easing between two notes' heights as you swipe, so what's under it follows. Each note is measured at
+            // its own height; until all are, the row is as tall as its tallest.
+            val heights = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+            val shadow = with(density) { 14.dp.toPx() }
+            val fit: Int? = run {
+                val pos = (scroll.value / step).coerceIn(0f, (notes.size - 1).toFloat())
+                val i = kotlin.math.floor(pos).toInt()
+                val a = heights[notes[i].key] ?: return@run null
+                val b = heights[notes.getOrNull(i + 1)?.key ?: notes[i].key] ?: return@run null
+                (a + (b - a) * (pos - i)).toInt()
+            }
+            Row(
+                Modifier.fillMaxWidth()
+                    .then(if (fit != null) Modifier.layout { m, c ->
+                        val p = m.measure(c)
+                        val h = (fit + shadow.toInt()).coerceAtMost(p.height)
+                        layout(p.width, h) { p.placeRelative(0, 0) }
+                    }.clipToBounds() else Modifier)
+                    .horizontalScroll(scroll, flingBehavior = fling).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Top,
+            ) {
+                notes.forEach { n ->
+                    androidx.compose.runtime.key(n.key) {
+                        Box(Modifier.width(page).onSizeChanged { heights[n.key] = it.height }) { n.draw(Modifier.fillMaxWidth()) }
+                    }
+                }
             }
         }
     }

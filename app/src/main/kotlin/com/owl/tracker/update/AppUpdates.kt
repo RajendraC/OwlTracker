@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.13" to listOf(
+            Item(tr("Owl's notes fit"), tr("The owl's notes on Home are now as tall as the note you're on, so the calendar sits right under a short note. What's changing shows its biggest move in full and the rest one line each; tap one to open it. The household note says when the others last sent an update, with Send my update right there.")),
+        ),
         "2.12" to listOf(
             Item(tr("Your bills, paid or not"), tr("When a bill you added is paid, the owl ticks it off quietly, and Bills shows the day it was paid. If a payment is the right amount near a bill's date but the payee doesn't say (a UPI ID or a bank code), the owl asks if it was that bill; say yes once and it knows next time. A few days after a bill's date with nothing seen, it asks if you paid another way. Settings → Owl nudges → Your bills, paid or not turns it off.")),
         ),

@@ -140,8 +140,18 @@ fun HouseHomeCard(vm: AppViewModel, v: AppViewModel.HouseView, modifier: Modifie
                     }
                 }
             }
+            // 2.13: when the others last sent theirs, and sending yours is always one tap from Home
+            v.people.filter { !it.me && it.updatedAt > 0 }.maxByOrNull { it.updatedAt }?.let { p ->
+                val days = ((vm.nowMillis() - p.updatedAt) / 86_400_000L).coerceAtLeast(0)
+                Text(
+                    when (days) { 0L -> tr("{0} sent an update today", p.name); 1L -> tr("{0} sent an update yesterday", p.name); else -> tr("{0} last sent an update {1} days ago", p.name, days) },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("house_card_last"),
+                )
+            }
             if (vm.houseUpdateDue(v.h)) {
                 OutlinedButton(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.fillMaxWidth().testTag("house_card_send")) { Text(tr("Send this week's update")) }
+            } else {
+                androidx.compose.material3.TextButton(onClick = { vm.sendHouseUpdate() }, modifier = Modifier.testTag("house_card_send")) { Text(tr("Send my update")) }
             }
         }
     }
