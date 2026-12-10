@@ -125,7 +125,8 @@ object PaymentNotifications {
                 if (dir == Direction.DEBIT && (whoRaw.isEmpty() || SELF_ONLY.matches(whoRaw))) continue
                 val who = whoRaw.takeUnless { it.isEmpty() || SELF_ONLY.matches(it) } ?: app.name
                 val vpa = Regex("""[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}""").find(who)?.value
-                val name = SmsParser.cleanMerchant(who.takeUnless { vpa != null && it.trim() == vpa })
+                // the app itself (cashback, "PhonePe has sent ₹2 to you") keeps its own spelling
+                val name = if (who.equals(app.name, ignoreCase = true)) app.name else SmsParser.cleanMerchant(who.takeUnless { vpa != null && it.trim() == vpa })
                 return ParsedTransaction(
                     smsId = id, sender = app.name, senderGroup = Institutions.UNRECOGNISED, institutionName = null,
                     timestamp = postedAt, amountPaise = paise, direction = dir, accountLast4 = null, isCard = false,
