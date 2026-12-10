@@ -284,6 +284,51 @@ class StoreScreenshots {
                 withVm { it.closeSheet() }
                 Thread.sleep(600)
             }.onFailure { Log.w(TAG, "No-SMS payments: not shown", it) }
+            // 2.15: a PhonePe notification listing several payments (₹2 cashback in, ₹648 left to the SMS), a possible
+            // double, and the sheet with reading turned off (the evening question) and the check against SMS
+            runCatching {
+                val ins = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                val app = ins.targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                ins.uiAutomation.executeShellCommand("cmd notification allow_listener ${app.packageName}/${com.owl.tracker.sms.PaymentNotificationService::class.java.name}").close()
+                Thread.sleep(1500)
+                com.owl.tracker.sms.PayNotifs.setOn(app, true)
+                val now = System.currentTimeMillis()
+                fun smsRow(paise: Long, at: Long, payee: String, vpa: String, id: Long) = com.owl.tracker.data.NewTxn(
+                    amountPaise = paise, direction = com.owl.tracker.core.Direction.DEBIT, occurredAt = at, merchantName = payee, merchantKey = payee.lowercase(),
+                    merchantPackage = null, vpa = vpa, categoryId = Cat.OTHERS, accountLabel = "HDFC Bank ••7777", senderGroup = "hdfc", sender = "VM-HDFCBK",
+                    refNo = null, source = com.owl.tracker.data.Source.SMS, smsId = id, needsReview = false,
+                    smsBody = "Rs.${paise / 100}.00 debited from A/c **7777 to VPA $vpa",
+                )
+                val cashbackAt = now - 90 * 60_000L
+                val (cashback, double) = runBlocking {
+                    com.owl.tracker.sms.PayNotifs.handle(app, "com.phonepe.app", "7 new completed transaction updates",
+                        "· PhonePe has sent ₹2 to you\n· ₹648 has been sent to pinelabs.11697545@pineaxis\n+ 5 more", null, cashbackAt)
+                    val two = app.container.repo.transactions(cashbackAt - 60_000, cashbackAt + 60_000).first { it.amountPaise == 2_00L }.id
+                    val teaAt = now - 3 * 3_600_000L
+                    val n = app.container.importEngine.addFromNotification(com.owl.tracker.core.PaymentNotifications.parse("com.phonepe.app", "Paid ₹143 to Tea Stall", null, teaAt)!!)!!
+                    val s = app.container.repo.addManual(smsRow(143_00, teaAt + 4 * 60_000L, "Tea Stall", "teastall@ybl", -122L))
+                    app.container.repo.markDouble(s, n)
+                    // the check against SMS: two payments read, both with their SMS
+                    listOf(Triple(60_00L, "Sri Sai Tea", -123L), Triple(85_00L, "Auto fare", -124L)).forEachIndexed { i, (p, who, id) ->
+                        val at = now - (6 + i) * 3_600_000L
+                        com.owl.tracker.sms.PayNotifs.noteForCheck(app, com.owl.tracker.core.NotificationCheck.Read(at, p, com.owl.tracker.core.Direction.DEBIT, "Paid ₹${p / 100} to $who"))
+                        app.container.repo.addManual(smsRow(p, at + 30_000, who, "pay$i@ybl", id))
+                    }
+                    two to s
+                }
+                withVm { it.openSheet(com.owl.tracker.ui.Sheet.TxnDetail(cashback)) }
+                Thread.sleep(1200); shot("10n_cashback_money_in")
+                withVm { it.closeSheet() }; Thread.sleep(500)
+                withVm { it.openSheet(com.owl.tracker.ui.Sheet.TxnDetail(double)) }
+                waitForTag("double_card", 10_000); Thread.sleep(900); shot("10o_possible_double")
+                withVm { it.closeSheet() }; Thread.sleep(500)
+                com.owl.tracker.sms.PayNotifs.setOn(app, false)
+                withVm { it.openSheet(com.owl.tracker.ui.Sheet.PayNotifs) }
+                waitForTag("smallpays_switch", 10_000); runCatching { scrollTo(hasTestTag("smallpays_20")) }; Thread.sleep(1200); shot("10p_paynotifs_off")
+                withVm { it.closeSheet() }; Thread.sleep(500)
+                com.owl.tracker.sms.PayNotifs.setOn(app, true)
+                quiet()
+            }.onFailure { Log.w(TAG, "2.15 notifications: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {
