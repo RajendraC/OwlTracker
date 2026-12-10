@@ -78,7 +78,7 @@ fun PayNotifsSheet(vm: AppViewModel) {
         if (granted) {
             SwitchRow(
                 tr("Read payment app notifications"),
-                if (PayNotifs.count(ctx) > 0) tr("{0} payments read so far", PayNotifs.count(ctx)) else tr("On. New payments show up as they happen."),
+                if (PayNotifs.count(ctx) > 0) com.owl.tracker.i18n.trn(PayNotifs.count(ctx), "{0} payment read so far", "{0} payments read so far") else tr("On. New payments show up as they happen."),
                 on, { v -> on = v; PayNotifs.setOn(ctx, v); com.owl.tracker.nudge.SmallPaysWorker.schedule(ctx) }, modifier = Modifier.testTag("paynotifs_switch"),
             )
             Text(tr("Only payments of ₹500 or less are added. Bigger ones come from your bank's SMS."),

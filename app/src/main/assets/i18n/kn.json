@@ -2283,6 +2283,7 @@
  "{0} paid on {1}": "{1} ರಂದು {0} ಪಾವತಿಸಲಾಗಿದೆ",
  "{0} paid on {1}. Was it your {2} bill?": "{1} ರಂದು {0} ಪಾವತಿಸಲಾಗಿದೆ. ಇದು ನಿಮ್ಮ {2} ಬಿಲ್ ಆಗಿತ್ತೇ?",
  "{0} payment": "{0} ಪಾವತಿ",
+ "{0} payment read so far": "ಇಲ್ಲಿಯವರೆಗೆ {0} ಪಾವತಿಯನ್ನು ಓದಲಾಗಿದೆ",
  "{0} payments": "{0} ಪಾವತಿಗಳು",
  "{0} payments moved to the new categories, like Holiday": "{0} ಪಾವತಿಗಳು ಹೊಸ ವರ್ಗಗಳಿಗೆ ಸರಿದವು, ಉದಾ. ರಜೆ",
  "{0} payments need a category": "{0} ಪಾವತಿಗಳಿಗೆ ವರ್ಗ ಬೇಕು",

@@ -2283,6 +2283,7 @@
  "{0} paid on {1}": "{1} रोजी {0} भरले",
  "{0} paid on {1}. Was it your {2} bill?": "{1} रोजी {0} भरले. हे तुमचे {2} बिल होते का?",
  "{0} payment": "{0} पेमेंट",
+ "{0} payment read so far": "आतापर्यंत {0} पेमेंट वाचलं",
  "{0} payments": "{0} पेमेंट",
  "{0} payments moved to the new categories, like Holiday": "{0} पेमेंट नवीन कॅटेगरीत गेली, उदा. सुट्टी",
  "{0} payments need a category": "{0} पेमेंट्सना श्रेणी हवी",

@@ -300,6 +300,14 @@ class StoreScreenshots {
                     smsBody = "Rs.${paise / 100}.00 debited from A/c **7777 to VPA $vpa",
                 )
                 val cashbackAt = now - 90 * 60_000L
+                runBlocking {
+                    // the check against SMS: two payments read, both with their SMS
+                    listOf(Triple(60_00L, "Sri Sai Tea", -123L), Triple(85_00L, "Auto fare", -124L)).forEachIndexed { i, (p, who, id) ->
+                        val at = now - (6 + i) * 3_600_000L
+                        com.owl.tracker.sms.PayNotifs.noteForCheck(app, com.owl.tracker.core.NotificationCheck.Read(at, p, com.owl.tracker.core.Direction.DEBIT, "Paid ₹${p / 100} to $who"))
+                        app.container.repo.addManual(smsRow(p, at + 30_000, who, "pay$i@ybl", id))
+                    }
+                }
                 val (cashback, double) = runBlocking {
                     com.owl.tracker.sms.PayNotifs.handle(app, "com.phonepe.app", "7 new completed transaction updates",
                         "· PhonePe has sent ₹2 to you\n· ₹648 has been sent to pinelabs.11697545@pineaxis\n+ 5 more", null, cashbackAt)
@@ -308,12 +316,6 @@ class StoreScreenshots {
                     val n = app.container.importEngine.addFromNotification(com.owl.tracker.core.PaymentNotifications.parse("com.phonepe.app", "Paid ₹143 to Tea Stall", null, teaAt)!!)!!
                     val s = app.container.repo.addManual(smsRow(143_00, teaAt + 4 * 60_000L, "Tea Stall", "teastall@ybl", -122L))
                     app.container.repo.markDouble(s, n)
-                    // the check against SMS: two payments read, both with their SMS
-                    listOf(Triple(60_00L, "Sri Sai Tea", -123L), Triple(85_00L, "Auto fare", -124L)).forEachIndexed { i, (p, who, id) ->
-                        val at = now - (6 + i) * 3_600_000L
-                        com.owl.tracker.sms.PayNotifs.noteForCheck(app, com.owl.tracker.core.NotificationCheck.Read(at, p, com.owl.tracker.core.Direction.DEBIT, "Paid ₹${p / 100} to $who"))
-                        app.container.repo.addManual(smsRow(p, at + 30_000, who, "pay$i@ybl", id))
-                    }
                     two to s
                 }
                 withVm { it.openSheet(com.owl.tracker.ui.Sheet.TxnDetail(cashback)) }
