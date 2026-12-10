@@ -139,7 +139,7 @@ class SharedBillsTest {
 
     // 2.16 (the user, 10 Dec): an amount of your own besides the four chips
     @Test
-    fun anAmountOfYourOwnCanBeTypedIn() = with(compose) {
+    fun anAmountOfYourOwnCanBeTypedIn() { with(compose) {
         onboard()
         tapTag("tab_more"); tapTag("open_tools"); tapText("Settings")
         onNodeWithTag("shared_min_own").performScrollTo().performClick()
@@ -152,5 +152,5 @@ class SharedBillsTest {
         assertEquals(2_500_00L, SharedBills.minPaise(activity.application))
         onNodeWithTag("shared_min_own").assertIsSelected()
         onNodeWithTag("shared_min_1500").assertIsNotSelected()
-    }
+    } }
 }
