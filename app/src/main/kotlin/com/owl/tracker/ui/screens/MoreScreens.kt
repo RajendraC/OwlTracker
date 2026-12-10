@@ -716,15 +716,54 @@ private fun PaletteChoice(picked: com.owl.tracker.ui.theme.Palette, onPick: (com
 private fun SharedMinChips() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var min by remember { androidx.compose.runtime.mutableLongStateOf(com.owl.tracker.nudge.SharedBills.minPaise(ctx)) }
+    var typing by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val choices = com.owl.tracker.nudge.SharedBills.MIN_CHOICES
     Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
         Text(tr("Ask from"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.owl.tracker.nudge.SharedBills.MIN_CHOICES.forEach { p ->
+            choices.forEach { p ->
                 androidx.compose.material3.FilterChip(
                     selected = min == p, onClick = { min = p; com.owl.tracker.nudge.SharedBills.setMinPaise(ctx, p) },
                     label = { Text(com.owl.tracker.core.Money.formatInr(p)) }, modifier = Modifier.testTag("shared_min_${p / 100}"),
                 )
             }
+            // 2.16 (the user, 10 Dec): any amount of their own
+            val own = min !in choices
+            androidx.compose.material3.FilterChip(
+                selected = own, onClick = { typing = true },
+                label = { Text(if (own) tr("Your own: {0}", com.owl.tracker.core.Money.formatInr(min)) else tr("Your own…")) },
+                modifier = Modifier.testTag("shared_min_own"),
+            )
         }
+    }
+    if (typing) {
+        val lo = com.owl.tracker.nudge.SharedBills.MIN_OWN_FROM
+        val hi = com.owl.tracker.nudge.SharedBills.MIN_OWN_TO
+        var text by remember { androidx.compose.runtime.mutableStateOf(if (min !in choices) (min / 100).toString() else "") }
+        val paise = text.filter { it.isDigit() }.take(7).toLongOrNull()?.times(100)
+        val fits = paise != null && paise in lo..hi
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { typing = false },
+            title = { Text(tr("Ask from this amount")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("A restaurant or food app bill of this much or more, and the owl asks if it was split."), style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = text, onValueChange = { v -> text = v.filter { it.isDigit() }.take(7) },
+                        prefix = { Text("₹") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        isError = text.isNotEmpty() && !fits,
+                        supportingText = { Text(tr("Between {0} and {1}", com.owl.tracker.core.Money.formatInr(lo), com.owl.tracker.core.Money.formatInr(hi))) },
+                        modifier = Modifier.fillMaxWidth().testTag("shared_min_field"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = fits, onClick = {
+                    min = paise!!; com.owl.tracker.nudge.SharedBills.setMinPaise(ctx, paise); typing = false
+                }, modifier = Modifier.testTag("shared_min_save")) { Text(tr("Save")) }
+            },
+            dismissButton = { TextButton(onClick = { typing = false }) { Text(tr("Cancel")) } },
+        )
     }
 }

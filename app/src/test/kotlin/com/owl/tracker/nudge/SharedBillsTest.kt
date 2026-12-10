@@ -1,6 +1,15 @@
 package com.owl.tracker.nudge
 
 import android.app.NotificationManager
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.onNodeWithTag
+import com.owl.tracker.ui.tapText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.owl.tracker.TEST_CLOCK
 import com.owl.tracker.TestApp
@@ -126,5 +135,22 @@ class SharedBillsTest {
         inbox += card(99_302, "SWIGGY", 2100, ago = 10_000)
         runBlocking { app.container.importEngine.syncNew() }
         assertTrue(runBlocking { SharedBills.waiting(app) }.none { it.merchantName == "Swiggy" })
+    }
+
+    // 2.16 (the user, 10 Dec): an amount of your own besides the four chips
+    @Test
+    fun anAmountOfYourOwnCanBeTypedIn() = with(compose) {
+        onboard()
+        tapTag("tab_more"); tapTag("open_tools"); tapText("Settings")
+        onNodeWithTag("shared_min_own").performScrollTo().performClick()
+        onNodeWithTag("shared_min_field").performTextInput("50")
+        onNodeWithTag("shared_min_save").assertIsNotEnabled()
+        onNodeWithTag("shared_min_field").performTextClearance()
+        onNodeWithTag("shared_min_field").performTextInput("2500")
+        onNodeWithTag("shared_min_save").performClick()
+        waitForIdle()
+        assertEquals(2_500_00L, SharedBills.minPaise(activity.application))
+        onNodeWithTag("shared_min_own").assertIsSelected()
+        onNodeWithTag("shared_min_1500").assertIsNotSelected()
     }
 }

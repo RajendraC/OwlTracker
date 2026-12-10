@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.16" to listOf(
+            Item(tr("Shared bills: your own amount"), tr("Besides ₹1,000, ₹1,500, ₹2,000 and ₹3,000, you can now type any amount from which the owl asks if a bill was split. Settings → Owl nudges → Shared bills → Your own.")),
+        ),
         "2.15" to listOf(
             Item(tr("Payment notifications, read right"), tr("A notification that lists several payments is now read one line at a time, and \"sent ₹2 to you\" is money in, not out. Only payments of ₹500 or less come from notifications; bigger ones come from your bank's SMS. If an SMS and a notification for the same amount arrive within 2 minutes, they're one payment; a few minutes apart, the later one says Possible double so you can merge them. You can turn notification reading off in Settings → Payment app notifications, and the owl will ask each evening about small payments instead.")),
         ),

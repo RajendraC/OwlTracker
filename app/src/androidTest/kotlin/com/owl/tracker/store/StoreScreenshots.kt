@@ -331,6 +331,20 @@ class StoreScreenshots {
                 com.owl.tracker.sms.PayNotifs.setOn(app, true)
                 quiet()
             }.onFailure { Log.w(TAG, "2.15 notifications: not shown", it) }
+            // 2.16: shared bills from an amount of your own
+            runCatching {
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+                com.owl.tracker.nudge.SharedBills.setMinPaise(app, 2_500_00L)
+                withVm { it.go(com.owl.tracker.ui.Screen.SETTINGS) }
+                waitForTag("theme_choice", 10_000)
+                compose.onNodeWithTag("shared_min_own").performScrollTo()
+                Thread.sleep(900); shot("10q_shared_own_amount")
+                compose.onNodeWithTag("shared_min_own").performClick()
+                waitForTag("shared_min_field", 5_000); Thread.sleep(900); shot("10r_shared_own_dialog")
+                compose.onNodeWithTag("shared_min_save").performClick(); Thread.sleep(500)
+                com.owl.tracker.nudge.SharedBills.setMinPaise(app, 1_500_00L)
+                withVm { it.back() }; Thread.sleep(600)
+            }.onFailure { Log.w(TAG, "2.16 shared own amount: not shown", it) }
             com.owl.tracker.ui.AppViewModel.homeOffersOn = false
             // What's changing, with its first row opened (then closed again for the shots after it)
             runCatching {

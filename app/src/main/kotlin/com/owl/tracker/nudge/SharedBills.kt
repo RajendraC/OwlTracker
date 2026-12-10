@@ -28,6 +28,9 @@ object SharedBills {
     private const val MIN = "min_paise"
     const val DEFAULT_MIN = 1_500_00L
     val MIN_CHOICES = listOf(1_000_00L, 1_500_00L, 2_000_00L, 3_000_00L)
+    /** 2.16: an amount of the user's own, from ₹100 to ₹1,00,000. */
+    const val MIN_OWN_FROM = 100_00L
+    const val MIN_OWN_TO = 1_00_000_00L
 
     /** Payments in these categories are the ones asked about. */
     val FOOD_OUT = setOf(Cat.DINING, Cat.FOOD_DELIVERY)
