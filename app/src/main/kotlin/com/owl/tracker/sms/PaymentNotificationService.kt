@@ -87,7 +87,7 @@ object PayNotifs {
         val keep = reads(c).filter { it.at >= r.at - 30L * 86_400_000 }.takeLast(399) + r
         val a = org.json.JSONArray()
         keep.forEach { a.put(org.json.JSONObject().put("at", it.at).put("p", it.paise).put("d", it.direction.name).put("t", it.text.take(200))) }
-        prefs(c).edit().putString("reads", a.toString()).putLong("since", prefs(c).getLong("since", 0).takeIf { it > 0 } ?: r.at).apply()
+        prefs(c).edit().putString("reads", a.toString()).putLong("since", prefs(c).getLong("since", 0).takeIf { it > 0 }?.let { minOf(it, r.at) } ?: r.at).apply()
     }
 
     fun reads(c: Context): List<NotificationCheck.Read> = runCatching {
