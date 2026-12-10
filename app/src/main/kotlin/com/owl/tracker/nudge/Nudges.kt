@@ -59,6 +59,8 @@ object Nudges {
     const val BILLS_PAID = "bills_paid"
     /** The questions about bills (the "paid ✓" ones go quietly on [BILLS_PAID]). */
     const val BILL_ASK = "bill_ask"
+    /** 2.15: with notification reading off, the evening question about small payments without an SMS. */
+    const val SMALL = "small_pays"
     val KINDS = listOf(DAILY, ALERTS, WEEKLY, RECAP, SORT, SHARED, BILLS_PAID, CHECK, REPORT, SALARY, HOUSE, GOALS)
 
     /** A goal behind this budget month: its name, what's still to put in, and its date. */
@@ -88,6 +90,7 @@ object Nudges {
     const val ACTION_BILL_NO = "com.owl.tracker.BILL_NO"
     const val ACTION_BILL_ELSEWHERE = "com.owl.tracker.BILL_ELSEWHERE"
     const val ACTION_BILL_NOT_YET = "com.owl.tracker.BILL_NOT_YET"
+    const val ACTION_SMALL_NOT_TODAY = "com.owl.tracker.SMALL_NOT_TODAY"
     const val EXTRA_BILL_ID = "bill_id"
     const val EXTRA_KEY = "key"
     const val ACTION_SHARE_JUST_ME = "com.owl.tracker.SHARE_JUST_ME"
@@ -124,6 +127,7 @@ object Nudges {
             NotificationChannel(SALARY, "Salary day", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(HOUSE, "Household: send your update", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(GOALS, "Goals: this month's share", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(SMALL, "Evening: small payments without an SMS", NotificationManager.IMPORTANCE_DEFAULT),
         ).forEach { nm.createNotificationChannel(it) }
     }
 
@@ -644,6 +648,7 @@ object PaymentChecks {
 class CheckReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: android.content.Context, intent: Intent) {
         if (intent.action in setOf(Nudges.ACTION_SHARE_SPLIT, Nudges.ACTION_SHARE_JUST_ME, Nudges.ACTION_PAYBACK_YES, Nudges.ACTION_PAYBACK_NO)) { shared(context, intent); return }
+        if (intent.action == Nudges.ACTION_SMALL_NOT_TODAY) { NotificationManagerCompat.from(context).cancel(SmallPays.ID); return }
         if (intent.action in setOf(Nudges.ACTION_BILL_YES, Nudges.ACTION_BILL_NO, Nudges.ACTION_BILL_ELSEWHERE, Nudges.ACTION_BILL_NOT_YET)) { bills(context, intent); return }
         if (intent.action != Nudges.ACTION_CHECK_YES && intent.action != Nudges.ACTION_SORT_INTO) return
         val id = intent.getLongExtra(Nudges.EXTRA_TX, -1).takeIf { it > 0 } ?: return

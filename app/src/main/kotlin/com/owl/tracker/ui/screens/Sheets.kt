@@ -215,6 +215,27 @@ private fun TxnDetailSheet(vm: AppViewModel, id: Long) {
         }
     }
 
+    // 2.15: maybe the same payment as another, minutes apart (an SMS and a notification)
+    val doubles by vm.possibleDoubles.collectAsStateWithLifecycle()
+    doubles[tx.id]?.let { otherId ->
+        val otherFlow = remember(otherId) { vm.txnFlow(otherId) }
+        val other by otherFlow.collectAsStateWithLifecycle(initialValue = null)
+        other?.let { o ->
+            val time = java.time.Instant.ofEpochMilli(o.occurredAt).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", com.owl.tracker.i18n.I18n.locale))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.warnBg).padding(14.dp).testTag("double_card")) {
+                Text(tr("Possible double"), style = MaterialTheme.typography.titleSmall, color = sc.warnFg)
+                Text(tr("{0} to {1} at {2} looks like the same payment. Merge them, or keep both if you paid twice.", Money.formatInr(o.amountPaise), o.merchantName, time),
+                    style = MaterialTheme.typography.bodySmall, color = sc.warnFg)
+                Gap(8.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.mergeDouble(tx.id, o.id) }, colors = ButtonDefaults.buttonColors(containerColor = sc.warnFg, contentColor = sc.warnBg), modifier = Modifier.testTag("double_merge")) { Text(tr("Merge")) }
+                    androidx.compose.material3.OutlinedButton(onClick = { vm.keepBoth(tx.id) }, modifier = Modifier.testTag("double_keep")) { Text(tr("Not a double"), color = sc.warnFg) }
+                }
+            }
+        }
+    }
+
     if (tx.needsReview) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.warnBg).padding(14.dp)) {
             Text(tr("We weren't sure about this one"), style = MaterialTheme.typography.titleSmall, color = sc.warnFg)

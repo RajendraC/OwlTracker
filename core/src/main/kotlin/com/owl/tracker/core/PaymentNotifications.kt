@@ -40,17 +40,25 @@ object PaymentNotifications {
     private const val WHO = """([^\n]{2,60}?)"""
     private const val END = """(?=\s*(?:$|\n|[.!|](?:\s|$)|\s+on\s|\s+via\s|\s+using\s|\s+from\s+(?:your|a/c|account)|\s+upi\b|\s+ref\b|\s+successful|\s+is\s+successful|\s+was\s+successful))"""
 
+    /** "You", "your account", "me": the person reading it, never a payee. */
+    private val SELF = """(?:you|yourself|me|your\s+(?:bank\s+)?(?:account|a/c|acct|wallet)(?:\s+\S+)?)"""
+
     private val OUT = listOf(
-        Regex("""(?i)\b(?:you\s+)?(?:paid|sent)\s+$AMT\s+to\s+$WHO$END"""),
-        Regex("""(?i)$AMT\s+(?:paid|sent)\s+(?:successfully\s+)?to\s+$WHO$END"""),
+        Regex("""(?i)\b(?:you\s+)?(?:have\s+)?(?:paid|sent)\s+$AMT\s+to\s+$WHO$END"""),
+        // 2.15: "₹648 has been sent to pinelabs.1169@pineaxis", "₹80 paid to X", "₹50 sent to X successfully"
+        Regex("""(?i)$AMT\s+(?:has\s+been\s+|was\s+)?(?:paid|sent|transferred)\s+(?:successfully\s+)?to\s+$WHO$END"""),
         Regex("""(?i)\bpayment\s+of\s+$AMT\s+to\s+$WHO$END"""),
         Regex("""(?i)\bpaid\s+to\s+$WHO\s*[:\-–]\s*$AMT"""),
     )
     private val IN = listOf(
-        Regex("""(?i)\b(?:you\s+)?(?:received|got)\s+$AMT\s+from\s+$WHO$END"""),
+        // 2.15 (the user, 10 Dec): "PhonePe has sent ₹2 to you" is money in, from PhonePe (it was saved as ₹2 paid to "You")
+        Regex("""(?i)^\s*$WHO\s+(?:has\s+)?(?:sent|paid|credited|transferred)\s+$AMT\s+(?:in)?to\s+$SELF\b"""),
+        Regex("""(?i)$AMT\s+(?:has\s+been\s+|was\s+|is\s+)?(?:sent|paid|credited|transferred|added)\s+(?:in)?to\s+$SELF\b(?:\s+(?:by|from)\s+$WHO$END)?"""),
+        Regex("""(?i)\b(?:you\s+)?(?:have\s+)?(?:received|got)\s+$AMT\s+from\s+$WHO$END"""),
         Regex("""(?i)$AMT\s+received\s+(?:successfully\s+)?from\s+$WHO$END"""),
-        Regex("""(?i)\b$WHO\s+(?:sent|paid)\s+you\s+$AMT"""),
+        Regex("""(?i)\b$WHO\s+(?:has\s+)?(?:sent|paid)\s+you\s+$AMT"""),
     )
+    private val SELF_ONLY = Regex("""(?i)^\s*$SELF\s*$""")
 
     /** Not a payment that happened: asks, offers, rewards, failures, reminders. */
     private val NOT_PAID = Regex(
@@ -58,26 +66,64 @@ object PaymentNotifications {
             """reminder|due\s+(?:on|today|tomorrow)|will\s+be|scheduled|expir|refund|reversed|otp|win\b|won\b|bill\s+(?:is\s+)?generated)"""
     )
 
+    /** 2.15: the heading and the tail of a notification that lists several payments: "7 new completed transaction updates", "+ 5 more". */
+    private val NOT_A_PAYMENT_LINE = Regex("""(?i)^\s*(?:\d+\s+new\b.*|\+\s*\d+\s+more\b.*|.*\bupdates?\s*$)""")
+    private val BULLET = Regex("""^\s*[·•●▪*\-–]\s*""")
+
     /**
-     * A payment in a notification from [pkg] ([title] and [text] as shown), or null. Bank apps are read like their SMS;
-     * UPI apps by their own wording ("Paid ₹120 to Ramesh", "₹500 received from Priya").
+     * 2.15 (the user, 10 Dec): notifications read for payments only up to this amount. Above it the bank still sends
+     * an SMS, and only the SMS counts.
      */
-    fun parse(pkg: String, title: String?, text: String?, postedAt: Long, id: Long = 0): ParsedTransaction? {
-        val app = app(pkg) ?: return null
-        val body = listOfNotNull(title?.trim()?.takeIf { it.isNotEmpty() }, text?.trim()?.takeIf { it.isNotEmpty() }).joinToString("\n")
-        if (body.isEmpty() || NOT_PAID.containsMatchIn(body)) return null
+    const val SMALL_MAX = 500_00L
+    fun small(p: ParsedTransaction): Boolean = p.amountPaise <= SMALL_MAX
+
+    /** 2.15: an SMS and a notification this close (same amount, same way) are the same payment. */
+    const val MATCH_WINDOW_MS = 2 * 60_000L
+    /** 2.15: further apart than [MATCH_WINDOW_MS] but within this, both are kept and the later one is a possible double. */
+    const val DOUBLE_WINDOW_MS = 30 * 60_000L
+
+    /** The first payment in a notification (see [parseAll]), whatever its amount. */
+    fun parse(pkg: String, title: String?, text: String?, postedAt: Long, id: Long = 0): ParsedTransaction? =
+        parseAll(pkg, title, text, null, postedAt, id).firstOrNull()
+
+    /**
+     * Every payment in a notification from [pkg], whatever its amount ([small] says which are read): [title] and
+     * [text] as shown, [lines] the lines of one that lists several (Android's text lines), if it has them. Each line is
+     * read on its own (2.15: PhonePe lists "PhonePe has sent ₹2 to you" and "₹648 has been sent to …" in one), the
+     * heading and "+ 5 more" left out. Bank apps are read like their SMS; UPI apps by their own wording.
+     */
+    fun parseAll(pkg: String, title: String?, text: String?, lines: List<String>?, postedAt: Long, id: Long = 0): List<ParsedTransaction> {
+        val app = app(pkg) ?: return emptyList()
+        val t = title?.trim()?.takeIf { it.isNotEmpty() }
+        val x = text?.trim()?.takeIf { it.isNotEmpty() }
+        val body = listOfNotNull(t, x).joinToString("\n")
+        if (body.isEmpty() || (t != null && NOT_PAID.containsMatchIn(t))) return emptyList()
+        val each = (lines?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() } ?: listOfNotNull(t) + (x?.lines() ?: emptyList()))
+            .map { it.replace(BULLET, "").trim() }
+            .filter { it.isNotEmpty() && !NOT_A_PAYMENT_LINE.matches(it) && !NOT_PAID.containsMatchIn(it) }
+        val found = each.mapNotNull { one(app, it, postedAt, id) }
+        if (found.isNotEmpty()) return found.distinctBy { Triple(it.amountPaise, it.direction, it.merchantRaw ?: it.vpa) }
+        // A payment told across the title and the text ("Paid to Ramesh" / "₹120"), read together
+        if (NOT_PAID.containsMatchIn(body)) return emptyList()
+        return listOfNotNull(one(app, body, postedAt, id))
+    }
+
+    private fun one(app: App, body: String, postedAt: Long, id: Long): ParsedTransaction? {
         app.bankSender?.let { sender ->
             (SmsParser.parse(SmsMessage(id, sender, body.replace('\n', ' '), postedAt)) as? ParseResult.Accepted)?.let { return it.tx.copy(body = body) }
         }
         fun take(rx: List<Regex>, dir: Direction): ParsedTransaction? {
             for (r in rx) {
                 val m = r.find(body) ?: continue
-                val (a, b) = m.groupValues[1] to m.groupValues[2]
+                val (a, b) = m.groupValues[1] to m.groupValues.getOrElse(2) { "" }
                 // "X sent you ₹" has the payee first
                 val amountText = if (a.firstOrNull()?.isDigit() == true) a else b
-                val who = if (a.firstOrNull()?.isDigit() == true) b else a
+                val whoRaw = (if (a.firstOrNull()?.isDigit() == true) b else a).trim()
                 val paise = Money.parseRupeesToPaise(amountText) ?: continue
                 if (paise <= 0) continue
+                // Money going out "to you" is a misreading; money coming in names who sent it, or the app
+                if (dir == Direction.DEBIT && (whoRaw.isEmpty() || SELF_ONLY.matches(whoRaw))) continue
+                val who = whoRaw.takeUnless { it.isEmpty() || SELF_ONLY.matches(it) } ?: app.name
                 val vpa = Regex("""[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}""").find(who)?.value
                 val name = SmsParser.cleanMerchant(who.takeUnless { vpa != null && it.trim() == vpa })
                 return ParsedTransaction(
@@ -89,7 +135,39 @@ object PaymentNotifications {
             }
             return null
         }
-        return take(OUT, Direction.DEBIT) ?: take(IN, Direction.CREDIT)
+        return take(IN.take(2), Direction.CREDIT) ?: take(OUT, Direction.DEBIT) ?: take(IN.drop(2), Direction.CREDIT)
+    }
+}
+
+/**
+ * 2.15 (the user, 10 Dec): until 1 Jan banks still text about small payments, so each payment read from a notification
+ * can be checked against its SMS. Kept on the phone: how many agreed, differed (the same amount, the other way) or were
+ * missed (an SMS for a UPI payment with no notification read for it).
+ */
+object NotificationCheck {
+    data class Read(val at: Long, val paise: Long, val direction: Direction, val text: String)
+    data class Sms(val at: Long, val paise: Long, val direction: Direction)
+    data class Score(val matched: Int, val differed: Int, val missed: Int, val differedTexts: List<String>) {
+        val checked get() = matched + differed + missed
+    }
+
+    /**
+     * Each SMS from [since] to [until] (less the last few minutes, whose notification may still come) against the
+     * nearest notification read for the same amount within [PaymentNotifications.MATCH_WINDOW_MS].
+     */
+    fun score(reads: List<Read>, sms: List<Sms>, since: Long, until: Long): Score {
+        val left = reads.toMutableList()
+        var matched = 0; var differed = 0; var missed = 0
+        val texts = mutableListOf<String>()
+        for (s in sms.filter { it.at in since..(until - 5 * 60_000L) }.sortedBy { it.at }) {
+            val r = left.filter { it.paise == s.paise && kotlin.math.abs(it.at - s.at) <= PaymentNotifications.MATCH_WINDOW_MS }.minByOrNull { kotlin.math.abs(it.at - s.at) }
+            when {
+                r == null -> missed++
+                r.direction == s.direction -> { matched++; left.remove(r) }
+                else -> { differed++; left.remove(r); texts += r.text }
+            }
+        }
+        return Score(matched, differed, missed, texts.takeLast(5))
     }
 }
 

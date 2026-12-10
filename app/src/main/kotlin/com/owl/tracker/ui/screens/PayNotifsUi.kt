@@ -79,8 +79,20 @@ fun PayNotifsSheet(vm: AppViewModel) {
             SwitchRow(
                 tr("Read payment app notifications"),
                 if (PayNotifs.count(ctx) > 0) tr("{0} payments read so far", PayNotifs.count(ctx)) else tr("On. New payments show up as they happen."),
-                on, { v -> on = v; PayNotifs.setOn(ctx, v) }, modifier = Modifier.testTag("paynotifs_switch"),
+                on, { v -> on = v; PayNotifs.setOn(ctx, v); com.owl.tracker.nudge.SmallPaysWorker.schedule(ctx) }, modifier = Modifier.testTag("paynotifs_switch"),
             )
+            Text(tr("Only payments of ₹500 or less are added. Bigger ones come from your bank's SMS."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // 2.15: until 1 Jan banks still text about small payments: how the notifications compare with their SMS
+            val app = ctx.applicationContext as? com.owl.tracker.OwlTrackerApp
+            val score by androidx.compose.runtime.produceState<com.owl.tracker.core.NotificationCheck.Score?>(null, tick) { value = app?.let { runCatching { PayNotifs.check(it) }.getOrNull() } }
+            score?.takeIf { it.checked > 0 }?.let { sc ->
+                Text(
+                    tr("Checked against SMS: {0} matched, {1} differed, {2} missed", sc.matched, sc.differed, sc.missed),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("paynotifs_check"),
+                )
+            }
+            if (!on) SmallPaysAsk()
             TextButton(onClick = { PayNotifs.openSettings(ctx) }, modifier = Modifier.testTag("paynotifs_android")) { Text(tr("Turn off in Android settings")) }
         } else {
             Text(
@@ -91,6 +103,33 @@ fun PayNotifsSheet(vm: AppViewModel) {
                 Text(tr("Allow in Settings"))
             }
             TextButton(onClick = { PayNotifs.setAsked(ctx); vm.closeSheet() }, modifier = Modifier.fillMaxWidth().testTag("paynotifs_later")) { Text(tr("Not now")) }
+        }
+    }
+}
+
+/** 2.15: with reading turned off, an evening question about small payments instead, at the hour picked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SmallPaysAsk() {
+    val ctx = LocalContext.current
+    var ask by remember { androidx.compose.runtime.mutableStateOf(com.owl.tracker.nudge.Nudges.isOn(ctx, com.owl.tracker.nudge.Nudges.SMALL)) }
+    var hour by remember { mutableIntStateOf(PayNotifs.askHour(ctx)) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SwitchRow(
+            tr("Ask me each evening"),
+            tr("\"Any small payments today without an SMS?\" Add them in a tap."),
+            ask, { v -> ask = v; com.owl.tracker.nudge.Nudges.setOn(ctx, com.owl.tracker.nudge.Nudges.SMALL, v); com.owl.tracker.nudge.SmallPaysWorker.schedule(ctx) },
+            modifier = Modifier.testTag("smallpays_switch"),
+        )
+        if (ask) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(20, 21, 22).forEach { h ->
+                androidx.compose.material3.FilterChip(
+                    selected = hour == h,
+                    onClick = { hour = h; PayNotifs.setAskHour(ctx, h); com.owl.tracker.nudge.SmallPaysWorker.schedule(ctx, replace = true) },
+                    label = { Text(java.time.LocalTime.of(h, 0).format(java.time.format.DateTimeFormatter.ofPattern("h a", com.owl.tracker.i18n.I18n.locale))) },
+                    modifier = Modifier.testTag("smallpays_$h"),
+                )
+            }
         }
     }
 }

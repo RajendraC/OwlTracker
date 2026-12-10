@@ -25,6 +25,20 @@ enum class ThemeMode(val key: String, val label: String) {
 /** Where a transaction came from. BACKUP: restored from a backup file (originally an SMS, with the SMS details left out). */
 enum class Source { SMS, MANUAL, BACKUP, NOTIFICATION }
 
+/**
+ * 2.15: two payments of the same amount, the same way, more than 2 and less than 30 minutes apart, one from a
+ * notification: maybe one payment seen twice. The later one says "Possible double" until merged or kept.
+ */
+object Doubles {
+    fun parse(s: String): List<Pair<Long, Long>> = s.split(';').mapNotNull { p ->
+        val (a, b) = p.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+        (a.toLongOrNull() ?: return@mapNotNull null) to (b.toLongOrNull() ?: return@mapNotNull null)
+    }
+    fun write(l: List<Pair<Long, Long>>): String = l.takeLast(50).joinToString(";") { "${it.first}:${it.second}" }
+    fun add(s: String, later: Long, earlier: Long): String = write(parse(s).filter { it.first != later } + (later to earlier))
+    fun remove(s: String, id: Long): String = write(parse(s).filter { it.first != id && it.second != id })
+}
+
 /** 2.14: picked up by itself, from a bank SMS or (for small payments banks no longer text about) a payment app's notification. */
 val Source.pickedUp: Boolean get() = this == Source.SMS || this == Source.NOTIFICATION
 
@@ -258,6 +272,10 @@ data class AppSettings(
      * used for new ones. Holds account digits, so never in backups.
      */
     val accountFor: Map<String, String> = emptyMap(),
+    /** 2.15: payments that may be the same one twice, "later:earlier;…" (see [Doubles]). Not in backups. */
+    val possibleDoubles: String = "",
+    /** 2.15: 1 once payments read from notifications before 2.15 were looked at again. */
+    val notifFix: Int = 0,
 ) {
     fun toMap(): Map<String, String> = mapOf(
         "onboarded" to onboarded.toString(),
@@ -289,6 +307,8 @@ data class AppSettings(
         "owl_reacts" to owlReacts,
         "ignored_bills" to ignoredBills,
         "account_for" to org.json.JSONObject(accountFor as Map<*, *>).toString(),
+        "possible_doubles" to possibleDoubles,
+        "notif_fix" to notifFix.toString(),
     )
 
     companion object {
@@ -326,6 +346,8 @@ data class AppSettings(
             categoriesVersion = m["categories_version"]?.toIntOrNull() ?: 1,
             keysVersion = m["keys_version"]?.toIntOrNull() ?: 0,
             kids = m["kids"] != "off",
+            possibleDoubles = m["possible_doubles"] ?: "",
+            notifFix = m["notif_fix"]?.toIntOrNull() ?: 0,
         )
 
         fun filtersToJson(f: ImportFilters): String = JSONObject()

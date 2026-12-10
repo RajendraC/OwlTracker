@@ -10,6 +10,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
 import com.owl.tracker.OwlTrackerApp
+import com.owl.tracker.core.NotificationCheck
 import com.owl.tracker.core.PaymentNotifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,18 +36,9 @@ class PaymentNotificationService : NotificationListenerService() {
         val x = n.notification.extras
         val title = x.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = (x.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: x.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-        val p = PaymentNotifications.parse(n.packageName, title, text, n.postTime) ?: return
-        val key = "${n.packageName}|${p.amountPaise}|${p.direction}|${p.merchantRaw ?: p.vpa}|${n.postTime / 120_000}"
-        if (!PayNotifs.firstTime(this, key)) return
-        scope.launch {
-            runCatching {
-                if (!app.container.licence.current().canEdit) return@runCatching
-                if (app.container.importEngine.addFromNotification(p) != null) {
-                    PayNotifs.noteRead(this@PaymentNotificationService)
-                    runCatching { com.owl.tracker.nudge.OwlWidgets.refresh(this@PaymentNotificationService) }
-                }
-            }
-        }
+        // 2.15: a notification listing several payments (PhonePe's "7 new completed transaction updates") has a line each
+        val lines = x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() }
+        scope.launch { runCatching { PayNotifs.handle(app, n.packageName, title, text, lines, n.postTime) } }
     }
 }
 
@@ -68,6 +60,59 @@ object PayNotifs {
 
     fun count(c: Context): Int = prefs(c).getInt("count", 0)
     fun noteRead(c: Context) = prefs(c).edit().putInt("count", count(c) + 1).apply()
+
+    /**
+     * 2.15: what a notification said, each payment on its own line: every one is noted for the check against SMS
+     * ([NotificationCheck]); only those of ₹500 or less are added ([PaymentNotifications.small]); above that the bank's
+     * SMS is the payment. Returns how many were added.
+     */
+    suspend fun handle(app: OwlTrackerApp, pkg: String, title: String?, text: String?, lines: List<String>?, postedAt: Long): Int {
+        if (PaymentNotifications.app(pkg) == null || !isOn(app)) return 0
+        var added = 0
+        for (p in PaymentNotifications.parseAll(pkg, title, text, lines, postedAt)) {
+            val key = "$pkg|${p.amountPaise}|${p.direction}|${p.merchantRaw ?: p.vpa}|${postedAt / 120_000}"
+            if (!firstTime(app, key)) continue
+            noteForCheck(app, NotificationCheck.Read(postedAt, p.amountPaise, p.direction, p.body))
+            if (!PaymentNotifications.small(p)) continue
+            if (!app.container.licence.current().canEdit) continue
+            if (app.container.importEngine.addFromNotification(p) != null) { noteRead(app); added++ }
+        }
+        if (added > 0) runCatching { com.owl.tracker.nudge.OwlWidgets.refresh(app) }
+        return added
+    }
+
+    /** 2.15: payments read, for the check against their SMS: the last 30 days, 400 at most. On this phone only. */
+    @Synchronized
+    fun noteForCheck(c: Context, r: NotificationCheck.Read) {
+        val keep = reads(c).filter { it.at >= r.at - 30L * 86_400_000 }.takeLast(399) + r
+        val a = org.json.JSONArray()
+        keep.forEach { a.put(org.json.JSONObject().put("at", it.at).put("p", it.paise).put("d", it.direction.name).put("t", it.text.take(200))) }
+        prefs(c).edit().putString("reads", a.toString()).putLong("since", prefs(c).getLong("since", 0).takeIf { it > 0 } ?: r.at).apply()
+    }
+
+    fun reads(c: Context): List<NotificationCheck.Read> = runCatching {
+        val a = org.json.JSONArray(prefs(c).getString("reads", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it) }.map {
+            NotificationCheck.Read(it.getLong("at"), it.getLong("p"), com.owl.tracker.core.Direction.valueOf(it.getString("d")), it.optString("t"))
+        }
+    }.getOrDefault(emptyList())
+
+    /** 2.15: how the notifications read compare with the SMS for the same UPI payments, since reading began. */
+    suspend fun check(app: OwlTrackerApp): NotificationCheck.Score? {
+        val since = prefs(app).getLong("since", 0).takeIf { it > 0 } ?: return null
+        val now = app.container.clock.millis()
+        val sms = app.container.repo.transactions(maxOf(since, now - 30L * 86_400_000), now + 60_000)
+            .filter { !it.isPortion && it.source == com.owl.tracker.data.Source.SMS && it.vpa != null }.distinctBy { it.id }
+            .map { NotificationCheck.Sms(it.occurredAt, it.amountPaise, it.direction) }
+        return NotificationCheck.score(reads(app), sms, since, now)
+    }
+
+    /** 2.15: turned off here (not just never allowed): then the evening asks about small payments instead. */
+    fun turnedOff(c: Context): Boolean = !prefs(c).getBoolean("on", true)
+
+    /** 2.15: the hour of that evening question (20, 21 or 22). */
+    fun askHour(c: Context): Int = prefs(c).getInt("ask_hour", 21)
+    fun setAskHour(c: Context, h: Int) = prefs(c).edit().putInt("ask_hour", h).apply()
 
     /** The same notification is often posted again (updated); each payment once. */
     @Synchronized

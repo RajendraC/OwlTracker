@@ -79,9 +79,9 @@ class PaymentNotificationsFlowTest {
     @Test
     fun aNotificationAfterItsSmsIsNotASecondPayment() {
         onboard()
-        inbox += SmsMessage(99_311, "VM-HDFCBK", "Rs.640.00 debited from A/c **1234 on 18-10-26 to VPA freshmart@okhdfc (UPI Ref No 400012345679)", now - 900_000)
+        inbox += SmsMessage(99_311, "VM-HDFCBK", "Rs.440.00 debited from A/c **1234 on 18-10-26 to VPA freshmart@okhdfc (UPI Ref No 400012345679)", now - 900_000)
         sync()
-        val p = PaymentNotifications.parse("com.google.android.apps.nbu.paisa.user", "₹640 paid to Fresh Mart", null, now - 880_000)!!
+        val p = PaymentNotifications.parse("com.google.android.apps.nbu.paisa.user", "₹440 paid to Fresh Mart", null, now - 880_000)!!
         assertNull(runBlocking { app.container.importEngine.addFromNotification(p) })
     }
 

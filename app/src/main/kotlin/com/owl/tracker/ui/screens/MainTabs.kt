@@ -1533,6 +1533,18 @@ private fun InvestmentTag() {
     )
 }
 
+/** 2.15: maybe the same payment seen twice (an SMS and a notification minutes apart). */
+@Composable
+fun DoubleBadge() {
+    val sc = com.owl.tracker.ui.theme.LocalStatusColors.current
+    Text(
+        tr("Possible double"),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+        color = sc.warnFg, maxLines = 1,
+        modifier = Modifier.background(sc.warnBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp).testTag("double_badge"),
+    )
+}
+
 @Composable
 fun TxnRow(vm: AppViewModel, t: Txn, category: Category?, showDay: Boolean) {
     val counted = t.isSpending(category)
@@ -1551,6 +1563,8 @@ fun TxnRow(vm: AppViewModel, t: Txn, category: Category?, showDay: Boolean) {
                 Text(t.merchantName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (t.needsReview) UnsureBadge()
                 if (invested) InvestmentTag()
+                val doubles by vm.possibleDoubles.collectAsStateWithLifecycle()
+                if (t.id in doubles) DoubleBadge()
             }
             // A split payment names its parts; one part of it (in a category's list) says what it's part of
             val what = when {

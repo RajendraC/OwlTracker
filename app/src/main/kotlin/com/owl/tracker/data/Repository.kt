@@ -294,6 +294,34 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
             arrayOf<Any?>(amountPaise, direction.name, fromMs, toMs)).use { it.moveToFirst() }
     }
 
+    /** 2.15: payments of this amount and direction from [fromMs] to [toMs], however they were added. */
+    suspend fun similar(amountPaise: Long, direction: Direction, fromMs: Long, toMs: Long): List<Txn> = read { d ->
+        d.query("SELECT $TX_COLS FROM transactions WHERE amount_paise = ? AND direction = ? AND occurred_at BETWEEN ? AND ?",
+            arrayOf<Any?>(amountPaise, direction.name, fromMs, toMs)).use { c -> c.toTxns() }
+    }
+
+    /** 2.15: [later] may be [earlier] seen twice; it says so until merged or kept. */
+    suspend fun markDouble(later: Long, earlier: Long) = updateSettings { it.copy(possibleDoubles = Doubles.add(it.possibleDoubles, later, earlier)) }
+
+    /** 2.15: "Not a double": both stay, and neither says it any more. */
+    suspend fun keepBoth(id: Long) = updateSettings { it.copy(possibleDoubles = Doubles.remove(it.possibleDoubles, id)) }
+
+    /**
+     * 2.15: two payments that are one. The bank SMS's is kept (or else [keep]); it takes the other's category and note if
+     * it had none of its own, and the other is removed.
+     */
+    suspend fun mergeDouble(keep: Long, drop: Long): Long? {
+        val a = transaction(keep) ?: return null
+        val b = transaction(drop) ?: return null
+        val (k, x) = if (b.source == Source.SMS && a.source != Source.SMS) b to a else a to b
+        if (k.categoryId == com.owl.tracker.core.Cat.OTHERS && x.categoryId != com.owl.tracker.core.Cat.OTHERS && x.parts.isEmpty()) setCategory(k.id, x.categoryId, false)
+        if (k.note.isNullOrBlank() && !x.note.isNullOrBlank()) setNote(k.id, x.note)
+        if (k.merchantName != x.merchantName && x.source == Source.SMS && k.source == Source.NOTIFICATION) renameMerchant(k.id, x.merchantName, false)
+        deleteTransaction(x.id)
+        updateSettings { it.copy(possibleDoubles = Doubles.remove(it.possibleDoubles, x.id)) }
+        return k.id
+    }
+
     /**
      * 2.14: the bank's SMS for a payment first read from a notification: the payment becomes the SMS's (account,
      * reference, message), keeping its name and category, which the user may have changed.

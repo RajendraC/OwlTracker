@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.15" to listOf(
+            Item(tr("Payment notifications, read right"), tr("A notification that lists several payments is now read one line at a time, and \"sent ₹2 to you\" is money in, not out. Only payments of ₹500 or less come from notifications; bigger ones come from your bank's SMS. If an SMS and a notification for the same amount arrive within 2 minutes, they're one payment; a few minutes apart, the later one says Possible double so you can merge them. You can turn notification reading off in Settings → Payment app notifications, and the owl will ask each evening about small payments instead.")),
+        ),
         "2.14" to listOf(
             Item(tr("Small payments, without an SMS"), tr("From 1 January, many banks stop sending an SMS for payments of ₹500 or less. Owl Tracker can now read the payment notifications from your UPI and bank apps instead, on your phone only; turn it on in Settings → Payment app notifications. If your bank balance falls by more than the payments seen, the owl tells you how much went without a message, so your month still adds up.")),
         ),

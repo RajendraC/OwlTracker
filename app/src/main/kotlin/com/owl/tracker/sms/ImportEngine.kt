@@ -17,6 +17,7 @@ import com.owl.tracker.core.KnownMerchant
 import com.owl.tracker.core.MerchantRegistry
 import com.owl.tracker.core.ParseResult
 import com.owl.tracker.core.ParsedTransaction
+import com.owl.tracker.core.PaymentNotifications
 import com.owl.tracker.core.RejectReason
 import com.owl.tracker.core.SampleSms
 import com.owl.tracker.core.SmsParser
@@ -224,7 +225,7 @@ class ImportEngine(
 
     private suspend fun syncNewLocked(): Int {
         val s = repo.settings()
-        if (s.onboarded) { fixMoneyIn(); dropReminders(); sortIntoNewCategories(); separateUpiPayees() }
+        if (s.onboarded) { fixMoneyIn(); dropReminders(); sortIntoNewCategories(); separateUpiPayees(); runCatching { fixNotificationPayments() } }
         if (!s.onboarded || !s.smsEnabled || !sms.hasPermission()) return 0
         val rangeFrom = rangeStart(s.filters)
         val since = maxOf(rangeFrom, s.lastSmsTimestamp - OVERLAP_MS)
@@ -247,16 +248,25 @@ class ImportEngine(
             val chosenNames = repo.merchantOverrides()
             val accountFor = repo.settings().accountFor
             val rows = fresh.sortedBy { it.tx.timestamp }.filter { deduper.offer(Deduper.entryOf(it.tx)) }.map { it.toNewTxn(categorizer, chosenNames, accountFor) }
-            // 2.14: a payment already read from a payment app's notification: its SMS takes its place, not a second one
-            val fromApps = repo.notificationTransactionsSince(oldest - NOTIFICATION_WINDOW_MS).toMutableList()
+            // 2.14: a payment already read from a payment app's notification: its SMS takes its place, not a second one.
+            // 2.15: only within 2 minutes (more payments can come in 20); read the other way round, the SMS is right;
+            // 2 to 30 minutes apart, both are kept and the later one is a possible double.
+            val fromApps = repo.notificationTransactionsSince(oldest - PaymentNotifications.DOUBLE_WINDOW_MS).toMutableList()
+            val doubles = mutableListOf<Pair<NewTxn, Long>>()
             val toAdd = rows.filter { r ->
-                val n = fromApps.firstOrNull { it.amountPaise == r.amountPaise && it.direction == r.direction && kotlin.math.abs(it.occurredAt - r.occurredAt) <= NOTIFICATION_WINDOW_MS }
-                    ?: return@filter true
-                fromApps.remove(n)
-                repo.becomeSms(n.id, r)
-                false
+                fun near(window: Long, sameWay: Boolean) = fromApps
+                    .filter { it.amountPaise == r.amountPaise && (it.direction == r.direction) == sameWay && kotlin.math.abs(it.occurredAt - r.occurredAt) <= window }
+                    .minByOrNull { kotlin.math.abs(it.occurredAt - r.occurredAt) }
+                near(PaymentNotifications.MATCH_WINDOW_MS, true)?.let { n -> fromApps.remove(n); repo.becomeSms(n.id, r); return@filter false }
+                near(PaymentNotifications.MATCH_WINDOW_MS, false)?.let { n -> fromApps.remove(n); repo.deleteTransaction(n.id); return@filter true }
+                near(PaymentNotifications.DOUBLE_WINDOW_MS, true)?.let { n -> fromApps.remove(n); doubles += r to n.id; return@filter false }
+                true
             }
             added = repo.insertAll(toAdd)
+            for ((r, earlier) in doubles) {
+                val id = repo.addManual(r)
+                if (id > 0) { added++; repo.markDouble(id, earlier) }
+            }
         }
         // AutoPay news (1.9.42): set up, coming debits, cancelled. The first time, over the whole import period.
         runCatching {
@@ -279,11 +289,47 @@ class ImportEngine(
     suspend fun addFromNotification(p: ParsedTransaction): Long? = SYNC.withLock {
         val s = repo.settings()
         if (!s.onboarded) return@withLock null
-        if (repo.anySimilar(p.amountPaise, p.direction, p.timestamp - NOTIFICATION_WINDOW_MS, p.timestamp + NOTIFICATION_WINDOW_MS)) return@withLock null
+        // 2.15: above ₹500 the bank's SMS is the payment
+        if (!PaymentNotifications.small(p)) return@withLock null
+        val w = PaymentNotifications.MATCH_WINDOW_MS
+        if (repo.anySimilar(p.amountPaise, p.direction, p.timestamp - w, p.timestamp + w)) return@withLock null
+        val d = PaymentNotifications.DOUBLE_WINDOW_MS
+        // An SMS (or one added by hand) minutes away may be this payment; two notifications are two payments
+        val near = repo.similar(p.amountPaise, p.direction, p.timestamp - d, p.timestamp + d).filter { it.source != Source.NOTIFICATION }
+            .minByOrNull { kotlin.math.abs(it.occurredAt - p.timestamp) }
         val c = toCandidate(p)
         val row = c.toNewTxn(Categorizer(repo.rules(), s.kids), repo.merchantOverrides(), emptyMap())
             .copy(source = Source.NOTIFICATION, smsId = null, sender = p.sender)
-        repo.addManual(row).takeIf { it > 0 }
+        repo.addManual(row).takeIf { it > 0 }?.also { id -> if (near != null) repo.markDouble(id, near.id) }
+    }
+
+    /**
+     * 2.15, once: payments read from notifications before 2.15. One read as money going out "to you" ("PhonePe has
+     * sent ₹2 to you") becomes money in, from the app; one above ₹500 that an SMS also has is merged into the SMS's.
+     * The rest stay as they are.
+     */
+    suspend fun fixNotificationPayments(): Int {
+        if (repo.settings().notifFix >= 1) return 0
+        var fixed = 0
+        val categorizer = Categorizer(repo.rules(), repo.settings().kids)
+        for (t in repo.notificationTransactionsSince(0)) {
+            val pkg = PaymentNotifications.APPS.firstOrNull { it.name == t.sender }?.pkg
+            val again = if (pkg != null && t.smsBody != null) PaymentNotifications.parseAll(pkg, null, t.smsBody, null, t.occurredAt).firstOrNull { it.amountPaise == t.amountPaise } else null
+            if (again != null && again.direction == Direction.CREDIT && t.direction == Direction.DEBIT) {
+                val c = toCandidate(again)
+                repo.setMoneyIn(t.id, if (t.categoryId == com.owl.tracker.core.Cat.OTHERS) categorizer.categorize(again, c.merchantKey, c.known) else null)
+                again.merchantRaw?.let { repo.renameMerchant(t.id, it, false) }
+                fixed++
+                continue
+            }
+            if (t.amountPaise > PaymentNotifications.SMALL_MAX) {
+                val d = PaymentNotifications.DOUBLE_WINDOW_MS
+                val sms = repo.similar(t.amountPaise, t.direction, t.occurredAt - d, t.occurredAt + d).filter { it.source == Source.SMS }.minByOrNull { kotlin.math.abs(it.occurredAt - t.occurredAt) }
+                if (sms != null && repo.mergeDouble(sms.id, t.id) != null) fixed++
+            }
+        }
+        repo.updateSettings { it.copy(notifFix = 1) }
+        return fixed
     }
 
     /**
@@ -538,7 +584,6 @@ class ImportEngine(
         /** 2.5: one sync at a time (a new SMS, the 6-hourly sync and opening the app can all start one). */
         private val SYNC = kotlinx.coroutines.sync.Mutex()
         /** 2.14: a notification and the SMS for the same payment arrive within minutes of each other. */
-        const val NOTIFICATION_WINDOW_MS = 20 * 60_000L
 
         const val MAX_MONTHS = 12
 

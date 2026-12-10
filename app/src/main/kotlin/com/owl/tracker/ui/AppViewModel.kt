@@ -345,6 +345,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         .catch { _screen.value = Screen.DB_ERROR }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** 2.15: payments that may be another one seen twice: each one's id to the other's. */
+    val possibleDoubles: StateFlow<Map<Long, Long>> = settings.map { st -> com.owl.tracker.data.Doubles.parse(st?.possibleDoubles.orEmpty()).toMap() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     /** Categories as saved (English names for the built-in ones). */
     private val savedCategories: StateFlow<List<Category>> = repo.observeCategories()
         .catch { emit(emptyList()) }
@@ -2303,6 +2307,21 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun setExcluded(txId: Long, excluded: Boolean) = viewModelScope.launch { if (editable()) repo.setExcluded(txId, excluded) }
+
+    /** 2.15: "Merge": one payment, the bank SMS's if there is one. */
+    fun mergeDouble(txId: Long, other: Long) = viewModelScope.launch {
+        if (!editable()) return@launch
+        val kept = repo.mergeDouble(other, txId) ?: return@launch
+        if (kept != txId) closeSheet()
+        say(tr("Merged into one payment"))
+    }
+
+    /** 2.15: "Not a double": both stay. */
+    fun keepBoth(txId: Long) = viewModelScope.launch {
+        if (!editable()) return@launch
+        repo.keepBoth(txId)
+        say(tr("Kept both"))
+    }
 
     fun confirmReview(txId: Long) = viewModelScope.launch {
         if (!editable()) return@launch
