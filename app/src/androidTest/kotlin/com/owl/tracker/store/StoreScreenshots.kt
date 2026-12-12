@@ -489,6 +489,14 @@ class StoreScreenshots {
 
             // 1.9.52: Investments opened on Home: the money garden, plants where money went in, the owl watering them
             section("money_garden") {
+                // Back out of any group or category still open, to the jars
+                repeat(3) {
+                    if (compose.onAllNodes(hasTestTag("ring_up")).fetchSemanticsNodes().isNotEmpty()) {
+                        runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+                        Thread.sleep(700)
+                    }
+                }
+                runCatching { scrollTo(hasTestTag("where_jars"), below = 40f) }
                 runCatching { pickJar(Cat.INVESTMENTS) }
                 runCatching { scrollTo(hasTestTag("cat_${Cat.INVESTMENTS}"), below = 220f) }
                 Thread.sleep(600)
@@ -613,12 +621,14 @@ class StoreScreenshots {
                 Thread.sleep(800)
                 shot("16_home_calendar")
                 tapTag("cal_day_$day")
-                scrollTo(hasTestTag("day_filter"), below = 40f)
-                Thread.sleep(2500)
+                Thread.sleep(2000)
+                // 2.18: the month's day picked: "Where it went" narrows to it, as jars
+                runCatching { scrollTo(hasTestTag("where_day"), below = 40f) }
+                Thread.sleep(1200)
                 shot("17_home_day")
                 runCatching { scrollTo(hasTestTag("where_jars"), below = 40f); Thread.sleep(1200); shot("17b_home_day_jars") }
-                runCatching { scrollTo(hasTestTag("day_filter"), below = 40f) }
-                tapTag("day_filter_clear")
+                runCatching { scrollTo(hasTestTag("where_day"), below = 40f); tapTag("where_day") }
+                Thread.sleep(800)
                 // The screenshots' clock is a Sunday morning: last week is the full one, with yesterday in it
                 withVm { it.showWeek(); it.previousWeek() }
                 runCatching { onAllNodes(hasTestTag("home"))[0].performScrollToIndex(0) }
@@ -722,7 +732,8 @@ class StoreScreenshots {
             // 2.18: a card payment in dollars, its ₹ amount an estimate until the bank's is typed in
             section("usd") {
                 val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
-                val now = System.currentTimeMillis()
+                // The screenshots' own clock (a Sunday morning in November), so it lands in the month on screen
+                val now = app.container.clock.millis()
                 runBlocking {
                     val rate = app.container.repo.settings().rates.getValue("USD")
                     app.container.repo.insertAll(listOf(
