@@ -145,6 +145,8 @@ fun DrillRingCard(
      * owl as bubbles (OrbitOwlStage) instead of the 3D ring.
      */
     sideBySide: Boolean = false,
+    /** 2.18: the month's jars and cards ([WhereJars]), in place of the coin stacks and the rows, when given. */
+    jars: (@Composable () -> Unit)? = null,
 ) {
     val sc = LocalStatusColors.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -234,6 +236,7 @@ fun DrillRingCard(
                         Text(title, style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (paidShowing) tr("By card and account · tap one to see what it was used for")
+                            else if (jars != null) tr("Tap a jar for its card · tap the card to open it")
                             else if (moods != null && sideBySide) tr("Tap a stack to see how it's doing · tap again to open it")
                             else if (moods != null) tr("Tap a slice to see how it's doing · tap again to open it") else tr("Slide round the ring · tap a slice to open it"),
                             style = MaterialTheme.typography.bodySmall, color = muted,
@@ -302,6 +305,10 @@ fun DrillRingCard(
         if (pick != null && scene != null) {
             scene(pick.id)
             Gap(12.dp)
+        }
+        if (level == 0 && jars != null) {
+            jars()
+            return@Panel
         }
         if (level == 0 && moods != null && sideBySide) {
             // Option B (24 Nov 2026): one piece. How the period is going across the top, then the orbit, whose track

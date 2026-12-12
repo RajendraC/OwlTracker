@@ -25,6 +25,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsDisplayed
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -147,46 +150,40 @@ class ReportsAndBackupFlowTest {
         }
     }
 
-    /** Home's orbit: a tap brings a bubble to the front and the card talks about it; the owl goes back to the month; Open opens it. */
+    /**
+     * 2.18: Home's jars. The owl stands on the picked jar and says its line; a tap on another jar picks it, brings its
+     * card and moves the owl; a tap on the picked jar opens the category, and so does a tap on its card.
+     */
     @Test
-    fun theOwlTalksAboutTheTappedBubbleAndOpenOpensIt() {
+    fun theOwlHopsToTheTappedJarAndThePickedJarOpens() {
         setUpWithSms()
         with(compose) {
-            waitForTag("orbit")
+            waitForTag("where_jars")
             onNodeWithTag("orbit").performScrollTo()
-            waitForTag("owl")
-            waitForTag("top_month")
-            waitForText("this month")
+            waitForTag("orbit_owl")
+            waitForTag("owl_words")
             waitForTag("orbit_note")
-            waitForTag("coin_value")
-            // The bubble nearest the front (the lowest on screen), clear of the owl
-            val bubble = onAllNodes(hasTestTagPrefix("orbit_")).fetchSemanticsNodes()
-                .filter { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] !in setOf("orbit_owl", "orbit_note", "orbit_+more") }
-                .maxBy { it.boundsInRoot.bottom }
-                .config[androidx.compose.ui.semantics.SemanticsProperties.TestTag]
-            // A touch on the first bubble picks it, like the click action
-            val where = (onAllNodes(hasTestTagPrefix("orbit")).fetchSemanticsNodes() + onAllNodes(hasTestTagPrefix("owl")).fetchSemanticsNodes()).joinToString("; ") {
-                (it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null } ?: "?") + " " + it.boundsInRoot
-            }
-            onNodeWithTag(bubble).performClick()
+            val jars = onAllNodes(hasTestTagPrefix("orbit_")).fetchSemanticsNodes()
+                .map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
+                .filter { it !in setOf("orbit_owl", "orbit_note", "orbit_+more") }
+            assertTrue("jars: $jars", jars.size >= 2)
+            onNodeWithTag(jars[0]).assertIsSelected()
+            onNodeWithTag(jars[1]).performClick()
             waitForIdle()
-            assertTrue("touching $bubble didn't pick it: $where", onAllNodesWithTag("owl_open").fetchSemanticsNodes().isNotEmpty())
-            onNodeWithTag("orbit_owl").performClick()
-            waitForIdle()
-            onNodeWithTag(bubble).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            waitForTag("owl_open")
-            waitForTag("top_category")
-            onAllNodesWithTag("top_month").assertCountEquals(0)
-            // The owl: back to the month
-            onNodeWithTag("orbit_owl").performClick()
-            waitForTag("top_month")
-            onAllNodesWithTag("owl_open").assertCountEquals(0)
-
-            onNodeWithTag(bubble).performClick()
-            waitForTag("owl_open")
-            tapTag("owl_open")
+            onNodeWithTag(jars[1]).assertIsSelected()
+            onNodeWithTag(jars[0]).assertIsNotSelected()
+            val id = jars[1].removePrefix("orbit_")
+            waitForTag("cat_$id")
+            onNodeWithTag("cat_$id").assertIsDisplayed()
+            // The picked jar again: open it
+            onNodeWithTag(jars[1]).performClick()
             waitForTag("ring_up")
-            waitForTag("category_donut")
+            fun back() = activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            back()
+            waitUntil(5_000) { onAllNodesWithTag("ring_up").fetchSemanticsNodes().isEmpty() }
+            // A card opens its category too
+            tapTag("cat_$id")
+            waitForTag("ring_up")
         }
     }
 

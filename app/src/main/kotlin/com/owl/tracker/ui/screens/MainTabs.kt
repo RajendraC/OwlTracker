@@ -81,6 +81,7 @@ import com.owl.tracker.ui.ActivityFilter
 import com.owl.tracker.ui.AppViewModel
 import com.owl.tracker.ui.Screen
 import com.owl.tracker.ui.Sheet
+import com.owl.tracker.ui.components.trendOf
 import com.owl.tracker.ui.components.CategoryTile
 import com.owl.tracker.ui.components.DayFilterBar
 import com.owl.tracker.ui.components.Divider
@@ -548,6 +549,61 @@ fun HomeScreen(vm: AppViewModel) {
                             },
                             tiles = true,
                             sideBySide = true,
+                            // 2.18 (the user's pick, 12 Dec): the whole month as jars with the owl, and a card a category
+                            jars = if (!wholeMonth) null else {
+                                {
+                                    val cards = remember(scopeCategories, spending, txns, budgetOf, hist, dash, catMap) {
+                                        val start = dash.period.start
+                                        val days = java.time.temporal.ChronoUnit.DAYS.between(start, dash.period.endExclusive).toInt().coerceAtLeast(1)
+                                        val day = if (dash.isCurrent) (java.time.temporal.ChronoUnit.DAYS.between(start, vm.today()).toInt() + 1).coerceIn(1, days) else days
+                                        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", com.owl.tracker.i18n.I18n.locale)
+                                        val endLabel = dash.period.endExclusive.minusDays(1).format(fmt)
+                                        val h = hist?.takeIf { it.hasData && dash.isCurrent }
+                                        scopeCategories.map { cs ->
+                                            val id = cs.category.id
+                                            val group = tree.isGroup(id)
+                                            val investment = cs.category.isInvestment
+                                            val pool = if (investment) txns.flatMap { it.portions() }.filter { !it.isMoneyIn } else spending
+                                            val pays = pool.filter { (if (group) tree.top(it.categoryId) else it.categoryId) == id }
+                                            val daily = LongArray(days)
+                                            pays.forEach { t ->
+                                                val i = java.time.temporal.ChronoUnit.DAYS.between(start, vm.dateOf(t.occurredAt)).toInt()
+                                                if (i in 0 until days) daily[i] += t.amountPaise
+                                            }
+                                            val payees = pays.groupBy { it.merchantKey }
+                                                .map { (_, l) -> l.maxBy { it.occurredAt }.merchantName to l.sumOf { it.amountPaise } }
+                                                .sortedByDescending { it.second }
+                                            val limit = budgetOf[id]?.limit?.takeIf { it > 0 && !investment }
+                                            val trend = h?.trendOf(id)
+                                            val state = com.owl.tracker.ui.JarNotes.state(cs.paise, limit, day, days, investment)
+                                            com.owl.tracker.ui.components.JarCard(
+                                                id, cs.category.name, Color(cs.category.color), cs.paise, limit, state,
+                                                daily.toList(), day, start.format(fmt), endLabel, payees.take(3),
+                                                com.owl.tracker.ui.JarNotes.say(state, cs.paise, limit, day, days, endLabel, payees.firstOrNull(), trend?.second),
+                                                com.owl.tracker.ui.JarNotes.mood(state, cs.paise, limit, trend?.second),
+                                                trend?.first, trend?.second,
+                                                inside = scopeChildren[id]?.takeIf { it.isNotEmpty() }?.let { list ->
+                                                    list.take(3).joinToString(" · ") { ch ->
+                                                        (if (ch.category.id == id) tr("Not sorted") else ch.category.name) + " " + Money.formatShort(ch.paise)
+                                                    } + if (list.size > 3) tr(" · +{0} more", list.size - 3) else ""
+                                                },
+                                            )
+                                        }.sortedWith(compareBy<com.owl.tracker.ui.components.JarCard>({
+                                            when (it.state) {
+                                                com.owl.tracker.ui.JarState.OVER -> 0; com.owl.tracker.ui.JarState.AHEAD -> 1
+                                                else -> 2
+                                            }
+                                        }, { -it.paise }))
+                                    }
+                                    com.owl.tracker.ui.components.WhereJars(
+                                        cards, hist?.takeIf { it.hasData && dash.isCurrent }, catMap, ringKey,
+                                        onOpen = { id ->
+                                            if (scopeChildren.containsKey(id)) openGroup = id else openCat = id
+                                            openMerchant = null
+                                        },
+                                    )
+                                }
+                            },
                             // This month, with months behind it: small bars on every row and a 6 months tab
                             trends = hist?.takeIf { wholeMonth && dash.isCurrent && it.hasData }?.let { h ->
                                 com.owl.tracker.ui.components.RingTrends(h, budgetMap, budgetMap[Schema.OVERALL], whereView == "six") { vm.setWhereSixMonths(it) }

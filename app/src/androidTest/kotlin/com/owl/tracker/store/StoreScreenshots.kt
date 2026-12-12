@@ -405,6 +405,10 @@ class StoreScreenshots {
                 compose.onNodeWithTag(tags[1]).performClick()
                 Thread.sleep(2600)
                 shot("15b_home_ring_pick")
+                // 2.18: the picked jar's card under the jars
+                runCatching { scrollTo(hasTestTag("cat_" + tags[1].removePrefix("orbit_")), below = 60f) }
+                Thread.sleep(900)
+                shot("15e_home_jar_card")
             }
 
             // A group opened on Home: Shopping's categories, with the Amazon orders not sorted yet; then sorting one
