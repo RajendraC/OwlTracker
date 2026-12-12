@@ -74,7 +74,7 @@ fun PayNotifsSheet(vm: AppViewModel) {
         )
         Promise(tr("I read"), tr("Payment notifications from {0} and your bank's app.", PaymentNotifications.APPS.filter { it.bankSender == null }.take(4).joinToString(", ") { it.name }))
         Promise(tr("I never read"), tr("Chats, OTPs, or any other app's notifications."))
-        Promise(tr("It stays home"), tr("Only the amount, payee and time are kept, on this phone. Nothing is sent anywhere."))
+        Promise(tr("It stays home"), tr("Each payment and the notification's words are kept on this phone, like an SMS. Nothing is sent anywhere."))
         if (granted) {
             SwitchRow(
                 tr("Read payment app notifications"),

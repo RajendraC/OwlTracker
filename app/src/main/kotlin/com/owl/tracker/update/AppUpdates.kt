@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.17" to listOf(
+            Item(tr("Easier to read in dark mode"), tr("The owl's morning question now has buttons you can read in dark mode. The privacy policy also explains payment app notifications and household updates in full.")),
+        ),
         "2.16" to listOf(
             Item(tr("Shared bills: your own amount"), tr("Besides ₹1,000, ₹1,500, ₹2,000 and ₹3,000, you can now type any amount from which the owl asks if a bill was split. Settings → Owl nudges → Shared bills → Your own.")),
         ),

@@ -1047,6 +1047,8 @@ class StoreScreenshots {
             }
             section("palettes") {
                 // Every palette, light and dark: Home, its middle, and Budgets
+                // The morning check-in on, so its bubble is seen in every palette and mode (12 Dec: buttons unreadable in dark)
+                com.owl.tracker.ui.components.OwlCheckIn.setOn(app, true)
                 for (p in com.owl.tracker.ui.theme.Palette.entries) for (mode in listOf(com.owl.tracker.data.ThemeMode.LIGHT, com.owl.tracker.data.ThemeMode.DARK)) {
                     withVm { it.setPalette(p); it.setTheme(mode) }
                     nav(com.owl.tracker.ui.Screen.HOME)
@@ -1085,6 +1087,7 @@ class StoreScreenshots {
                         withVm { it.closeSheet() }
                     }
                 }
+                com.owl.tracker.ui.components.OwlCheckIn.setOn(app, false)
                 withVm { it.setPalette(com.owl.tracker.ui.theme.Palette.CREAM); it.setTheme(com.owl.tracker.data.ThemeMode.LIGHT) }
                 nav(com.owl.tracker.ui.Screen.HOME)
                 Thread.sleep(800)

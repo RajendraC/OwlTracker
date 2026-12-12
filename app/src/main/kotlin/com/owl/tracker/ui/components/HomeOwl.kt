@@ -126,6 +126,10 @@ fun OwlPerch(talk: OwlTalk, today: LocalDate, modifier: Modifier = Modifier) {
     LaunchedEffect(speaking) { if (speaking != null && !still) { delay(6_000); speaking = null } }
     val brown = Color(0xFF5A2F14)
     val cream = Color(0xFFFFFBF3)
+    // On the cream bubble, whatever the theme: brown on a light tan chip 9:1, the muted brown 6:1
+    val chip = Color(0xFFF1E4D0)
+    val chipEdge = Color(0xFFE2CFB3)
+    val muted = Color(0xFF7A5A44)
     val bubble = Modifier.shadow(3.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(cream)
     Box(modifier.fillMaxWidth().heightIn(min = 92.dp).testTag("owl_perch")) {
         // The branch, from the left edge, with two leaves
@@ -153,12 +157,13 @@ fun OwlPerch(talk: OwlTalk, today: LocalDate, modifier: Modifier = Modifier) {
                 Text(tr("Good morning! How do you feel about money today?"), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = brown)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(Triple("calm", tr("Calm"), talk.replyCalm), Triple("okay", tr("Okay"), talk.replyOkay), Triple("tight", tr("A bit tight"), talk.replyTight)).forEach { (key, label, reply) ->
-                        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFF4EFE6)).clickable {
+                        // The bubble is always cream, so its buttons use its own colours, not the theme's (12 Dec: white on cream in dark mode)
+                        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = brown,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(chip).border(1.dp, chipEdge, RoundedCornerShape(50)).clickable {
                                 OwlCheckIn.answer(context, today, key); checkIn = false; speaking = reply
                             }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("checkin_$key"))
                     }
-                    Text(tr("Not today"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(tr("Not today"), style = MaterialTheme.typography.labelLarge, color = muted,
                         modifier = Modifier.clip(RoundedCornerShape(50)).clickable { OwlCheckIn.answer(context, today, "skip"); checkIn = false }
                             .padding(horizontal = 8.dp, vertical = 6.dp).testTag("checkin_skip"))
                 }

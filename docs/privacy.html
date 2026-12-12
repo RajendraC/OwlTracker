@@ -23,16 +23,23 @@
 <body>
 <main>
   <h1>Owl Tracker privacy policy</h1>
-  <p class="meta">Last updated 26 November 2026 · App: Owl Tracker (com.owl.tracker)</p>
+  <p class="meta">Last updated 12 December 2026 · App: Owl Tracker (com.owl.tracker)</p>
 
   <section>
     <h2>In short</h2>
-    <p>Owl Tracker turns your bank, card and UPI SMS alerts into a spending dashboard on your phone. It has no internet permission, so your messages and your spending never leave the phone. We do not collect, store on servers, sell or share any of your data.</p>
+    <p>Owl Tracker turns your bank, card and UPI SMS alerts, and, if you allow it, payment notifications from your UPI and bank apps, into a spending dashboard on your phone. It has no internet permission, so your messages, notifications and spending never leave the phone. We do not collect, store on servers, sell or share any of your data.</p>
   </section>
 
   <section>
     <h2>What Owl Tracker reads</h2>
     <p>With your permission (Android's SMS permission, asked for only after an explanation screen), Owl Tracker reads SMS messages in your inbox to find bank, card, wallet and UPI transactions. For each message it reads only the sender, the text and the time. It does not read contacts, call logs, photos, location or any other data.</p>
+  </section>
+
+  <section>
+    <h2>Payment app notifications</h2>
+    <p>From 1 January 2027 many banks no longer send an SMS for payments of ₹500 or less. So that these are still counted, you can let Owl Tracker read payment notifications. You turn this on yourself in Android settings (notification access), after an explanation screen, and can turn it off again there or in Owl Tracker's settings at any time.</p>
+    <p>Owl Tracker reads notifications only from a fixed list of payment and banking apps: Google Pay, PhonePe, Paytm, BHIM, CRED, MobiKwik, Navi, super.money, WhatsApp Pay, and the apps of HDFC Bank, SBI (YONO and BHIM SBI Pay), ICICI, Axis, Kotak, Bank of Baroda, Indian Bank, Canara Bank, PNB, IDFC FIRST, IndusInd and YES Bank. Notifications from every other app, and chats, OTPs, offers and requests from these apps, are ignored in memory and never stored.</p>
+    <p>From these notifications it adds payments of ₹500 or less; bigger payments come only from your bank's SMS. For each payment it keeps the amount, the payee, the time and the notification's words, so you can check it, just as it keeps a copy of an SMS. To check that notifications are read correctly, it also keeps a list of the payments it read in the last 30 days and compares them with your bank SMS, on the phone. A backup you make includes the payment itself, like any other, but never the notification's words or that list. Nothing is sent anywhere.</p>
   </section>
 
   <section>
@@ -61,13 +68,19 @@
       <li>Choose which senders and transactions to import, and change that any time.</li>
       <li>Delete single transactions, delete by age or by bank, or use Reset, which erases everything the app stored and destroys its encryption key.</li>
       <li>Remove SMS access any time in Android Settings → Apps → Owl Tracker → Permissions. The app keeps working with expenses you add yourself.</li>
+      <li>Turn off payment notification reading in Owl Tracker (Settings → Payment app notifications), or remove notification access in Android settings. Payments already added stay until you delete them.</li>
       <li>Uninstalling the app permanently deletes all of its data. Your SMS inbox is never changed.</li>
     </ul>
   </section>
 
   <section>
     <h2>Backups</h2>
-    <p>A backup file is made only when you ask for one (More → Backup &amp; restore), and goes only where you send it: Owl Tracker never sends it anywhere itself. It holds amounts, dates, merchant names, the merchant names and icons you chose, categories, notes, budgets and category rules. It never holds SMS text, sender IDs, account or card numbers, UPI IDs or bank references, and long numbers inside merchant names are masked. With a password, the file is encrypted (AES-256-GCM) and can't be read without it.</p>
+    <p>A backup file is made only when you ask for one (Bills → Settings &amp; tools → Backup &amp; restore), and goes only where you send it: Owl Tracker never sends it anywhere itself. It holds amounts, dates, merchant names, the merchant names and icons you chose, categories, notes, budgets and category rules. It never holds SMS text, sender IDs, account or card numbers, UPI IDs or bank references, and long numbers inside merchant names are masked. With a password, the file is encrypted (AES-256-GCM) and can't be read without it.</p>
+  </section>
+
+  <section>
+    <h2>Household updates</h2>
+    <p>If you start or join a household (up to four people), Owl Tracker can make an update file to share with them. By default it holds the name you chose, the household budget and your daily totals by category; only if you choose to share every payment does it also hold each payment's date, merchant, amount and category. It never holds SMS or notification text, account or card numbers, UPI IDs or bank references. The file is encrypted with the household's own key, and goes only where you send it yourself (Quick Share, Bluetooth or an app you choose): Owl Tracker has no server and never sends it. Household data stays on your phone and is not included in backups.</p>
   </section>
 
   <section>
