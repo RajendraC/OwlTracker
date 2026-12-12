@@ -489,6 +489,7 @@ class StoreScreenshots {
 
             // 1.9.52: Investments opened on Home: the money garden, plants where money went in, the owl watering them
             section("money_garden") {
+                // Investments aren't on Home (kept private there), so there may be no jar to open the garden from
                 // Back out of any group or category still open, to the jars
                 repeat(3) {
                     if (compose.onAllNodes(hasTestTag("ring_up")).fetchSemanticsNodes().isNotEmpty()) {
@@ -497,6 +498,7 @@ class StoreScreenshots {
                     }
                 }
                 runCatching { scrollTo(hasTestTag("where_jars"), below = 40f) }
+                if (compose.onAllNodes(hasTestTag("cat_${Cat.INVESTMENTS}")).fetchSemanticsNodes().isEmpty()) return@section
                 runCatching { pickJar(Cat.INVESTMENTS) }
                 runCatching { scrollTo(hasTestTag("cat_${Cat.INVESTMENTS}"), below = 220f) }
                 Thread.sleep(600)
@@ -776,7 +778,8 @@ class StoreScreenshots {
                 Thread.sleep(1200)
                 shot("34_amazon_picker")
                 // A rule made on purpose: all Amazon payments
-                tapText("Groceries")
+                // By tag, so it works in every language
+                tapTag("pick_${com.owl.tracker.core.Cat.GROCERIES}")
                 Thread.sleep(800)
                 shot("34c_one_or_all")
                 // Review and choose: the list, then one payment sent somewhere else; then back to "All"
@@ -791,7 +794,7 @@ class StoreScreenshots {
                     Thread.sleep(800)
                     shot("34f_review_changed")
                 }
-                tapText("Hide list")
+                tapTag("apply_hide")
                 Thread.sleep(600)
                 tapTag("apply_all")
                 Thread.sleep(1200)
@@ -1402,7 +1405,7 @@ class StoreScreenshots {
                 waitForTag("add_date_picker", 10_000)
                 Thread.sleep(800)
                 shot("19c_add_expense_calendar")
-                tapText("Cancel")
+                runCatching { androidx.test.espresso.Espresso.pressBack() }
                 withVm { it.closeSheet() }
             }
             // The subscription (₹99 a year, or ₹999 once): as a subscriber, then (forgetting it) after the trial

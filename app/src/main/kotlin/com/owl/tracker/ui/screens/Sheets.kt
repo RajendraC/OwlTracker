@@ -1345,7 +1345,7 @@ private fun MoveDialog(vm: AppViewModel, tx: com.owl.tracker.data.Txn, target: S
                 } else {
                     Text(tr("Tick the payments from {0} to move. Tap where one goes to send it somewhere else.", tx.merchantName), style = MaterialTheme.typography.bodyMedium)
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.TextButton(onClick = { review = false }) { Text(tr("Hide list")) }
+                        androidx.compose.material3.TextButton(onClick = { review = false }, modifier = Modifier.testTag("apply_hide")) { Text(tr("Hide list")) }
                         Spacer(Modifier.weight(1f))
                         val all = list.isNotEmpty() && chosen.size == list.size
                         androidx.compose.material3.TextButton(
