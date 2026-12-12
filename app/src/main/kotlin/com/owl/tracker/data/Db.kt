@@ -84,6 +84,7 @@ class Db(
             if (oldVersion < 10) Schema.upgradeTo10(db)
             if (oldVersion < 11) Schema.upgradeTo11(db)
             if (oldVersion < 12) Schema.upgradeTo12(db)
+            if (oldVersion < 13) Schema.upgradeTo13(db)
         }
     }
 }
@@ -96,7 +97,7 @@ object Schema {
      * 7: Sports & Fitness in Health instead of Fun & Travel. 8: more Kids categories (Baby Essentials and the rest).
      * 9: Metro. 10: Cabs & Bike Taxis.
      */
-    const val VERSION = 12
+    const val VERSION = 13
     const val OVERALL = "__overall__"
     /** 2.3: the month's invest goal, kept apart from the spending budget (an amount the person sets; private on Home). */
     const val INVEST_GOAL = "__invest__"
@@ -133,7 +134,8 @@ object Schema {
             note TEXT,
             kind TEXT NOT NULL DEFAULT 'NORMAL',
             sms_body TEXT,
-            parts TEXT)""",
+            parts TEXT,
+            fx TEXT)""",
         "CREATE UNIQUE INDEX idx_tx_sms ON transactions(sms_id) WHERE sms_id IS NOT NULL",
         "CREATE INDEX idx_tx_time ON transactions(occurred_at)",
         "CREATE INDEX idx_tx_merchant ON transactions(merchant_key)",
@@ -330,6 +332,17 @@ object Schema {
     /** Version 10 to 11 (2.10): Tolls & FASTag, in Getting around (hidden if that is). */
     fun upgradeTo11(db: SupportSQLiteDatabase) {
         addBuiltIns(db, Cat.TRANSPORT, listOf(Cat.TOLLS))
+    }
+
+    /** Version 12 to 13 (2.18): payments in another currency (transactions.fx: the currency and its amount). */
+    fun upgradeTo13(db: SupportSQLiteDatabase) {
+        val has = db.query("PRAGMA table_info(transactions)").use { c ->
+            val name = c.getColumnIndex("name")
+            var found = false
+            while (c.moveToNext()) if (c.getString(name) == "fx") found = true
+            found
+        }
+        if (!has) db.execSQL("ALTER TABLE transactions ADD COLUMN fx TEXT")
     }
 
     /** Version 11 to 12 (2.11): To get back, a category of its own that never counts as spending or income. */

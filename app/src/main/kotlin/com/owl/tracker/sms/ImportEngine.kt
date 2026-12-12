@@ -82,8 +82,9 @@ class ImportEngine(
         }
         val candidates = ArrayList<Candidate>()
         val skipped = ArrayList<Skipped>()
+        val rates = repo.settings().rates
         for (m in messages) {
-            when (val r = SmsParser.parse(m)) {
+            when (val r = SmsParser.parse(m, rates)) {
                 is ParseResult.Accepted -> candidates += toCandidate(r.tx)
                 is ParseResult.Rejected -> skipped += Skipped(
                     sender = if (r.reason == RejectReason.PERSONAL_SENDER) null else m.address,
@@ -189,6 +190,7 @@ class ImportEngine(
             onProgress((i + 1).toFloat() / chunks.size)
         }
         if (chunks.isEmpty()) onProgress(1f)
+        saved -= runCatching { foldFees(from) }.getOrDefault(0)
 
         val latest = chosen.maxOfOrNull { it.tx.timestamp } ?: 0L
         repo.updateSettings { s ->
@@ -235,7 +237,7 @@ class ImportEngine(
         val messages = sms.read(if (catchUp) rangeFrom else since)
         val known = repo.existingSmsIds()
         val fresh = messages.filter { it.id !in known }
-            .mapNotNull { (SmsParser.parse(it) as? ParseResult.Accepted)?.tx }
+            .mapNotNull { (SmsParser.parse(it, s.rates) as? ParseResult.Accepted)?.tx }
             .filter { it.timestamp >= since || it.format > s.parserVersion }
             .filter { s.filters.accepts(it) }
             .map { toCandidate(it) }
@@ -267,6 +269,7 @@ class ImportEngine(
                 val id = repo.addManual(r)
                 if (id > 0) { added++; repo.markDouble(id, earlier) }
             }
+            added -= runCatching { foldFees(oldest) }.getOrDefault(0)
         }
         // AutoPay news (1.9.42): set up, coming debits, cancelled. The first time, over the whole import period.
         runCatching {
@@ -534,7 +537,35 @@ class ImportEngine(
             smsBody = t.body,
             // 2.10: a toll out of the FASTag balance was already counted when the FASTag was recharged: a trip, not spending
             excluded = t.fromFastagBalance,
+            fx = t.foreign,
         )
+    }
+
+    /**
+     * 2.18: a bank's separate SMS for the fee on a foreign payment ("forex markup fee of Rs 62.50") is added to that
+     * payment: the one in another currency on the same card or account, up to a week before. The fee's own payment is
+     * removed and its SMS remembered as handled, so it is never counted twice. Returns how many were folded in.
+     */
+    suspend fun foldFees(fromMs: Long): Int {
+        val since = fromMs - com.owl.tracker.core.Fx.FEE_DAYS * 86_400_000L
+        val foreign = repo.foreignSince(since)
+        if (foreign.isEmpty()) return 0
+        var folded = 0
+        val fees = repo.smsTransactionsSince(fromMs).filter {
+            it.source == Source.SMS && it.fx == null && it.direction == Direction.DEBIT && com.owl.tracker.core.Fx.isFee(it.smsBody ?: "")
+        }
+        for (f in fees) {
+            val target = foreign.filter {
+                it.direction == Direction.DEBIT && it.accountLabel == f.accountLabel &&
+                    it.occurredAt <= f.occurredAt && f.occurredAt - it.occurredAt <= com.owl.tracker.core.Fx.FEE_DAYS * 86_400_000L &&
+                    f.amountPaise * 5 <= it.amountPaise
+            }.maxByOrNull { it.occurredAt } ?: continue
+            if (repo.addForeignFee(target.id, f.amountPaise, f.smsId)) {
+                repo.deleteTransaction(f.id)
+                folded++
+            }
+        }
+        return folded
     }
 
     /**

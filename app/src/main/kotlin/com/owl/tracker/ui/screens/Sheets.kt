@@ -105,6 +105,7 @@ fun SheetHost(vm: AppViewModel) {
                 is Sheet.QuickCheck -> QuickCheckSheet(vm, current.txId)
                 is Sheet.SharedBill -> SharedBillSheet(vm, current.txId)
                 is Sheet.PayNotifs -> PayNotifsSheet(vm)
+                Sheet.FxRates -> FxRatesSheet(vm)
                 is Sheet.GoalEdit -> GoalEditSheet(vm, current.id)
                 is Sheet.PlannedEdit -> PlannedEditSheet(vm, current.id, current.bill)
                 is Sheet.GoalAdd -> GoalAddSheet(vm, current.id, current.suggest)
@@ -167,7 +168,7 @@ private fun TxnDetailSheet(vm: AppViewModel, id: Long) {
     }
     Column {
         com.owl.tracker.ui.components.FitText(
-            (if (credit) "+" else "−") + Money.formatInr(tx.amountPaise, showPaise = tx.amountPaise % 100 != 0L),
+            (if (credit) "+" else "−") + (if (tx.fx?.confirmed == false) "≈ " else "") + Money.formatInr(tx.amountPaise, showPaise = tx.amountPaise % 100 != 0L),
             style = MaterialTheme.typography.headlineLarge, minScale = 0.6f,
             color = if (credit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("detail_amount"),
@@ -236,7 +237,10 @@ private fun TxnDetailSheet(vm: AppViewModel, id: Long) {
         }
     }
 
-    if (tx.needsReview) {
+    // 2.18: paid in another currency: its ₹ amount, asked for once
+    if (tx.fx != null) ForeignCard(vm, tx)
+
+    if (tx.needsReview && tx.fx?.confirmed != false) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.warnBg).padding(14.dp)) {
             Text(tr("We weren't sure about this one"), style = MaterialTheme.typography.titleSmall, color = sc.warnFg)
             Text(tr("The message didn't fully match a known format. Check the details and category, then confirm."), style = MaterialTheme.typography.bodySmall, color = sc.warnFg)

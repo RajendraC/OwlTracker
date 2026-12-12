@@ -550,7 +550,29 @@ fun HomeScreen(vm: AppViewModel) {
                             tiles = true,
                             sideBySide = true,
                             // 2.18 (the user's pick, 12 Dec): the whole month as jars with the owl, and a card a category
-                            jars = if (!wholeMonth) null else {
+                            jars = if (!wholeMonth) {
+                                // 2.18 (the user, 12 Dec): a week or a picked day as jars too, not coin stacks
+                                val dayScope = picked != null
+                                val start = picked ?: week?.start
+                                if (start == null) null else {
+                                    {
+                                        val scope = if (dayScope) com.owl.tracker.ui.JarScope.DAY else com.owl.tracker.ui.JarScope.WEEK
+                                        val day = when {
+                                            dayScope -> 1
+                                            week?.isCurrent == true -> (java.time.temporal.ChronoUnit.DAYS.between(start, today).toInt() + 1).coerceIn(1, 7)
+                                            else -> 7
+                                        }
+                                        val shares = if (dayScope) vm.dayShares(start).second else week?.categoryShares.orEmpty()
+                                        ScopeWhereJars(
+                                            vm, scope, start, day, scopeCategories, scopeChildren, spending, shares, budgetMap, tree, catMap, ringKey,
+                                            onOpen = { id ->
+                                                if (scopeChildren.containsKey(id)) openGroup = id else openCat = id
+                                                openMerchant = null
+                                            },
+                                        )
+                                    }
+                                }
+                            } else {
                                 {
                                     val cards = remember(scopeCategories, spending, txns, budgetOf, hist, dash, catMap) {
                                         val start = dash.period.start
@@ -1629,7 +1651,7 @@ fun TxnRow(vm: AppViewModel, t: Txn, category: Category?, showDay: Boolean) {
                 else -> category?.name ?: tr("Others")
             }
             Text(
-                "$what · $whenText" + when {
+                "$what · $whenText" + (t.fx?.let { " · " + it.label } ?: "") + when {
                     t.excluded -> tr(" · not counted")
                     credit -> tr(" · money in")
                     else -> ""
@@ -1639,7 +1661,7 @@ fun TxnRow(vm: AppViewModel, t: Txn, category: Category?, showDay: Boolean) {
             )
         }
         Text(
-            (if (credit) "+" else "−") + Money.formatInr(t.amountPaise),
+            (if (credit) "+" else "−") + (if (t.fx?.confirmed == false) "≈" else "") + Money.formatInr(t.amountPaise),
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = com.owl.tracker.ui.theme.LocalDisplayFont.current, fontWeight = FontWeight.Bold),
             color = when {
                 credit -> MaterialTheme.colorScheme.primary
@@ -1932,4 +1954,38 @@ private fun ringMoods(dash: com.owl.tracker.ui.Dashboard, budgetOf: Map<String, 
         com.owl.tracker.ui.components.OwlSay(com.owl.tracker.ui.components.OwlMood.of(dash.spent, dash.overall.takeIf { it > 0 }), month, monthLine), cats, use,
         spent = dash.spent, budget = dash.overall.coerceAtLeast(0),
     )
+}
+
+/** 2.18: "Where it went" for a week or a picked day, as jars and cards (see [com.owl.tracker.ui.ScopeJars]). */
+@Composable
+private fun ScopeWhereJars(
+    vm: AppViewModel,
+    scope: com.owl.tracker.ui.JarScope,
+    start: LocalDate,
+    day: Int,
+    categories: List<com.owl.tracker.ui.CategorySpend>,
+    children: Map<String, List<com.owl.tracker.ui.CategorySpend>>,
+    spending: List<Txn>,
+    shares: Map<String, Long>,
+    monthBudgets: Map<String, Long>,
+    tree: com.owl.tracker.data.CategoryTree,
+    catMap: Map<String, Category>,
+    sweepKey: Any?,
+    onOpen: (String) -> Unit,
+) {
+    val end = start.plusDays(if (scope == com.owl.tracker.ui.JarScope.WEEK) 7 else 1)
+    val flow = remember(start, end) { vm.windowTxns(start.minusDays(com.owl.tracker.ui.ScopeJars.LOOK_BACK_DAYS), end) }
+    val window by flow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val windowSpend = remember(window, catMap) { window.flatMap { it.portions() }.filter { vm.counts(it, catMap) && !vm.investing(it, catMap) } }
+    val timeFmt = remember { java.time.format.DateTimeFormatter.ofPattern("h:mm a", com.owl.tracker.i18n.I18n.locale) }
+    val narrow = remember { com.owl.tracker.ui.ScopeJars.NARROW_DAY }
+    val cards = remember(scope, start, day, categories, children, spending, windowSpend, shares, monthBudgets, tree) {
+        com.owl.tracker.ui.ScopeJars.cards(
+            scope, start, day, categories, children, spending, windowSpend, shares, monthBudgets, tree,
+            dateOf = { vm.dateOf(it) },
+            timeOf = { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).format(timeFmt) },
+            dayLabel = { it.format(narrow) },
+        )
+    }
+    com.owl.tracker.ui.components.WhereJars(cards, null, catMap, sweepKey, onOpen)
 }

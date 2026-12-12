@@ -411,6 +411,8 @@ object MerchantRegistry {
         m("gaana", "Gaana", "com.gaana", Cat.SUBSCRIPTIONS, "gaana"),
         m("youtubemusic", "YouTube Music", "com.google.android.apps.youtube.music", Cat.SUBSCRIPTIONS, "youtube music", "youtubemusic"),
         m("youtube", "YouTube", "com.google.android.youtube", Cat.SUBSCRIPTIONS, "youtube", "google youtube"),
+        // 2.18: Gemini is billed as Google One AI or Google AI Pro, so it comes before Google One
+        m("gemini", "Gemini", "com.google.android.apps.bard", Cat.SUBSCRIPTIONS, "gemini$", "google ai pro", "google ai ultra", "google one ai", "googleone ai"),
         m("googleone", "Google One", "com.google.android.apps.subscriptions.red", Cat.SUBSCRIPTIONS, "google one", "googleone"),
         // Books and stories (Play Books before Google Play, whose name it starts with)
         m("playbooks", "Google Play Books", "com.google.android.apps.books", Cat.EDUCATION, "google play books", "play books", "playbooks"),
@@ -418,10 +420,17 @@ object MerchantRegistry {
         m("pratilipi", "Pratilipi", "com.pratilipi.mobile.android", Cat.SUBSCRIPTIONS, "pratilipi", "nasadiya"),
         m("googleplay", "Google Play", "com.android.vending", Cat.SUBSCRIPTIONS, "google play", "googleplay", "play store"),
         m("linkedin", "LinkedIn", "com.linkedin.android", Cat.SUBSCRIPTIONS, "linkedin"),
-        m("microsoft", "Microsoft", "com.microsoft.office.officehubrow", Cat.SUBSCRIPTIONS, "microsoft"),
+        // 2.18: AI tools (GitHub Copilot before Microsoft, whose Copilot it would otherwise be)
+        m("githubcopilot", "GitHub Copilot", "com.github.android", Cat.SUBSCRIPTIONS, "github"),
+        m("microsoft", "Microsoft", "com.microsoft.office.officehubrow", Cat.SUBSCRIPTIONS, "microsoft", "copilot"),
         m("chatgpt", "ChatGPT", "com.openai.chatgpt", Cat.SUBSCRIPTIONS, "openai", "chatgpt"),
         m("claude", "Claude", "com.anthropic.claude", Cat.SUBSCRIPTIONS, "anthropic", "claude.ai"),
         m("perplexity", "Perplexity", "ai.perplexity.app.android", Cat.SUBSCRIPTIONS, "perplexity"),
+        m("sarvam", "Sarvam Indus", null, Cat.SUBSCRIPTIONS, "sarvam"),
+        m("grok", "Grok", "ai.x.grok", Cat.SUBSCRIPTIONS, "supergrok", "grok$", "x.ai", "xai corp", "xai llc"),
+        m("cursor", "Cursor", null, Cat.SUBSCRIPTIONS, "cursor$", "anysphere"),
+        m("midjourney", "Midjourney", null, Cat.SUBSCRIPTIONS, "midjourney"),
+        m("elevenlabs", "ElevenLabs", null, Cat.SUBSCRIPTIONS, "elevenlabs", "eleven labs"),
         m("canva", "Canva", "com.canva.editor", Cat.SUBSCRIPTIONS, "canva$"),
         m("adobe", "Adobe", "com.adobe.reader", Cat.SUBSCRIPTIONS, "adobe"),
         m("notion", "Notion", "notion.id", Cat.SUBSCRIPTIONS, "notion.so", "notion labs", "notion$"),

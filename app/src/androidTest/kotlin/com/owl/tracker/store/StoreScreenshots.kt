@@ -616,16 +616,22 @@ class StoreScreenshots {
                 scrollTo(hasTestTag("day_filter"), below = 40f)
                 Thread.sleep(2500)
                 shot("17_home_day")
+                runCatching { scrollTo(hasTestTag("where_jars"), below = 40f); Thread.sleep(1200); shot("17b_home_day_jars") }
+                runCatching { scrollTo(hasTestTag("day_filter"), below = 40f) }
                 tapTag("day_filter_clear")
                 // The screenshots' clock is a Sunday morning: last week is the full one, with yesterday in it
                 withVm { it.showWeek(); it.previousWeek() }
                 runCatching { onAllNodes(hasTestTag("home"))[0].performScrollToIndex(0) }
                 Thread.sleep(1500)
                 shot("18_home_week")
+                runCatching { scrollTo(hasTestTag("where_jars"), below = 40f); Thread.sleep(1500); shot("18b_home_week_jars") }
+                runCatching { onAllNodes(hasTestTag("home"))[0].performScrollToIndex(0) }
+                Thread.sleep(800)
                 tapTag("week_day_$day")
                 scrollTo(hasTestTag("day_filter"), below = 40f)
                 Thread.sleep(2500)
                 shot("19_home_week_day")
+                runCatching { scrollTo(hasTestTag("where_jars"), below = 40f); Thread.sleep(1200); shot("19b_home_week_day_jars") }
                 withVm { it.showMonth() }
             }
 
@@ -710,6 +716,36 @@ class StoreScreenshots {
                 runCatching { compose.onNodeWithTag("search").performTextClearance(); compose.onNodeWithTag("search").performTextInput("FASTag") }
                 Thread.sleep(1500)
                 shot("30v_fastag_recharge")
+                runCatching { compose.onNodeWithTag("search").performTextClearance() }
+                Thread.sleep(600)
+            }
+            // 2.18: a card payment in dollars, its ₹ amount an estimate until the bank's is typed in
+            section("usd") {
+                val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.owl.tracker.OwlTrackerApp
+                val now = System.currentTimeMillis()
+                runBlocking {
+                    val rate = app.container.repo.settings().rates.getValue("USD")
+                    app.container.repo.insertAll(listOf(
+                        com.owl.tracker.data.NewTxn(com.owl.tracker.core.Fx.toPaise(2000, rate), com.owl.tracker.core.Direction.DEBIT, now - 5 * 3_600_000L,
+                            "Claude", "claude", "com.anthropic.claude", null, com.owl.tracker.core.Cat.SUBSCRIPTIONS, "HDFC Bank card ••9012", "HDFC Bank", "VM-HDFCBK-T", null,
+                            com.owl.tracker.data.Source.SMS, -98L, true,
+                            smsBody = "USD 20.00 spent on HDFC Bank Credit Card ending 9012 at ANTHROPIC", fx = com.owl.tracker.core.Foreign("USD", 2000)),
+                    ))
+                }
+                tapTag("tab_activity"); Thread.sleep(1200)
+                runCatching { compose.onNodeWithTag("search").performTextInput("Claud") }
+                Thread.sleep(1500)
+                shot("30w_usd_payment")
+                runCatching { tapText("Claude") }
+                Thread.sleep(1500)
+                shot("30x_usd_question")
+                runCatching { tapTag("fx_enter_rate"); Thread.sleep(500); compose.onNodeWithTag("fx_rate_field").performTextInput("89.10"); Thread.sleep(800) }
+                shot("30y_usd_rate")
+                runCatching { tapTag("fx_save"); Thread.sleep(1200) }
+                shot("30z_usd_keep_rate")
+                runCatching { tapTag("fx_just_this"); Thread.sleep(800) }
+                withVm { it.closeSheet() }
+                Thread.sleep(600)
                 runCatching { compose.onNodeWithTag("search").performTextClearance() }
                 Thread.sleep(600)
             }
@@ -1020,6 +1056,7 @@ class StoreScreenshots {
                 runCatching { tapTag("popular_netflix") }
                 Thread.sleep(600)
                 shot("98d_add_subscription")
+                runCatching { scrollTo(hasTestTag("popular_ai"), below = 200f); Thread.sleep(600); shot("98d2_add_subscription_ai") }
                 withVm { it.closeSheet() }
                 Thread.sleep(600)
                 nav(Screen.TOOLS)
@@ -1318,6 +1355,12 @@ class StoreScreenshots {
                 runCatching { scrollTo(hasText("Reset Owl Tracker", substring = true), below = 300f) }
                 Thread.sleep(500)
                 shot("75b_settings_reset")
+                // 2.18: currency rates
+                runCatching {
+                    scrollTo(hasTestTag("settings_fx"), below = 120f); Thread.sleep(500); shot("75d_settings_currency")
+                    tapTag("settings_fx"); Thread.sleep(1200); shot("75e_currency_rates")
+                    withVm { it.closeSheet() }; Thread.sleep(600)
+                }
                 runCatching { scrollTo(hasTestTag("theme_choice"), below = 20f) }
                 // The opposite of the phone's own mode, then back to following the phone
                 val phoneDark = (app.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES

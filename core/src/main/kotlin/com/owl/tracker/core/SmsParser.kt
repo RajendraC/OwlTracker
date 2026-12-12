@@ -36,9 +36,11 @@ data class ParsedTransaction(
      * money already counted when the FASTag was recharged from the bank, so this one is kept as a toll trip, not spending.
      */
     val fromFastagBalance: Boolean = false,
+    /** 2.18: paid in another currency; [amountPaise] is then its ₹ amount at the rate in use, unless the SMS gave one. */
+    val foreign: Foreign? = null,
 ) {
-    /** Low-confidence parses wait in Needs review instead of going straight to the dashboard. */
-    val needsReview: Boolean get() = confidence < 0.75
+    /** Low-confidence parses wait in Needs review, and so does a foreign amount whose ₹ amount is only an estimate. */
+    val needsReview: Boolean get() = confidence < 0.75 || (foreign != null && !foreign.confirmed)
 }
 
 sealed class ParseResult {
@@ -58,8 +60,11 @@ object SmsParser {
      * 2: card and UPI-on-card alerts with no verb ("Txn Rs.841.00 On HDFC Bank Card 9110 At …").
      * 3: payment reminders whose only verb is in "Ignore if paid" ("Rs.12923 EMI … is due on 07-Nov-26 … Ignore if
      *    paid.") are skipped; ones stored by older versions are removed once (ImportEngine.dropReminders).
+     * 4 (2.18): payments in another currency ("USD 20.00 spent on card XX1234 at ANTHROPIC"), which had no ₹ amount.
      */
-    const val VERSION = 3
+    const val VERSION = 4
+    /** Card-use alerts may name any currency the app knows. */
+    private const val CUR = """(?:rs[.:]?|inr:?|₹|usd|eur|gbp|aed|sar|qar|sgd|aud|cad|jpy|us\$|\$|€|£)"""
 
     private const val NUM = """([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
     private val CURRENCY_AMOUNT = Regex("""(?i)(?:rs[.:]?|inr:?|₹)\s*$NUM""")
@@ -94,10 +99,10 @@ object SmsParser {
     // "Your IndusInd Bank Credit Card ending 4321 has been used for INR 2,000.00 at…",
     // "Transaction of Rs.500 done on your card…". Read as money out, and only when no other verb is there.
     private val CARD_USE = listOf(
-        Regex("""(?i)^\s*(?:txn|transaction)\s*(?:of|amt|amount)?\s*[:\-]?\s*(?:rs[.:]?|inr:?|₹)\s*[0-9]"""),
-        Regex("""(?is)\bthank\s+you\s+for\s+using\b.{0,60}?\bcard\b.{0,40}?\bfor\s+(?:rs[.:]?|inr:?|₹)\s*[0-9]"""),
+        Regex("""(?i)^\s*(?:txn|transaction)\s*(?:of|amt|amount)?\s*[:\-]?\s*$CUR\s*[0-9]"""),
+        Regex("""(?is)\bthank\s+you\s+for\s+using\b.{0,60}?\bcard\b.{0,40}?\bfor\s+$CUR\s*[0-9]"""),
         Regex("""(?is)\bcard\b.{0,40}?\b(?:has\s+been|was|is)\s+used\s+for\b"""),
-        Regex("""(?i)\b(?:txn|transaction)\s+of\s+(?:rs[.:]?|inr:?|₹)\s*$NUM\s+(?:has\s+been\s+|was\s+|is\s+)?(?:done|made|successful|completed)\b"""),
+        Regex("""(?i)\b(?:txn|transaction)\s+of\s+$CUR\s*$NUM\s+(?:has\s+been\s+|was\s+|is\s+)?(?:done|made|successful|completed)\b"""),
     )
     private val CARD_OR_UPI = Regex("""(?i)\b(card|upi)\b""")
     private val NOT_YET = Regex("""(?i)\b(pending|on\s+hold|initiated|awaiting|approve|authori[sz]ation\s+(?:request|required)|to\s+authori[sz]e)\b""")
@@ -132,7 +137,8 @@ object SmsParser {
     fun tollPlaza(body: String): String? = TOLL_AT.find(body)?.groupValues?.get(1)
         ?.replace(Regex("""\s*\([^)]*\)"""), "")?.trim()?.takeIf { it.length >= 2 }
 
-    fun parse(sms: SmsMessage): ParseResult {
+    /** [rates]: rupees per unit (in paise) for an amount in another currency: the user's, over the built-in ones. */
+    fun parse(sms: SmsMessage, rates: Map<String, Long> = Fx.DEFAULT_RATES): ParseResult {
         val header = SenderParser.parse(sms.address) ?: return reject(RejectReason.PERSONAL_SENDER)
         when (header.type) {
             HeaderType.PROMOTIONAL -> return reject(RejectReason.PROMOTIONAL)
@@ -161,7 +167,17 @@ object SmsParser {
         if (FAILED.containsMatchIn(body) && !REFUND_WORDS.containsMatchIn(body)) return reject(RejectReason.FAILED)
         if (reminder) return reject(RejectReason.FUTURE_OR_REMINDER)
 
-        val amount = findAmount(body) ?: return reject(RejectReason.NO_AMOUNT)
+        // 2.18: in another currency, the ₹ amount is the bank's when the SMS gives one, else an estimate at the rate in use
+        val inr = findAmount(body)
+        val fx = Fx.find(body)?.let { (code, cents) -> rates[code]?.let { r -> Triple(code, cents, r) } }
+        val foreign = when {
+            fx == null -> null
+            inr == null -> Foreign(fx.first, fx.second)
+            // Both named: only when the ₹ amount is plausibly that foreign amount (a third to three times the rate)
+            inr * 3 >= Fx.toPaise(fx.second, fx.third) && inr <= Fx.toPaise(fx.second, fx.third) * 3 -> Foreign(fx.first, fx.second, confirmed = true)
+            else -> null
+        }
+        val amount = inr ?: fx?.let { Fx.toPaise(it.second, it.third) }?.takeIf { it > 0 } ?: return reject(RejectReason.NO_AMOUNT)
         if (!hasVerb && !cardUse) {
             return reject(if (PROMO.containsMatchIn(body)) RejectReason.PROMOTIONAL else RejectReason.NOT_A_TRANSACTION)
         }
@@ -223,8 +239,9 @@ object SmsParser {
                 kind = kind,
                 confidence = confidence.coerceIn(0.0, 1.0),
                 body = body,
-                format = if (cardUse) 2 else 1,
+                format = if (inr == null && foreign != null) 4 else if (cardUse) 2 else 1,
                 fromFastagBalance = direction == Direction.DEBIT && isFastagToll(body),
+                foreign = foreign,
             )
         )
     }

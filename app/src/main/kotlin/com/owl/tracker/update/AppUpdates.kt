@@ -242,6 +242,9 @@ object WhatsNew {
     private val NOTES: Map<String, List<Item>> = mapOf(
         "2.18" to listOf(
             Item(tr("Where it went, as jars and cards"), tr("Each category is now a jar that fills as you spend, with a dotted line for how far through the month you are and an arrow for its trend. The owl sits on the jar you pick, tells you what's happening, and hops across when you pick another. Below, swipe through a card a category: its last 6 months, how the month built up against its budget, and its biggest payees. Tap a card to open the category.")),
+            Item(tr("Jars for a week or a day too"), tr("Pick Week, or a day on the calendar, and the same jars show that week or day. Each fills against its share of the month's budget, and rent, EMIs and other monthly bills against their whole month. A week's card shows its 7 days; a day's card shows its payments.")),
+            Item(tr("Payments in dollars and other currencies"), tr("A card payment in USD, EUR, AED or another currency is now read and added at a rate built into the app. The owl asks once what your bank charged: type the ₹ amount or the rate, or say it looks right. Change the rates in Settings → Currency rates.")),
+            Item(tr("AI tools in Subscriptions"), tr("ChatGPT, Claude, Gemini, Perplexity, Sarvam Indus, Copilot, Grok and more are now one tap away, and recognised in your payments. Free for now with a phone plan or an offer? Add the date, and the owl reminds you a week before it ends.")),
         ),
         "2.17" to listOf(
             Item(tr("Easier to read in dark mode"), tr("The owl's morning question now has buttons you can read in dark mode. The privacy policy also explains payment app notifications and household updates in full.")),

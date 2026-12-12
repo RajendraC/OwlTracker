@@ -21,6 +21,25 @@ class MerchantLogosTest {
         assertEquals("eatsure", key("REBEL FOODS PVT LTD"))
     }
 
+    /** 2.18: AI tools, as their card and UPI payments name them. */
+    @Test fun recognisesAiTools() {
+        assertEquals("claude", key("ANTHROPIC"))
+        assertEquals("claude", key("CLAUDE.AI SUBSCRIPTION"))
+        assertEquals("chatgpt", key("OPENAI *CHATGPT SUBSCR"))
+        assertEquals("gemini", key("GOOGLE ONE AI PREMIUM"))
+        assertEquals("gemini", key("GOOGLE AI PRO"))
+        assertEquals("googleone", key("GOOGLE ONE"))
+        assertEquals("perplexity", key("PERPLEXITY AI"))
+        assertEquals("sarvam", key("SARVAM AI PVT LTD"))
+        assertEquals("grok", key("X.AI LLC"))
+        assertEquals("grok", key("SUPERGROK"))
+        assertEquals("githubcopilot", key("GITHUB INC"))
+        assertEquals("microsoft", key("MICROSOFT COPILOT PRO"))
+        assertEquals("cursor", key("CURSOR"))
+        assertEquals("cursor", key("ANYSPHERE INC"))
+        assertEquals("midjourney", key("MIDJOURNEY INC"))
+    }
+
     @Test fun similarNamesStayApart() {
         assertEquals("googleplay", key("GOOGLE PLAY"))
         assertEquals("gpay", key("GOOGLE PAY"))

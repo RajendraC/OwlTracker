@@ -600,12 +600,16 @@ fun PlannedEditSheet(vm: AppViewModel, id: String?, bill: Boolean) {
     }
     if (!isBill && id == null) {
         Text(tr("Popular · tap to fill in"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Planned.POPULAR.forEach { s ->
-                val c = catMap[s.categoryId]
-                pill(s.name, name == s.name, "popular_${s.name.filter { it.isLetterOrDigit() }.lowercase()}", {
-                    name = s.name; match = s.match; every = s.every.key; cat = s.categoryId
-                }) { CategoryBadge(c?.icon ?: s.categoryId, Color(c?.color ?: 0xFF7F8682), 28.dp) }
+        // 2.18: the usual ones, then AI tools under a heading of their own
+        Planned.POPULAR.partition { !it.ai }.toList().forEachIndexed { part, list ->
+            if (part == 1) Text(tr("AI tools"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("popular_ai"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                list.forEach { s ->
+                    val c = catMap[s.categoryId]
+                    pill(s.name, name == s.name, "popular_${s.name.filter { it.isLetterOrDigit() }.lowercase()}", {
+                        name = s.name; match = s.match; every = s.every.key; cat = s.categoryId
+                    }) { CategoryBadge(c?.icon ?: s.categoryId, Color(c?.color ?: 0xFF7F8682), 28.dp) }
+                }
             }
         }
     }
@@ -655,8 +659,9 @@ fun PlannedEditSheet(vm: AppViewModel, id: String?, bill: Boolean) {
         }
     }
     if (!isBill) {
-        toggle(tr("On a free trial"), if (trial) tr("Ends {0}. Tap the date to change it.", LocalDate.parse(trialEnds).format(dayFmt)) else tr("The owl reminds you before it ends"), trial, "planned_trial") { trial = it }
-        if (trial) TextButton(onClick = { picking = "trial" }, modifier = Modifier.testTag("planned_trial_date")) { Text(tr("Trial ends {0}", LocalDate.parse(trialEnds).format(dayFmt))) }
+        // 2.18: a free trial, or free for now with a phone plan or an offer (an AI tool with Jio or Airtel, say)
+        toggle(tr("Free for now"), if (trial) tr("Free until {0}. Tap the date to change it.", LocalDate.parse(trialEnds).format(dayFmt)) else tr("A trial or an offer: the owl reminds you a week before it ends, and again just before"), trial, "planned_trial") { trial = it }
+        if (trial) TextButton(onClick = { picking = "trial" }, modifier = Modifier.testTag("planned_trial_date")) { Text(tr("Free until {0}", LocalDate.parse(trialEnds).format(dayFmt))) }
     }
     val e = Every.of(every)
     toggle(tr("Remind me before it's due"), if (e == Every.MONTH) tr("2 days before, with the amount") else tr("10 days before, and 2 days before"), remind, "planned_remind") { remind = it }

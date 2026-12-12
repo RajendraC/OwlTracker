@@ -115,6 +115,8 @@ data class Txn(
     val parts: List<TxnPart> = emptyList(),
     /** One part of a split payment, made by [portions]: same id, the part's category and amount. */
     val isPortion: Boolean = false,
+    /** 2.18: paid in another currency; [amountPaise] is its ₹ amount (an estimate until confirmed). */
+    val fx: com.owl.tracker.core.Foreign? = null,
 ) {
     val isMoneyIn: Boolean get() = direction == Direction.CREDIT
 
@@ -163,6 +165,7 @@ data class NewTxn(
     val smsBody: String? = null,
     val excluded: Boolean = false,
     val parts: List<TxnPart> = emptyList(),
+    val fx: com.owl.tracker.core.Foreign? = null,
 )
 
 /** One part of a payment split across categories. */
@@ -276,7 +279,12 @@ data class AppSettings(
     val possibleDoubles: String = "",
     /** 2.15: 1 once payments read from notifications before 2.15 were looked at again. */
     val notifFix: Int = 0,
+    /** 2.18: the user's own rates (code to paise per unit), over the built-in ones (`Fx.DEFAULT_RATES`). Not in backups: set again in a tap. */
+    val fxRates: Map<String, Long> = emptyMap(),
 ) {
+    /** The rates payments in another currency are converted at. */
+    val rates: Map<String, Long> get() = com.owl.tracker.core.Fx.rates(fxRates)
+
     fun toMap(): Map<String, String> = mapOf(
         "onboarded" to onboarded.toString(),
         "sms_enabled" to smsEnabled.toString(),
@@ -309,6 +317,7 @@ data class AppSettings(
         "account_for" to org.json.JSONObject(accountFor as Map<*, *>).toString(),
         "possible_doubles" to possibleDoubles,
         "notif_fix" to notifFix.toString(),
+        "fx_rates" to org.json.JSONObject(fxRates as Map<*, *>).toString(),
     )
 
     companion object {
@@ -348,6 +357,9 @@ data class AppSettings(
             kids = m["kids"] != "off",
             possibleDoubles = m["possible_doubles"] ?: "",
             notifFix = m["notif_fix"]?.toIntOrNull() ?: 0,
+            fxRates = m["fx_rates"]?.let { raw ->
+                runCatching { org.json.JSONObject(raw).let { o -> o.keys().asSequence().associateWith { k -> o.getLong(k) } } }.getOrNull()
+            } ?: emptyMap(),
         )
 
         fun filtersToJson(f: ImportFilters): String = JSONObject()

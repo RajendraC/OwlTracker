@@ -269,7 +269,9 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
 
     suspend fun existingSmsIds(): Set<Long> = read { d ->
         d.query("SELECT sms_id FROM transactions WHERE sms_id IS NOT NULL").use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } } +
-            d.query("SELECT sms_id FROM deleted_sms").use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
+            d.query("SELECT sms_id FROM deleted_sms").use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } } +
+            // 2.18: a fee SMS added to a foreign payment is that payment's, not one to add again
+            d.query("SELECT fx FROM transactions WHERE fx IS NOT NULL").use { c -> buildSet { while (c.moveToNext()) com.owl.tracker.core.Foreign.decode(c.getString(0))?.feeSms?.let { add(it) } } }
     }
 
     suspend fun deletedSmsIds(): Set<Long> = read { d ->
@@ -564,6 +566,53 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
 
     suspend fun setExcluded(txId: Long, excluded: Boolean) = write { d ->
         d.update("transactions", CONFLICT_REPLACE, contentValuesOf("excluded" to if (excluded) 1 else 0), "id = ?", arrayOf<Any?>(txId))
+    }
+
+    /** 2.18: the payments in another currency since [fromMs], newest first. */
+    suspend fun foreignSince(fromMs: Long): List<Txn> = read { d ->
+        d.query("SELECT $TX_COLS FROM transactions WHERE fx IS NOT NULL AND occurred_at >= ? ORDER BY occurred_at DESC", arrayOf<Any?>(fromMs)).use { c -> c.toTxns() }
+    }
+
+    /**
+     * 2.18: a payment in another currency gets its ₹ amount: the bank's (typed by the user, or worked out from a rate they
+     * typed) when [confirmed], else a new estimate. Any fee SMS added to it stays added. A split keeps its shares.
+     */
+    suspend fun setForeignAmount(txId: Long, paise: Long, confirmed: Boolean): Boolean = write { d ->
+        val t = d.query("SELECT $TX_COLS FROM transactions WHERE id = ?", arrayOf<Any?>(txId)).use { c -> c.toTxns().firstOrNull() } ?: return@write false
+        val fx = t.fx ?: return@write false
+        if (paise <= 0) return@write false
+        val total = paise + fx.feePaise
+        val v = contentValuesOf("amount_paise" to total, "fx" to fx.copy(confirmed = confirmed || fx.confirmed).encode())
+        if (confirmed) v.put("needs_review", 0)
+        if (t.parts.size >= 2 && t.amountPaise > 0) {
+            val scaled = t.parts.map { it.copy(paise = it.paise * total / t.amountPaise) }.toMutableList()
+            val rest = total - scaled.sumOf { it.paise }
+            scaled[scaled.lastIndex] = scaled.last().copy(paise = scaled.last().paise + rest)
+            v.put("parts", Parts.encode(scaled))
+        }
+        d.update("transactions", CONFLICT_REPLACE, v, "id = ?", arrayOf<Any?>(txId)) > 0
+    }
+
+    /** 2.18: the estimates (not yet confirmed) worked out again at [rates]. Returns how many changed. */
+    suspend fun repriceForeign(rates: Map<String, Long>): Int {
+        var n = 0
+        for (t in foreignSince(0)) {
+            val fx = t.fx ?: continue
+            if (fx.confirmed) continue
+            val rate = rates[fx.code] ?: continue
+            val paise = com.owl.tracker.core.Fx.toPaise(fx.cents, rate)
+            if (paise + fx.feePaise != t.amountPaise && setForeignAmount(t.id, paise, false)) n++
+        }
+        return n
+    }
+
+    /** 2.18: a bank's fee SMS for a foreign payment, added to it. The SMS is remembered, so it is never added again. */
+    suspend fun addForeignFee(txId: Long, feePaise: Long, smsId: Long?): Boolean = write { d ->
+        val t = d.query("SELECT $TX_COLS FROM transactions WHERE id = ?", arrayOf<Any?>(txId)).use { c -> c.toTxns().firstOrNull() } ?: return@write false
+        val fx = t.fx ?: return@write false
+        if (fx.feeSms != null && fx.feeSms == smsId) return@write false
+        val v = contentValuesOf("amount_paise" to t.amountPaise + feePaise, "fx" to fx.copy(feePaise = fx.feePaise + feePaise, feeSms = smsId ?: fx.feeSms).encode(), "parts" to null)
+        d.update("transactions", CONFLICT_REPLACE, v, "id = ?", arrayOf<Any?>(txId)) > 0
     }
 
     suspend fun confirmReview(txId: Long) = write { d ->
@@ -940,7 +989,7 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
         const val MAX_NAME = 60
 
         private const val TX_COLS = "id, amount_paise, direction, occurred_at, merchant_name, merchant_key, merchant_package, vpa, category_id, " +
-            "account_label, sender_group, sender, ref_no, source, sms_id, needs_review, excluded, note, kind, sms_body, parts"
+            "account_label, sender_group, sender, ref_no, source, sms_id, needs_review, excluded, note, kind, sms_body, parts, fx"
 
         private fun Cursor.str(i: Int): String? = if (isNull(i)) null else getString(i)
 
@@ -956,6 +1005,7 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
                     smsId = if (isNull(14)) null else getLong(14), needsReview = getInt(15) == 1, excluded = getInt(16) == 1,
                     note = str(17), kind = runCatching { TxKind.valueOf(getString(18)) }.getOrDefault(TxKind.NORMAL), smsBody = str(19),
                     parts = Parts.decode(str(20)),
+                    fx = com.owl.tracker.core.Foreign.decode(str(21)),
                 )
             )
         }
@@ -966,12 +1016,12 @@ class Repository(private val db: Db, private val clock: Clock, private val bankA
             "vpa" to vpa, "category_id" to categoryId, "account_label" to accountLabel, "sender_group" to senderGroup,
             "sender" to sender, "ref_no" to refNo, "source" to source.name, "sms_id" to smsId,
             "needs_review" to if (needsReview) 1 else 0, "excluded" to if (excluded) 1 else 0, "note" to note,
-            "kind" to kind.name, "sms_body" to smsBody, "parts" to Parts.encode(parts),
+            "kind" to kind.name, "sms_body" to smsBody, "parts" to Parts.encode(parts), "fx" to fx?.encode(),
         )
 
         fun Txn.toNew() = NewTxn(
             amountPaise, direction, occurredAt, merchantName, merchantKey, merchantPackage, vpa, categoryId, accountLabel,
-            senderGroup, sender, refNo, source, smsId, needsReview, note, kind, smsBody, excluded, parts,
+            senderGroup, sender, refNo, source, smsId, needsReview, note, kind, smsBody, excluded, parts, fx,
         )
     }
 }

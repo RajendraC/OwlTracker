@@ -246,6 +246,9 @@ object Nudges {
                 val tn = java.time.temporal.ChronoUnit.DAYS.between(today, t).toInt()
                 if (tn in 0..2) add(Nudge(ALERTS, "trial_${p.id}_$t", tr("{0}: free trial ends {1}", p.name, whenText(t)),
                     if (p.paise > 0) tr("After that it's {0}, {1}. Keep it, or cancel before then.", amount, every) else tr("Keep it, or cancel before then."), OPEN_SUBS))
+                // 2.18: a week before too, for a free plan that came with a phone plan or an offer
+                if (tn == 7) add(Nudge(ALERTS, "trialweek_${p.id}_$t", tr("{0} stops being free in a week", p.name),
+                    if (p.paise > 0) tr("From {0} it's {1}, {2}. Keep it, or cancel before then.", t.format(dayFmt), amount, every) else tr("Keep it, or cancel before then."), OPEN_SUBS))
             }
             if (!p.counted || p.trialEnds?.isAfter(today) == true) return@forEach
             if (p.remind && !p.monthly && n in 8..10) {

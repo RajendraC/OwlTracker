@@ -47,8 +47,11 @@ data class PlannedPay(
 /** One payment seen, to match against what the user added. */
 data class PaidSeen(val key: String, val name: String, val date: LocalDate, val paise: Long)
 
-/** A popular service to fill the form in with one tap: its name, the merchant key payments come under, its category. */
-data class PopularService(val name: String, val match: String, val categoryId: String, val every: Every = Every.MONTH)
+/**
+ * A popular service to fill the form in with one tap: its name, the merchant key payments come under, its category.
+ * [ai]: 2.18, listed under "AI tools".
+ */
+data class PopularService(val name: String, val match: String, val categoryId: String, val every: Every = Every.MONTH, val ai: Boolean = false)
 
 object Planned {
     /** A payment this many days before the due date (or any day after it) counts as that renewal paid. */
@@ -69,6 +72,19 @@ object Planned {
         PopularService("cult.fit", "cultfit", Cat.SPORTS),
         PopularService("Gym", "", Cat.SPORTS),
         PopularService("LinkedIn Premium", "linkedin", Cat.SUBSCRIPTIONS),
+        // 2.18 (the user, 12 Dec): AI tools
+        PopularService("ChatGPT", "chatgpt", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Claude", "claude", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Gemini", "gemini", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Perplexity", "perplexity", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Sarvam Indus", "sarvam", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Microsoft Copilot", "microsoft", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Grok", "grok", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("GitHub Copilot", "githubcopilot", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Cursor", "cursor", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Midjourney", "midjourney", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Canva", "canva", Cat.SUBSCRIPTIONS, ai = true),
+        PopularService("Notion", "notion", Cat.SUBSCRIPTIONS, ai = true),
     )
 
     fun advance(d: LocalDate, every: Every): LocalDate = d.plusMonths(every.months.toLong())

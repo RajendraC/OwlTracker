@@ -119,6 +119,8 @@ sealed interface Sheet {
     data object HouseSetup : Sheet
     /** 2.14: reading payment app notifications, for payments banks no longer text about. */
     data object PayNotifs : Sheet
+    /** 2.18: rates for payments in another currency (built-in, or the user's own). */
+    data object FxRates : Sheet
     data class Split(val txId: Long) : Sheet
     data class Rename(val txId: Long) : Sheet
     data class MerchantIcon(val txId: Long) : Sheet
@@ -1144,6 +1146,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun txnFlow(id: Long): Flow<Txn?> = repo.observeTransaction(id)
+
+    /** 2.18: every payment from [from] to [to] (exclusive), for a week's or a day's jars and what a usual one is. */
+    fun windowTxns(from: LocalDate, to: LocalDate): Flow<List<Txn>> =
+        repo.observeTransactions(startMs(from), startMs(to)).catch { emit(emptyList()) }
 
     // Activity tab
     val query = MutableStateFlow("")
@@ -2321,6 +2327,42 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         if (!editable()) return@launch
         repo.keepBoth(txId)
         say(tr("Kept both"))
+    }
+
+    /** 2.18: the ₹ amount the bank charged for a payment in another currency. */
+    fun setForeignInr(txId: Long, paise: Long) = viewModelScope.launch {
+        if (!editable() || paise <= 0) return@launch
+        if (repo.setForeignAmount(txId, paise, confirmed = true)) say(tr("Saved {0}", Money.formatInr(paise, showPaise = paise % 100 != 0L)))
+    }
+
+    /** 2.18: the rate the bank used for a payment in another currency; its ₹ amount is worked out from it. */
+    fun setForeignRate(txId: Long, ratePaise: Long) = viewModelScope.launch {
+        if (!editable() || ratePaise <= 0) return@launch
+        val fx = repo.transaction(txId)?.fx ?: return@launch
+        val paise = com.owl.tracker.core.Fx.toPaise(fx.cents, ratePaise)
+        if (repo.setForeignAmount(txId, paise, confirmed = true)) say(tr("Saved {0}", Money.formatInr(paise, showPaise = paise % 100 != 0L)))
+    }
+
+    /** 2.18: "Looks right": the estimate at the rate in use is the ₹ amount. */
+    fun confirmForeign(txId: Long) = viewModelScope.launch {
+        if (!editable()) return@launch
+        val t = repo.transaction(txId) ?: return@launch
+        val fx = t.fx ?: return@launch
+        repo.setForeignAmount(txId, t.amountPaise - fx.feePaise, confirmed = true)
+        say(tr("Confirmed"))
+    }
+
+    /**
+     * 2.18: the user's own rate for a currency (null: back to the built-in one). Payments whose ₹ amount is still an
+     * estimate are worked out again at it; ones already confirmed keep theirs.
+     */
+    fun setDefaultRate(code: String, ratePaise: Long?) = viewModelScope.launch {
+        if (!editable()) return@launch
+        repo.updateSettings { s ->
+            s.copy(fxRates = if (ratePaise == null || ratePaise <= 0) s.fxRates - code else s.fxRates + (code to ratePaise))
+        }
+        repo.repriceForeign(repo.settings().rates)
+        say(tr("{0} rate saved", code))
     }
 
     fun confirmReview(txId: Long) = viewModelScope.launch {

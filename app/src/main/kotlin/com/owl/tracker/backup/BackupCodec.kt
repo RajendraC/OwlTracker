@@ -108,7 +108,7 @@ object BackupCodec {
                 merchantPackage = t.merchantPackage?.takeIf(icon),
                 vpa = null, categoryId = t.categoryId, accountLabel = null, senderGroup = null, sender = null, refNo = null,
                 source = if (t.source == Source.MANUAL) Source.MANUAL else Source.BACKUP, smsId = null,
-                needsReview = t.needsReview, note = t.note, kind = t.kind, smsBody = null, excluded = t.excluded, parts = t.parts,
+                needsReview = t.needsReview, note = t.note, kind = t.kind, smsBody = null, excluded = t.excluded, parts = t.parts, fx = t.fx,
             )
         }
         val rules = s.rules.mapNotNull { r ->
@@ -206,6 +206,8 @@ object BackupCodec {
                     t.note?.let { o.put("note", it) }
                     // A split payment: its parts, each a category and an amount
                     if (t.parts.size >= 2) o.put("parts", JSONArray().apply { t.parts.forEach { p -> put(JSONObject().put("category", p.categoryId).put("paise", p.paise)) } })
+                    // 2.18: paid in another currency (no message ids in a backup)
+                    t.fx?.let { o.put("fx", it.copy(feeSms = null).encode()) }
                     put(o)
                 }
             })
@@ -382,6 +384,7 @@ object BackupCodec {
                         com.owl.tracker.data.TxnPart(cat, po.optLong("paise", 0L))
                     }.takeIf { com.owl.tracker.data.Parts.valid(it, amount) && direction == Direction.DEBIT }
                 }.orEmpty(),
+                fx = com.owl.tracker.core.Foreign.decode(o.optString("fx").take(40)),
             )
         }
 

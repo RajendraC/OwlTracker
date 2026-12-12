@@ -424,6 +424,8 @@ fun SettingsScreen(vm: AppViewModel, platform: Platform) {
                 modifier = Modifier.testTag("settings_paynotifs"),
             ) { vm.openSheet(com.owl.tracker.ui.Sheet.PayNotifs) }
             Divider()
+            FxRatesRow(vm)
+            Divider()
             NavRow(
                 Ic.filter, tr("What to import"),
                 tr("{0} months · ", f.rangeMonths) + (if (f.disabledSenders.isEmpty()) tr("all senders") else (if (f.disabledSenders.size == 1) tr("1 sender left out") else tr("{0} senders left out", f.disabledSenders.size))) +

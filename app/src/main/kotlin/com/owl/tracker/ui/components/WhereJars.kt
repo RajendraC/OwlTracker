@@ -66,6 +66,7 @@ import com.owl.tracker.core.Money
 import com.owl.tracker.core.TrendKind
 import com.owl.tracker.data.Category
 import com.owl.tracker.i18n.tr
+import com.owl.tracker.i18n.trn
 import com.owl.tracker.ui.JarState
 import com.owl.tracker.ui.MonthHistory
 import com.owl.tracker.ui.theme.LocalDarkTheme
@@ -88,6 +89,18 @@ data class JarCard(
     val trend: String? = null, val trendKind: TrendKind? = null,
     /** A group: what it's made of, biggest first ("Groceries ₹1.2k · Food Delivery ₹1.2k"). */
     val inside: String? = null,
+    /**
+     * 2.18: a week or a day instead of the month. [budget] is then the week's or day's share of the month's budget, or
+     * for a [monthly] bill the whole month's. [daily] holds the week's 7 days ([dayLabels] under them), [past] the weeks
+     * or days before and this one last ([pastLabels]), [usual] what a usual week or day says, [times] a day's payments.
+     */
+    val scope: com.owl.tracker.ui.JarScope = com.owl.tracker.ui.JarScope.MONTH,
+    val monthly: Boolean = false,
+    val dayLabels: List<String> = emptyList(),
+    val past: List<Long?> = emptyList(),
+    val pastLabels: List<String> = emptyList(),
+    val usual: String? = null,
+    val times: List<Triple<String, String, Long>> = emptyList(),
 )
 
 /** The calm colours (the user, 12 Dec: no bright, cartoonish jars): sage on track, sand ahead, muted red over. */
@@ -98,9 +111,9 @@ private object JarInk {
         JarState.ON_TRACK, JarState.INVESTED -> if (dark) Color(0xFF70A08C) else Color(0xFF5E8F7A)
         JarState.NO_BUDGET -> if (dark) Color(0xFF5E7C74) else Color(0xFF9DB3AA)
     }
-    fun words(s: JarState) = when (s) {
+    fun words(s: JarState, scope: com.owl.tracker.ui.JarScope = com.owl.tracker.ui.JarScope.MONTH) = when (s) {
         JarState.OVER -> tr("Over budget")
-        JarState.AHEAD -> tr("Ahead of the month")
+        JarState.AHEAD -> if (scope == com.owl.tracker.ui.JarScope.MONTH) tr("Ahead of the month") else tr("Ahead of the week")
         JarState.ON_TRACK -> tr("On track")
         JarState.NO_BUDGET -> tr("No budget")
         JarState.INVESTED -> tr("Invested")
@@ -226,6 +239,8 @@ fun WhereJars(
                     val todayLine = if (dark) Color(0xFF96B9AC) else Color(0xFF7D978D)
                     val pickBg = if (dark) Color(0xFF1E4239) else Color(0xFFE3ECE8)
                     val dayFrac = card.day.toFloat() / card.daily.size.coerceAtLeast(1)
+                    // A day, or a week or month gone by, has no "today" to mark
+                    val showToday = card.scope != com.owl.tracker.ui.JarScope.DAY && card.day < card.daily.size
                     Canvas(Modifier.fillMaxWidth().height(jarH)) {
                         val w = 26.dp.toPx(); val r = 9.dp.toPx(); val top = 6.dp.toPx(); val bottom = size.height - 2.dp.toPx()
                         for (i in 0 until slots) {
@@ -244,7 +259,7 @@ fun WhereJars(
                         }
                         // Today, across every jar
                         val y = bottom - 2.dp.toPx() - (bottom - top - 4.dp.toPx()) * dayFrac
-                        drawLine(todayLine, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+                        if (showToday) drawLine(todayLine, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
                     }
                     // Under each jar: its icon, amount and trend; the whole slot is the button
                     for (i in 0 until slots) {
@@ -259,7 +274,7 @@ fun WhereJars(
                                 ) { if (picked && c != null) onOpen(c.id) else bring(target) }
                                 .semantics {
                                     selected = picked
-                                    contentDescription = if (c == null) tr("{0} more categories", extra) else c.name + ", " + Money.formatInr(c.paise) + ", " + JarInk.words(c.state) +
+                                    contentDescription = if (c == null) tr("{0} more categories", extra) else c.name + ", " + Money.formatInr(c.paise) + ", " + JarInk.words(c.state, c.scope) +
                                         (c.trend?.let { ", $it" } ?: "")
                                 }
                                 .testTag(if (c == null) "orbit_+more" else "orbit_${c.id}"),
@@ -284,7 +299,12 @@ fun WhereJars(
             }
         }
         Text(
-            tr("Fills as you spend · dotted line is today") + if (cards.any { it.trendKind != null }) tr(" · arrow is the trend") else "",
+            when (card.scope) {
+                com.owl.tracker.ui.JarScope.MONTH -> tr("Fills as you spend · dotted line is today")
+                com.owl.tracker.ui.JarScope.WEEK -> if (card.day < card.daily.size) tr("Fills against the week's share of each budget · dotted line is today")
+                    else tr("Fills against the week's share of each budget")
+                com.owl.tracker.ui.JarScope.DAY -> tr("Fills against the day's share of each budget")
+            } + if (cards.any { it.trendKind != null }) tr(" · arrow is the trend") else "",
             Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp).testTag("orbit_note"),
             style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = muted,
         )
@@ -322,7 +342,11 @@ private fun JarCardView(c: JarCard, i: Int, n: Int, history: MonthHistory?, cate
             CategoryTile(category, 40.dp)
             Column(Modifier.weight(1f)) {
                 Text(c.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(JarInk.words(c.state), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (c.state == JarState.ON_TRACK || c.state == JarState.NO_BUDGET) muted else stateInk)
+                Text(
+                    JarInk.words(c.state, c.scope) + if (c.monthly) tr(" · monthly bill") else "",
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (c.state == JarState.ON_TRACK || c.state == JarState.NO_BUDGET) muted else stateInk,
+                    modifier = Modifier.testTag("jar_state_${c.id}"),
+                )
             }
             Text(tr("{0} of {1}", i + 1, n), style = MaterialTheme.typography.labelMedium, color = muted)
         }
@@ -333,12 +357,21 @@ private fun JarCardView(c: JarCard, i: Int, n: Int, history: MonthHistory?, cate
                 style = MaterialTheme.typography.headlineMedium.copy(fontFamily = com.owl.tracker.ui.theme.LocalDisplayFont.current, fontWeight = FontWeight.Bold),
             )
             if (c.budget != null && over != null) Text(
-                if (over > 0) tr("{0} over {1}", Money.formatInr(over), Money.formatInr(c.budget)) else tr("{0} left of {1}", Money.formatInr(-over), Money.formatInr(c.budget)),
+                when {
+                    c.scope == com.owl.tracker.ui.JarScope.MONTH || c.monthly ->
+                        if (over > 0) tr("{0} over {1}", Money.formatInr(over), Money.formatInr(c.budget)) else tr("{0} left of {1}", Money.formatInr(-over), Money.formatInr(c.budget))
+                    c.scope == com.owl.tracker.ui.JarScope.WEEK ->
+                        if (over > 0) tr("{0} over its {1} for the week", Money.formatInr(over), Money.formatInr(c.budget)) else tr("{0} left of its {1} for the week", Money.formatInr(-over), Money.formatInr(c.budget))
+                    else ->
+                        if (over > 0) tr("{0} over its {1} for the day", Money.formatInr(over), Money.formatInr(c.budget)) else tr("{0} left of its {1} for the day", Money.formatInr(-over), Money.formatInr(c.budget))
+                },
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (over > 0) stateInk else muted,
             )
         }
-        // The months behind it, as Home's rows had them: tap for the amounts
-        if (history != null && c.trend != null) {
+        // 2.18: a week or a day: the weeks or days before it, then the week day by day or the day's payments
+        if (c.scope != com.owl.tracker.ui.JarScope.MONTH) {
+            ScopeCard(c, dark)
+        } else if (history != null && c.trend != null) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                     .clickable(onClickLabel = if (openMonths) tr("Hide the months") else tr("Show the months")) { openMonths = !openMonths }
@@ -362,9 +395,9 @@ private fun JarCardView(c: JarCard, i: Int, n: Int, history: MonthHistory?, cate
             }
         }
         // How the month built up, day by day, against its budget and an even pace
-        MonthBuildUp(c, dark)
+        if (c.scope == com.owl.tracker.ui.JarScope.MONTH) MonthBuildUp(c, dark)
         // Its biggest payees
-        val top = c.payees.take(3)
+        val top = if (c.scope == com.owl.tracker.ui.JarScope.DAY) emptyList() else c.payees.take(3)
         if (top.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             top.forEach { (name, paise) ->
                 Column {
@@ -424,5 +457,60 @@ private fun MonthBuildUp(c: JarCard, dark: Boolean) {
             Spacer(Modifier.weight(1f))
             Text(c.endLabel, style = MaterialTheme.typography.labelSmall, color = muted)
         }
+    }
+}
+
+/**
+ * 2.18: a week's or a day's card. The weeks (or days) before it as small bars, this one last, with how it compares to a
+ * usual one; then for a week its 7 days as bars against the day's share, or for a day its payments by time.
+ */
+@Composable
+private fun ScopeCard(c: JarCard, dark: Boolean) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val week = c.scope == com.owl.tracker.ui.JarScope.WEEK
+    if (c.past.size >= 2) Column(Modifier.fillMaxWidth().semantics { contentDescription = c.name + ": " + (c.usual ?: "") }.testTag("where_bars_${c.id}")) {
+        Text(if (week) tr("Last {0} weeks", c.past.size) else tr("Last {0} days", c.past.size), style = MaterialTheme.typography.labelSmall, color = muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MonthBars(c.past.dropLast(1), c.past.last() ?: 0L, c.color, Modifier.size(width = 76.dp, height = 22.dp))
+            if (c.usual != null) Text(c.usual, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = trendTint(c.trendKind ?: TrendKind.NONE))
+        }
+    }
+    if (week && c.daily.size == 7) {
+        val line = when (c.state) { JarState.OVER, JarState.AHEAD -> JarInk.fill(c.state, dark); else -> JarInk.fill(JarState.ON_TRACK, dark) }
+        val grid = if (dark) Color(0xFF2C4F46) else Color(0xFFDCE4E0)
+        val share = c.budget?.takeIf { !c.monthly }?.let { it / 7 }
+        Column(Modifier.testTag("week_days_${c.id}").semantics { contentDescription = tr("{0} this week", Money.formatInr(c.paise)) }) {
+            if (share != null) Text(tr("a day's share {0}", Money.formatShort(share)), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.End)
+            Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+                val top = (maxOf(c.daily.maxOrNull() ?: 0L, share ?: 0L).coerceAtLeast(1L) * 1.15f)
+                val slot = size.width / 7f
+                val bw = slot * 0.56f
+                drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                c.daily.forEachIndexed { i, v ->
+                    val h = size.height * (v / top)
+                    val x = slot * i + (slot - bw) / 2
+                    val ink = if (i < c.day) line else grid
+                    if (h > 0f) drawRoundRect(ink, Offset(x, size.height - h), Size(bw, h), CornerRadius(4.dp.toPx()))
+                }
+                share?.let { sh ->
+                    val y = size.height - size.height * (sh / top)
+                    drawLine(muted, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
+                }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                c.dayLabels.take(7).forEach { l -> Text(l, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.Center, maxLines = 1) }
+            }
+        }
+    }
+    if (!week && c.times.isNotEmpty()) Column(Modifier.fillMaxWidth().testTag("day_payments_${c.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(trn(c.times.size, "{0} payment that day", "{0} payments that day"), style = MaterialTheme.typography.labelSmall, color = muted)
+        c.times.take(5).forEach { (time, name, paise) ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(time, Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Money.formatInr(paise), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (c.times.size > 5) Text(tr("+{0} more", c.times.size - 5), style = MaterialTheme.typography.labelSmall, color = muted)
     }
 }
