@@ -96,13 +96,30 @@ private fun ComposeTestRule.tap(node: SemanticsNodeInteraction, m: SemanticsMatc
         node.performScrollToSafe()
         waitForIdle()
         // 2.18: inside a row that scrolls sideways (Home's cards), that row takes the scroll: scroll the page too
-        if (m != null && tries++ > 0 && runCatching { node.assertIsDisplayed() }.isFailure) { scrollListsTo(m); node.performScrollToSafe(); waitForIdle() }
+        if (m != null && tries++ > 0 && runCatching { node.assertIsDisplayed() }.isFailure) { scrollPageTowards(node); node.performScrollToSafe(); waitForIdle() }
         if (runCatching { node.assertIsDisplayed() }.isSuccess || System.currentTimeMillis() > end) break
         Thread.sleep(200)
     }
     node.assertIsDisplayed()
     node.performSemanticsAction(SemanticsActions.OnClick)
     waitForIdle()
+}
+
+/** Scrolls the page (the list that scrolls up and down) by however far [node] is from its middle. */
+private fun ComposeTestRule.scrollPageTowards(node: SemanticsNodeInteraction) {
+    val target = runCatching { node.fetchSemanticsNode().boundsInRoot }.getOrNull() ?: return
+    val vertical = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange) and
+        androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)
+    val pages = onAllNodes(vertical)
+    val n = runCatching { pages.fetchSemanticsNodes().size }.getOrDefault(0)
+    for (i in 0 until n) {
+        val page = runCatching { pages[i].fetchSemanticsNode().boundsInRoot }.getOrNull() ?: continue
+        if (target.center.x < page.left || target.center.x > page.right) continue
+        val dy = target.center.y - page.center.y
+        runCatching { pages[i].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dy) } }
+        waitForIdle()
+        return
+    }
 }
 
 private fun SemanticsNodeInteraction.performScrollToSafe(): SemanticsNodeInteraction = try {
