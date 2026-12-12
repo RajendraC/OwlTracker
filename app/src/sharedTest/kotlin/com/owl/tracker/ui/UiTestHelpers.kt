@@ -93,6 +93,7 @@ private fun ComposeTestRule.tap(node: SemanticsNodeInteraction, m: SemanticsMatc
     // Just after typing, the keyboard (and a screen's ime padding with it) can still be moving: give the scroll a few tries
     val end = System.currentTimeMillis() + 3_000
     var tries = 0
+    val before = if (m != null) where() else ""
     while (true) {
         node.performScrollToSafe()
         waitForIdle()
@@ -111,11 +112,19 @@ private fun ComposeTestRule.tap(node: SemanticsNodeInteraction, m: SemanticsMatc
                     " h=" + it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) { null }?.let { r -> r.value() to r.maxValue() }
             }
         }.getOrNull()
-        throw AssertionError("${m?.description ?: "node"} not displayed: at $b, root $root, scrollers $scrollers")
+        throw AssertionError("${m?.description ?: "node"} not displayed: at $b, root $root, scrollers $scrollers\nBEFORE: $before\nAFTER: ${where()}")
     }
     node.performSemanticsAction(SemanticsActions.OnClick)
     waitForIdle()
 }
+
+private fun ComposeTestRule.where(): String = runCatching {
+    onAllNodes(androidx.compose.ui.test.SemanticsMatcher("cards and jars") { n ->
+        n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.let { t -> t.startsWith("cat_") || t.startsWith("where_") || t.startsWith("orbit_") || t == "ring_up" } == true
+    }, useUnmergedTree = true).fetchSemanticsNodes().joinToString("; ") {
+        it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] + " " + it.boundsInRoot.let { r -> "(${r.left.toInt()},${r.top.toInt()},${r.right.toInt()},${r.bottom.toInt()})" }
+    }
+}.getOrDefault("?")
 
 /** Scrolls the page (the list that scrolls up and down) by however far [node] is from its middle. */
 private fun ComposeTestRule.scrollPageTowards(node: SemanticsNodeInteraction) {
