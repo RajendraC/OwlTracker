@@ -69,7 +69,7 @@ fun ComposeTestRule.tapText(text: String, substring: Boolean = false) {
 
 fun ComposeTestRule.tapTag(tag: String) {
     waitForTag(tag)
-    tap(onNode(hasTestTag(tag)))
+    tap(onNode(hasTestTag(tag)), hasTestTag(tag))
 }
 
 fun ComposeTestRule.typeInto(tag: String, value: String) {
@@ -88,12 +88,15 @@ fun ComposeTestRule.setMonthlyTotal(rupees: String) {
     typeInto("budget_input", rupees)
 }
 
-private fun ComposeTestRule.tap(node: SemanticsNodeInteraction) {
+private fun ComposeTestRule.tap(node: SemanticsNodeInteraction, m: SemanticsMatcher? = null) {
     // Just after typing, the keyboard (and a screen's ime padding with it) can still be moving: give the scroll a few tries
     val end = System.currentTimeMillis() + 3_000
+    var tries = 0
     while (true) {
         node.performScrollToSafe()
         waitForIdle()
+        // 2.18: inside a row that scrolls sideways (Home's cards), that row takes the scroll: scroll the page too
+        if (m != null && tries++ > 0 && runCatching { node.assertIsDisplayed() }.isFailure) { scrollListsTo(m); node.performScrollToSafe(); waitForIdle() }
         if (runCatching { node.assertIsDisplayed() }.isSuccess || System.currentTimeMillis() > end) break
         Thread.sleep(200)
     }
