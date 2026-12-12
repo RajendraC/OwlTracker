@@ -402,13 +402,15 @@ class StoreScreenshots {
                 scrollTo(hasTestTag("orbit"), below = 150f, both = true)
                 Thread.sleep(3800)
                 shot("14_home_ring")
-                val tags = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("orbit bubble") {
-                    it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.let { t -> t.startsWith("orbit_") && t != "orbit_owl" && t != "orbit_note" && t != "orbit_+more" } == true
-                }).fetchSemanticsNodes().sortedByDescending { it.boundsInRoot.bottom }.map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
-                compose.onNodeWithTag(tags[0]).performClick()
+                // 2.18: jars not picked yet (a tap on the picked jar opens it)
+                val tags = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("jar") {
+                    it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.let { t -> t.startsWith("orbit_") && t != "orbit_owl" && t != "orbit_note" && t != "orbit_+more" } == true &&
+                        it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } != true
+                }).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
+                compose.onNodeWithTag(tags[0]).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
                 Thread.sleep(2600)
                 shot("15_home_ring_pick")
-                compose.onNodeWithTag(tags[1]).performClick()
+                compose.onNodeWithTag(tags[1]).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
                 Thread.sleep(2600)
                 shot("15b_home_ring_pick")
                 // 2.18: the picked jar's card under the jars
@@ -418,6 +420,8 @@ class StoreScreenshots {
             }
 
             // A group opened on Home: Shopping's categories, with the Amazon orders not sorted yet; then sorting one
+            if (compose.onAllNodes(hasTestTag("ring_up")).fetchSemanticsNodes().isNotEmpty())
+                runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
             section("groups") {
                 runCatching { pickJar(Cat.SHOPPING) }
                 runCatching { scrollTo(hasTestTag("cat_${Cat.SHOPPING}"), below = 220f) }
