@@ -54,9 +54,10 @@ class WeekCalendarFlowTest {
             waitForTag("where_day")
             onAllNodesWithTag("day_filter").assertCountEquals(0)
             onAllNodesWithTag("search").assertCountEquals(0)
-            // The owl's line is the day's: ₹3,499 against the day's share
-            waitForTag("side_amount")
-            onNodeWithTag("side_amount", useUnmergedTree = true).assertTextContains("₹3,499", substring = true)
+            // 2.18: the day as jars, its card listing the day's payment
+            waitForTag("where_jars")
+            waitForText("1 payment that day")
+            waitForText("₹3,499", substring = true)
             // ✕ on the chip, or the day again, shows the month
             tapTag("where_day")
             onAllNodesWithTag("where_day").assertCountEquals(0)

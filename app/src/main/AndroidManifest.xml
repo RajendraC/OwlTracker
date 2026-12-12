@@ -51,6 +51,9 @@
         <package android:name="com.linkedin.android" />
         <package android:name="com.microsoft.office.officehubrow" />
         <package android:name="com.openai.chatgpt" />
+        <package android:name="com.google.android.apps.bard" />
+        <package android:name="com.github.android" />
+        <package android:name="ai.x.grok" />
         <package android:name="com.mventus.selfcare.activity" />
         <package android:name="com.mobikwik_new" />
         <package android:name="com.nextbillion.groww" />
