@@ -134,7 +134,7 @@ fun ForeignCard(vm: AppViewModel, t: Txn) {
                     },
                     modifier = Modifier.fillMaxWidth().testTag(if (inr) "fx_inr_field" else "fx_rate_field"),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         enabled = paise != null,
                         onClick = {
@@ -157,7 +157,8 @@ fun ForeignCard(vm: AppViewModel, t: Txn) {
             }
             "save" -> {
                 Text(tr("Use ₹{0} for future {1} payments?", Fx.rateText(typedRate), fx.code), style = MaterialTheme.typography.bodyMedium, color = sc.warnFg)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Wraps when the words are long (Tamil): never a squeezed button
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { vm.setDefaultRate(fx.code, typedRate); mode = "done" },
                         colors = ButtonDefaults.buttonColors(containerColor = sc.warnFg, contentColor = sc.warnBg),
