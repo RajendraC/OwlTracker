@@ -47,6 +47,7 @@ import com.owl.tracker.ui.AppViewModel
 import com.owl.tracker.ui.MainActivity
 import com.owl.tracker.ui.Screen
 import com.owl.tracker.ui.tapTag
+import com.owl.tracker.ui.pickJar
 import com.owl.tracker.ui.tapText
 import com.owl.tracker.ui.typeInto
 import com.owl.tracker.ui.waitForNode
@@ -385,11 +386,16 @@ class StoreScreenshots {
                 scrollTo(hasTestTag("budget_ring"))
                 onAllNodes(hasTestTag("budget_ring"))[0].performClick()
                 Thread.sleep(900)
-                onAllNodes(hasTestTagStartingWith("cat_"))[0].performClick()
+                // 2.18: the first card, tapped the way a test taps (it may be below the screen)
+                val first = compose.onAllNodes(hasTestTagStartingWith("cat_")).fetchSemanticsNodes().first()
+                    .config[androidx.compose.ui.semantics.SemanticsProperties.TestTag]
+                tapTag(first)
             }
             Thread.sleep(1500)
             shot("13_home_drill")
-            runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+            // Back only from an opened category: on Home itself Back would close the app
+            if (compose.onAllNodes(hasTestTag("ring_up")).fetchSemanticsNodes().isNotEmpty())
+                runCatching { activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
             Thread.sleep(800)
             // The orbit with the owl: the month, then a bubble brought to the front
             runCatching {
@@ -413,6 +419,7 @@ class StoreScreenshots {
 
             // A group opened on Home: Shopping's categories, with the Amazon orders not sorted yet; then sorting one
             section("groups") {
+                runCatching { pickJar(Cat.SHOPPING) }
                 runCatching { scrollTo(hasTestTag("cat_${Cat.SHOPPING}"), below = 220f) }
                 tapTag("cat_${Cat.SHOPPING}")
                 Thread.sleep(1800)
@@ -457,6 +464,7 @@ class StoreScreenshots {
 
             // Health opened on Home: Medicines, Doctor & Tests and Sports & Fitness (cult.fit)
             section("health_group") {
+                runCatching { pickJar(Cat.HEALTH) }
                 runCatching { scrollTo(hasTestTag("cat_${Cat.HEALTH}"), below = 220f) }
                 Thread.sleep(600)
                 shot("13e_home_health_row")
@@ -477,6 +485,7 @@ class StoreScreenshots {
 
             // 1.9.52: Investments opened on Home: the money garden, plants where money went in, the owl watering them
             section("money_garden") {
+                runCatching { pickJar(Cat.INVESTMENTS) }
                 runCatching { scrollTo(hasTestTag("cat_${Cat.INVESTMENTS}"), below = 220f) }
                 Thread.sleep(600)
                 tapTag("cat_${Cat.INVESTMENTS}")
@@ -496,6 +505,7 @@ class StoreScreenshots {
 
             // Where it went with the months behind it: a row's bars opened, then the 6 months tab (and back)
             section("where_trends") {
+                runCatching { pickJar(Cat.SHOPPING) }
                 runCatching { scrollTo(hasTestTag("where_bars_${Cat.SHOPPING}"), below = 220f) }
                 Thread.sleep(600)
                 shot("15c_home_where_bars")

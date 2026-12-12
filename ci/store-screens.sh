@@ -105,7 +105,7 @@ timeout 1800 adb shell am instrument -w -r -e storeShots 1 "${LANG_ARGS[@]}" -e 
 ran_ok logs/capture.log || { echo "::error::StoreScreenshots#capture did not pass"; status=1; }
 timeout 120 adb logcat -d -s OwlStoreShots:* TestRunner:* AndroidRuntime:E OwlScene:* OwlHistory:* chromium:W > logs/capture-logcat.txt 2>&1 || true
 # Steps that were skipped, here in the log rather than only in the artifact
-grep -E " [WE] (OwlStoreShots|OwlHistory)" logs/capture-logcat.txt | head -60 || true
+grep -E " [WE] (OwlStoreShots|OwlHistory|AndroidRuntime)" logs/capture-logcat.txt | head -80 || true
 timeout 300 adb pull /sdcard/Android/data/$PKG/files/store-screens/. "$OUT/" || echo "::warning::Could not pull screenshots"
 ls -la "$OUT"
 
