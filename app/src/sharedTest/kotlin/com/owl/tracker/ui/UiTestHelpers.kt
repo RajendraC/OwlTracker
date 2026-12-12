@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -100,7 +101,18 @@ private fun ComposeTestRule.tap(node: SemanticsNodeInteraction, m: SemanticsMatc
         if (runCatching { node.assertIsDisplayed() }.isSuccess || System.currentTimeMillis() > end) break
         Thread.sleep(200)
     }
-    node.assertIsDisplayed()
+    if (runCatching { node.assertIsDisplayed() }.isFailure) {
+        val b = runCatching { node.fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val root = runCatching { onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val scrollers = runCatching {
+            onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).fetchSemanticsNodes().map {
+                (it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null } ?: "?") + " " + it.boundsInRoot +
+                    " v=" + it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange) { null }?.let { r -> r.value() to r.maxValue() } +
+                    " h=" + it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) { null }?.let { r -> r.value() to r.maxValue() }
+            }
+        }.getOrNull()
+        throw AssertionError("${m?.description ?: "node"} not displayed: at $b, root $root, scrollers $scrollers")
+    }
     node.performSemanticsAction(SemanticsActions.OnClick)
     waitForIdle()
 }
