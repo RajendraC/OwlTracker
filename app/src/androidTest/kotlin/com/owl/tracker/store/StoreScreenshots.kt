@@ -712,7 +712,7 @@ class StoreScreenshots {
                             smsBody = "Rs.500.00 debited from A/c XX4821 to NETC FASTAG RECHARGE. -HDFC Bank"),
                         com.owl.tracker.data.NewTxn(65_00, com.owl.tracker.core.Direction.DEBIT, now - 2 * 3_600_000L,
                             "Clever Leaf Plaza", "fastag", null, null, com.owl.tracker.core.Cat.TOLLS, "HDFC Bank FASTag", "HDFC Bank", "VM-HDFCBK-S", null,
-                            com.owl.tracker.data.Source.SMS, -97L, false, excluded = true,
+                            com.owl.tracker.data.Source.SMS, -9_800_097L, false, excluded = true,
                             smsBody = "Toll Paid! Rs.65 for KA01XX1234 At Clever Leaf (P4) Plaza On 2026-12-06 17:13:12 Wallet Bal: Rs.435.00 HDFC Bank"),
                     ))
                 }
@@ -741,7 +741,7 @@ class StoreScreenshots {
                     app.container.repo.insertAll(listOf(
                         com.owl.tracker.data.NewTxn(com.owl.tracker.core.Fx.toPaise(2000, rate), com.owl.tracker.core.Direction.DEBIT, now - 5 * 3_600_000L,
                             "Claude", "claude", "com.anthropic.claude", null, com.owl.tracker.core.Cat.SUBSCRIPTIONS, "HDFC Bank card ••9012", "HDFC Bank", "VM-HDFCBK-T", null,
-                            com.owl.tracker.data.Source.SMS, -98L, true,
+                            com.owl.tracker.data.Source.SMS, -9_800_098L, true,
                             smsBody = "USD 20.00 spent on HDFC Bank Credit Card ending 9012 at ANTHROPIC", fx = com.owl.tracker.core.Foreign("USD", 2000)),
                     ))
                 }
