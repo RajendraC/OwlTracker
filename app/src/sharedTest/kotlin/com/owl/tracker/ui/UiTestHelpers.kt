@@ -149,3 +149,11 @@ fun ComposeTestRule.passSetupSteps() {
     waitUntil(10_000) { onAllNodes(hasTestTag("ready_home")).fetchSemanticsNodes().isNotEmpty() || onAllNodes(hasTestTag("budget_hero")).fetchSemanticsNodes().isNotEmpty() }
     if (onAllNodes(hasTestTag("ready_home")).fetchSemanticsNodes().isNotEmpty()) tapTag("ready_home")
 }
+
+/** 2.18: picks a category's jar in Home's "Where it went" (bringing its card), unless it's picked already: a tap on the picked jar opens it. */
+fun ComposeTestRule.pickJar(id: String) {
+    waitForTag("orbit_$id")
+    val picked = onNode(hasTestTag("orbit_$id")).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
+    if (!picked) tapTag("orbit_$id")
+    waitForIdle()
+}

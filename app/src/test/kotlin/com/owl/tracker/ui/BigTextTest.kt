@@ -92,11 +92,11 @@ class BigTextTest {
         }
         screen("Home, calendar") { waitForTag("month_calendar") }
         screen("Home, where it went") { waitForText("Where it went") }
-        screen("Home, a row's months") { tapTag("where_bars_food"); waitForTag("where_bars_open_food") }
+        screen("Home, a row's months") { pickJar("food"); tapTag("where_bars_food"); waitForTag("where_bars_open_food") }
         screen("Home, 6 months") { tapTag("where_six_months"); waitForTag("six_months_caption"); tapTag("six_food") }
-        screen("Home, back to this month") { tapTag("where_this_month"); waitForTag("where_bars_food") }
+        screen("Home, back to this month") { tapTag("where_this_month"); waitForTag("where_jars") }
         // A group opened: its categories (Croma in Phones & Electronics, Amazon not sorted yet), then one of them
-        screen("Home, a group") { tapTag("cat_shopping"); waitForTag("group_cat_electronics"); waitForTag("group_unsorted_shopping") }
+        screen("Home, a group") { pickJar("shopping"); tapTag("cat_shopping"); waitForTag("group_cat_electronics"); waitForTag("group_unsorted_shopping") }
         screen("Home, a group's category") { tapTag("group_cat_electronics"); waitForTag("ring_merchant_croma") }
         back()
         screen("Sorting an Amazon order") { tapTag("sort_shopping"); waitForText("what was it?") }

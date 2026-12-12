@@ -268,6 +268,7 @@ class BudgetSlidersTest {
             // This month: every row has its months as small bars and which way it's going
             waitForTag("where_bars_${Cat.FOOD}")
             waitForTag("where_bars_${Cat.SHOPPING}")
+            pickJar(Cat.FOOD)
             tapTag("where_bars_${Cat.FOOD}")
             waitForTag("where_bars_open_${Cat.FOOD}")
             waitForText("No budget on it. Oct so far is the lighter bar.")

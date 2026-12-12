@@ -351,8 +351,14 @@ private fun JarCardView(c: JarCard, i: Int, n: Int, history: MonthHistory?, cate
                     Text(c.trend, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = trendTint(c.trendKind ?: TrendKind.NONE))
                 }
             }
-            if (openMonths) Column(Modifier.fillMaxWidth().testTag("where_bars_open_${c.id}")) {
-                BarsWithAmounts(history.of(c.id), history.now[c.id] ?: 0L, history.labels + MonthHistory.label(history.current), c.color, c.budget, Modifier.fillMaxWidth())
+            if (openMonths) Column(Modifier.fillMaxWidth().testTag("where_bars_open_${c.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val labels = history.labels + MonthHistory.label(history.current)
+                BarsWithAmounts(history.of(c.id), history.now[c.id] ?: 0L, labels, c.color, c.budget, Modifier.fillMaxWidth())
+                Text(
+                    (if (c.budget != null) tr("Its {0} budget is the dashed line. ", Money.formatInr(c.budget)) else tr("No budget on it. ")) +
+                        tr("{0} so far is the lighter bar.", labels.last()),
+                    style = MaterialTheme.typography.bodySmall, color = muted,
+                )
             }
         }
         // How the month built up, day by day, against its budget and an even pace
