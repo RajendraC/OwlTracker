@@ -648,7 +648,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     val billsPicture: StateFlow<BillsPicture> = combine(plannedState, bills, streakTxns, categories, mandates) { ps, found, txns, cats, ms ->
         val catMap = cats.associateBy { it.id }
-        val paid = txns.filter { it.isSpending(catMap[it.categoryId]) }.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, dateOf(it.occurredAt), it.amountPaise) }
+        val paid = txns.filter { it.isSpending(catMap[it.categoryId]) }.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, dateOf(it.occurredAt), it.amountPaise, it.fx) }
         BillsPicture.of(ps.items, ps.notSubs, found, paid, today(), ms, ps.dismissed)
     }.catch { emit(BillsPicture(emptyList(), emptyMap(), emptyList(), emptyList())) }
         .stateIn(viewModelScope, SharingStarted.Lazily, BillsPicture(emptyList(), emptyMap(), emptyList(), emptyList()))
@@ -2361,7 +2361,17 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         repo.updateSettings { s ->
             s.copy(fxRates = if (ratePaise == null || ratePaise <= 0) s.fxRates - code else s.fxRates + (code to ratePaise))
         }
-        repo.repriceForeign(repo.settings().rates)
+        val rates = repo.settings().rates
+        repo.repriceForeign(rates)
+        // Subscriptions billed in it too: their ₹ amount at the new rate
+        repo.updateSettings { s ->
+            val st = com.owl.tracker.data.PlannedStore.fromJson(s.planned)
+            if (st.items.none { it.fx?.code == code }) s
+            else s.copy(planned = com.owl.tracker.data.PlannedStore.toJson(st.copy(items = st.items.map { p ->
+                val f = p.fx
+                if (f?.code == code) p.copy(paise = com.owl.tracker.core.Fx.toPaise(f.cents, rates[code] ?: return@map p)) else p
+            })))
+        }
         say(tr("{0} rate saved", code))
     }
 

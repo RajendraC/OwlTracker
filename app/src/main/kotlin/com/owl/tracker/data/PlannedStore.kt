@@ -45,6 +45,7 @@ object PlannedStore {
                 trialEnds = date(j.optString("trial")),
                 remind = j.optBoolean("remind", true),
                 askUse = j.optBoolean("ask", true),
+                fx = com.owl.tracker.core.Foreign.decode(j.optString("fx").take(40)),
             )
         }.distinctBy { it.id }
         val n = o.optJSONArray("notSubs") ?: JSONArray()
@@ -61,7 +62,7 @@ object PlannedStore {
                 put(
                     JSONObject().put("id", p.id).put("name", p.name).put("paise", p.paise).put("every", p.every.key).put("next", p.next.toString())
                         .put("bill", p.bill).put("how", p.how.key).put("cat", p.categoryId).put("match", p.match)
-                        .put("remind", p.remind).put("ask", p.askUse).apply { p.trialEnds?.let { put("trial", it.toString()) } },
+                        .put("remind", p.remind).put("ask", p.askUse).apply { p.trialEnds?.let { put("trial", it.toString()) }; p.fx?.let { put("fx", it.encode()) } },
                 )
             }
         })

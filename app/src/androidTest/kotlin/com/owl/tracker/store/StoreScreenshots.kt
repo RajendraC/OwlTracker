@@ -1071,6 +1071,16 @@ class StoreScreenshots {
                 Thread.sleep(600)
                 shot("98d_add_subscription")
                 runCatching { scrollTo(hasTestTag("popular_ai"), below = 200f); Thread.sleep(600); shot("98d2_add_subscription_ai") }
+                // 2.19: Claude, billed in dollars
+                runCatching {
+                    tapTag("popular_claude"); Thread.sleep(400)
+                    tapTag("planned_currency"); Thread.sleep(500)
+                    tapTag("currency_USD"); Thread.sleep(400)
+                    compose.onNodeWithTag("planned_amount").performTextInput("20"); Thread.sleep(600)
+                    runCatching { androidx.test.espresso.Espresso.closeSoftKeyboard() }
+                    scrollTo(hasTestTag("planned_fx"), below = 200f); Thread.sleep(600)
+                    shot("98d3_add_subscription_usd")
+                }
                 withVm { it.closeSheet() }
                 Thread.sleep(600)
                 nav(Screen.TOOLS)

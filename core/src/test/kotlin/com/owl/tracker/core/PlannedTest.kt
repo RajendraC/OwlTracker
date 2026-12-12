@@ -13,6 +13,20 @@ class PlannedTest {
     private val prime = PlannedPay("p", "Amazon Prime", 1499_00, Every.YEAR, d(12, 3), how = PaidHow.CARD)
     private val hotstar = PlannedPay("h", "JioHotstar", 0, Every.MONTH, d(12, 1), how = PaidHow.PLAN)
 
+    /** 2.18 (the user, 12 Dec): Claude billed $20 a month in dollars. */
+    @Test
+    fun aSubscriptionInDollarsMatchesItsDollarPayments() {
+        val claude = PlannedPay("c", "Claude", Fx.toPaise(2000, 92_50), Every.MONTH, d(12, 5), how = PaidHow.CARD, match = "claude", fx = Foreign("USD", 2000))
+        // The same $20, whatever the bank charged in ₹
+        assertTrue(Planned.matches(claude, PaidSeen("claude", "ANTHROPIC", d(12, 5), 1_782_40, Foreign("USD", 2000, confirmed = true))))
+        // $100 is another plan
+        assertFalse(Planned.matches(claude, PaidSeen("claude", "ANTHROPIC", d(12, 5), 9_250_00, Foreign("USD", 10000))))
+        // Only ₹ in the SMS: within 10% of its ₹ amount
+        assertTrue(Planned.matches(claude, PaidSeen("claude", "ANTHROPIC", d(12, 5), 1_910_00)))
+        assertFalse(Planned.matches(claude, PaidSeen("claude", "ANTHROPIC", d(12, 5), 2_300_00)))
+        assertEquals(d(1, 5, 2027), Planned.nextDue(claude, d(12, 6), listOf(PaidSeen("claude", "ANTHROPIC", d(12, 5), 1_850_00, Foreign("USD", 2000)))))
+    }
+
     @Test
     fun aPassedRenewalMovesOnACycle() {
         assertEquals(d(12, 7), Planned.nextDue(netflix, d(11, 30), emptyList()))

@@ -60,7 +60,7 @@ object BillChecks {
     suspend fun bills(app: OwlTrackerApp): List<PlannedPay> =
         PlannedStore.fromJson(app.container.repo.settings().planned).items.filter { it.bill && it.counted }
 
-    private fun seen(app: OwlTrackerApp, t: Txn) = PaidSeen(t.merchantKey, t.merchantName, day(app, t.occurredAt), t.amountPaise)
+    private fun seen(app: OwlTrackerApp, t: Txn) = PaidSeen(t.merchantKey, t.merchantName, day(app, t.occurredAt), t.amountPaise, t.fx)
 
     /** A bank payment that clearly paid one of [bills]: its payee and amount, near a due date. */
     fun paidBill(app: OwlTrackerApp, bills: List<PlannedPay>, t: Txn): PlannedPay? {

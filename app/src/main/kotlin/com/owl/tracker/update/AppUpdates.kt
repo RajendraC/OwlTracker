@@ -240,6 +240,9 @@ object WhatsNew {
     data class Item(val title: String, val line: String)
 
     private val NOTES: Map<String, List<Item>> = mapOf(
+        "2.19" to listOf(
+            Item(tr("Subscriptions in dollars"), tr("A subscription billed in USD or another currency, like Claude, can now be added in that currency: tap ₹ beside the amount to pick it. Its ₹ amount follows your rate in Settings → Currency rates, and its payments are matched by the dollar amount.")),
+        ),
         "2.18" to listOf(
             Item(tr("Where it went, as jars and cards"), tr("Each category is now a jar that fills as you spend, with a dotted line for how far through the month you are and an arrow for its trend. The owl sits on the jar you pick, tells you what's happening, and hops across when you pick another. Below, swipe through a card a category: its last 6 months, how the month built up against its budget, and its biggest payees. Tap a card to open the category.")),
             Item(tr("Jars for a week or a day too"), tr("Pick Week, or a day on the calendar, and the same jars show that week or day. Each fills against its share of the month's budget, and rent, EMIs and other monthly bills against their whole month. A week's card shows its 7 days; a day's card shows its payments.")),

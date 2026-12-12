@@ -347,7 +347,7 @@ private fun SubscriptionsPart(vm: AppViewModel, pic: BillsPicture, catMap: Map<S
                         else -> tr("Renews {0} · {1}", whenWords(d, today), everyWords(p.every)) + " · " + howWords(p.how)
                     }
                     val item = DueItem("s_${p.id}", p.name, p.paise, d, p.categoryId, true, !p.monthly, p.every, false, p.counted, planned = p)
-                    DueRow(item, catMap[p.categoryId], today, sub) { vm.openSheet(Sheet.PlannedEdit(p.id, false)) }
+                    DueRow(item, catMap[p.categoryId], today, sub + (p.fx?.let { " · " + it.label } ?: "")) { vm.openSheet(Sheet.PlannedEdit(p.id, false)) }
                 }
             }
         }
@@ -571,7 +571,14 @@ fun PlannedEditSheet(vm: AppViewModel, id: String?, bill: Boolean) {
     val today = vm.today()
     val isBill = existing?.bill ?: bill
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: "") }
-    var amount by rememberSaveable(id) { mutableStateOf(existing?.paise?.takeIf { it > 0 }?.div(100)?.toString() ?: "") }
+    // 2.18: a subscription billed in another currency (Claude in USD): its amount in that currency
+    var cur by rememberSaveable(id) { mutableStateOf(existing?.fx?.code ?: "INR") }
+    var amount by rememberSaveable(id) {
+        mutableStateOf(existing?.fx?.let { f -> if (f.cents % 100 == 0L) (f.cents / 100).toString() else "%d.%02d".format(java.util.Locale.US, f.cents / 100, f.cents % 100) }
+            ?: existing?.paise?.takeIf { it > 0 }?.div(100)?.toString() ?: "")
+    }
+    var curMenu by remember { mutableStateOf(false) }
+    val settingsNow by vm.settings.collectAsStateWithLifecycle()
     var every by rememberSaveable(id) { mutableStateOf(existing?.every?.key ?: Every.MONTH.key) }
     var next by rememberSaveable(id) { mutableStateOf((existing?.next ?: today.plusMonths(1)).toString()) }
     var how by rememberSaveable(id) { mutableStateOf(existing?.how?.key ?: (if (isBill) PaidHow.OTHER else PaidHow.AUTOPAY).key) }
@@ -627,8 +634,28 @@ fun PlannedEditSheet(vm: AppViewModel, id: String?, bill: Boolean) {
     OutlinedTextField(name, { name = it.take(40); match = "" }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("planned_name"))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
-            amount, { v -> amount = v.filter { it.isDigit() }.take(8) }, label = { Text(tr("Amount (₹)")) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f).testTag("planned_amount"),
+            amount,
+            { v -> amount = if (cur == "INR") v.filter { it.isDigit() }.take(8) else v.filter { it.isDigit() || it == '.' }.take(9) },
+            label = { Text(if (cur == "INR") tr("Amount (₹)") else tr("Amount ({0})", cur)) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = if (cur == "INR") KeyboardType.Number else KeyboardType.Decimal),
+            trailingIcon = {
+                Box {
+                    TextButton(onClick = { curMenu = true }, modifier = Modifier.testTag("planned_currency")) {
+                        Text(if (cur == "INR") "₹" else cur, fontWeight = FontWeight.Bold)
+                        Icon(Ic.chevDown, contentDescription = tr("Currency"), modifier = Modifier.size(16.dp))
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = curMenu, onDismissRequest = { curMenu = false }) {
+                        (listOf("INR") + com.owl.tracker.core.Fx.CODES).forEach { c ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (c == "INR") "₹ INR" else c) },
+                                onClick = { if (c != cur) amount = ""; cur = c; curMenu = false },
+                                modifier = Modifier.testTag("currency_$c"),
+                            )
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.weight(1.3f).testTag("planned_amount"),
         )
         OutlinedButton(onClick = { picking = "next" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("planned_next")) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -666,7 +693,15 @@ fun PlannedEditSheet(vm: AppViewModel, id: String?, bill: Boolean) {
     val e = Every.of(every)
     toggle(tr("Remind me before it's due"), if (e == Every.MONTH) tr("2 days before, with the amount") else tr("10 days before, and 2 days before"), remind, "planned_remind") { remind = it }
     if (!isBill) toggle(tr("Ask if I still use it"), tr("Every few months, a quick keep-or-cancel"), ask, "planned_ask") { ask = it }
-    val paise = (amount.toLongOrNull() ?: 0) * 100
+    val foreign = cur != "INR"
+    val fxRate = if (foreign) settingsNow?.rates?.get(cur) ?: com.owl.tracker.core.Fx.DEFAULT_RATES[cur] ?: 0L else 0L
+    val cents = if (foreign) amount.toDoubleOrNull()?.let { kotlin.math.round(it * 100).toLong() } ?: 0L else 0L
+    val paise = if (foreign) com.owl.tracker.core.Fx.toPaise(cents, fxRate) else (amount.toLongOrNull() ?: 0) * 100
+    if (foreign && cents > 0) OwlLine(
+        tr("{0} is about {1} at ₹{2} for 1 {3}. Change the rate in Settings → Currency rates.",
+            com.owl.tracker.core.Fx.label(cur, cents), Money.formatInr(paise), com.owl.tracker.core.Fx.rateText(fxRate), cur),
+        tag = "planned_fx",
+    )
     if (paise > 0 && how != PaidHow.PLAN.key && e != Every.YEAR) OwlLine(tr("That's {0} a year.", Money.formatInr(paise * (12 / e.months))), tag = "planned_year")
     if (paise > 0 && how != PaidHow.PLAN.key && e == Every.YEAR) OwlLine(tr("It lands whole in {0}: the owl reminds you 10 days before.", LocalDate.parse(next).format(DateTimeFormatter.ofPattern("MMMM", com.owl.tracker.i18n.I18n.locale))), tag = "planned_year")
     Button(
@@ -676,6 +711,7 @@ fun PlannedEditSheet(vm: AppViewModel, id: String?, bill: Boolean) {
                     id = existing?.id ?: java.util.UUID.randomUUID().toString().take(13), name = name.trim(), paise = paise, every = e, next = LocalDate.parse(next),
                     bill = isBill, how = PaidHow.of(how), categoryId = cat, match = match, trialEnds = if (trial && !isBill) LocalDate.parse(trialEnds) else null,
                     remind = remind, askUse = ask && !isBill,
+                    fx = if (foreign && cents > 0) com.owl.tracker.core.Foreign(cur, cents) else null,
                 ),
             )
         },

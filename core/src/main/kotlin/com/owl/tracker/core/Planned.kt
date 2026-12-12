@@ -36,6 +36,8 @@ data class PlannedPay(
     val trialEnds: LocalDate? = null,
     val remind: Boolean = true,
     val askUse: Boolean = true,
+    /** 2.18: billed in another currency ("$20 a month"); [paise] is then its ₹ amount at the user's rate. */
+    val fx: Foreign? = null,
 ) {
     /** Inside another plan: listed, never added to what goes out. */
     val counted: Boolean get() = how != PaidHow.PLAN
@@ -45,7 +47,7 @@ data class PlannedPay(
 }
 
 /** One payment seen, to match against what the user added. */
-data class PaidSeen(val key: String, val name: String, val date: LocalDate, val paise: Long)
+data class PaidSeen(val key: String, val name: String, val date: LocalDate, val paise: Long, val fx: Foreign? = null)
 
 /**
  * A popular service to fill the form in with one tap: its name, the merchant key payments come under, its category.
@@ -96,7 +98,10 @@ object Planned {
     fun fixed(item: PlannedPay): Boolean = item.bill && item.categoryId !in VARIES
 
     /** Whether [paise] is this item's amount: within 2% for a fixed bill, 40% for anything else. */
-    fun amountFits(item: PlannedPay, paise: Long): Boolean {
+    fun amountFits(item: PlannedPay, paise: Long, fx: Foreign? = null): Boolean {
+        // 2.18: billed in another currency: the same currency's amount, or the ₹ amount allowing for the bank's rate
+        if (item.fx != null && fx != null && fx.code == item.fx.code) return abs(fx.cents - item.fx.cents) * 50 <= maxOf(item.fx.cents, 100L)
+        if (item.fx != null) return item.paise <= 0 || abs(paise - item.paise) * 10 <= item.paise
         if (item.paise <= 0) return true
         val diff = abs(paise - item.paise)
         return if (fixed(item)) diff <= maxOf(2_00L, item.paise / 50) else diff * 10 <= item.paise * 4
@@ -139,7 +144,7 @@ object Planned {
 
     /** Whether [p] is a payment of [item]: its payee, and its amount (within 2% for a fixed bill, else 40%). */
     fun matches(item: PlannedPay, p: PaidSeen): Boolean {
-        if (!amountFits(item, p.paise)) return false
+        if (!amountFits(item, p.paise, p.fx)) return false
         return payeeFits(item, p)
     }
 

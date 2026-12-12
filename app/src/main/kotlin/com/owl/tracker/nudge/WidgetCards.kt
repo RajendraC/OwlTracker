@@ -83,7 +83,7 @@ data class WidgetExtras(
                 val ignored = runCatching { org.json.JSONArray(settings.ignoredBills ?: "[]").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }.getOrDefault(emptySet())
                 val planned = com.owl.tracker.data.PlannedStore.fromJson(settings.planned)
                 val seen = spends.filter { it.parts.isEmpty() }.map { com.owl.tracker.core.Seen(it.merchantKey, it.merchantName, day(it.occurredAt), it.amountPaise, it.categoryId) }
-                val paid = spends.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, day(it.occurredAt), it.amountPaise) }
+                val paid = spends.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, day(it.occurredAt), it.amountPaise, it.fx) }
                 val pic = com.owl.tracker.ui.BillsPicture.of(planned.items, planned.notSubs, com.owl.tracker.core.Recurring.detect(seen, today).filter { it.key !in ignored }, paid, today)
                 val mine = com.owl.tracker.core.Planned.dueBetween(planned.items, pic.nexts, today, today.plusDays(31)).map { (p, d) -> Triple(p.name, d, p.paise) }
                 val found = com.owl.tracker.core.Recurring.upcoming(pic.found, today, 30).map { (b, d) -> Triple(b.name, d, b.paise) }

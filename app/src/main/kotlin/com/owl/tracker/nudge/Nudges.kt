@@ -391,7 +391,7 @@ object Nudges {
         val spends = txns.filter { it.isSpending(cats[it.categoryId]) }
         val seen = spends.filter { it.parts.isEmpty() }
             .map { com.owl.tracker.core.Seen(it.merchantKey, it.merchantName, java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise, it.categoryId) }
-        val paid = spends.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise) }
+        val paid = spends.map { com.owl.tracker.core.PaidSeen(it.merchantKey, it.merchantName, java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).toLocalDate(), it.amountPaise, it.fx) }
         val pic = com.owl.tracker.ui.BillsPicture.of(planned.items, planned.notSubs, com.owl.tracker.core.Recurring.detect(seen, today).filter { it.key !in ignored }, paid, today)
         return com.owl.tracker.core.Recurring.upcoming(pic.found, today, 3) to planned.items.map { it to (pic.nexts[it.id] ?: it.next) }
     }
