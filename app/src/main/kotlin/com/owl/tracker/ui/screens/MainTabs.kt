@@ -1661,7 +1661,7 @@ fun TxnRow(vm: AppViewModel, t: Txn, category: Category?, showDay: Boolean) {
             )
         }
         Text(
-            (if (credit) "+" else "−") + (if (t.fx?.confirmed == false) "≈" else "") + Money.formatInr(t.amountPaise),
+            (if (t.fx?.confirmed == false) "≈ " else "") + (if (credit) "+" else "−") + Money.formatInr(t.amountPaise),
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = com.owl.tracker.ui.theme.LocalDisplayFont.current, fontWeight = FontWeight.Bold),
             color = when {
                 credit -> MaterialTheme.colorScheme.primary

@@ -108,7 +108,9 @@ fun ForeignCard(vm: AppViewModel, t: Txn) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Paid in {0}", fx.code), style = MaterialTheme.typography.titleSmall, color = sc.warnFg)
                 Text(
-                    tr("{0} at ₹{1} is about {2}. What did your bank charge?", fx.label, Fx.rateText(rate), Money.formatInr(t.amountPaise - fx.feePaise)),
+                    // Asking to keep a typed rate: the payment is already worked out, so say what it came to
+                    if (mode == "save") tr("{0} at ₹{1}", fx.label, Fx.rateText(rate)) + " = " + Money.formatInr(t.amountPaise - fx.feePaise)
+                    else tr("{0} at ₹{1} is about {2}. What did your bank charge?", fx.label, Fx.rateText(rate), Money.formatInr(t.amountPaise - fx.feePaise)),
                     style = MaterialTheme.typography.bodySmall, color = sc.warnFg, modifier = Modifier.testTag("fx_question"),
                 )
             }

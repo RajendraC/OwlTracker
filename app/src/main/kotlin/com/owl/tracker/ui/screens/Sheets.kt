@@ -168,7 +168,7 @@ private fun TxnDetailSheet(vm: AppViewModel, id: Long) {
     }
     Column {
         com.owl.tracker.ui.components.FitText(
-            (if (credit) "+" else "−") + (if (tx.fx?.confirmed == false) "≈ " else "") + Money.formatInr(tx.amountPaise, showPaise = tx.amountPaise % 100 != 0L),
+            (if (tx.fx?.confirmed == false) "≈ " else "") + (if (credit) "+" else "−") + Money.formatInr(tx.amountPaise, showPaise = tx.amountPaise % 100 != 0L),
             style = MaterialTheme.typography.headlineLarge, minScale = 0.6f,
             color = if (credit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("detail_amount"),
