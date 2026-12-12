@@ -128,14 +128,15 @@ private fun ComposeTestRule.where(): String = runCatching {
 
 /** Scrolls the page (the list that scrolls up and down) by however far [node] is from its middle. */
 private fun ComposeTestRule.scrollPageTowards(node: SemanticsNodeInteraction) {
-    val target = runCatching { node.fetchSemanticsNode().boundsInRoot }.getOrNull() ?: return
+    // boundsInRoot is clipped to what's on screen (0,0 when below the fold): use the node's own place and size
+    val sn = runCatching { node.fetchSemanticsNode() }.getOrNull() ?: return
+    val target = androidx.compose.ui.geometry.Rect(sn.positionInRoot, androidx.compose.ui.geometry.Size(sn.size.width.toFloat(), sn.size.height.toFloat()))
     val vertical = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange) and
         androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)
     val pages = onAllNodes(vertical)
     val n = runCatching { pages.fetchSemanticsNodes().size }.getOrDefault(0)
     for (i in 0 until n) {
         val page = runCatching { pages[i].fetchSemanticsNode().boundsInRoot }.getOrNull() ?: continue
-        if (target.center.x < page.left || target.center.x > page.right) continue
         val dy = target.center.y - page.center.y
         runCatching { pages[i].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dy) } }
         waitForIdle()
